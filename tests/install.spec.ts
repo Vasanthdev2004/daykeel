@@ -37,6 +37,13 @@ test("installation metadata and launcher artwork", async ({
     "href",
     "/icons/apple-touch-icon.png",
   );
+  // Without a declared tab icon, browsers request the missing /favicon.ico.
+  const tabIcon = page.locator('link[rel="icon"]');
+  await expect(tabIcon).toHaveCount(1);
+  await expect(tabIcon).toHaveAttribute("href", "/icon.svg");
+  const svg = await request.get("/icon.svg");
+  expect(svg.ok()).toBe(true);
+  expect(svg.headers()["content-type"]).toContain("image/svg+xml");
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
     "content",
     /viewport-fit=cover/,

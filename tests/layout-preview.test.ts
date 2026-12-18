@@ -100,3 +100,40 @@ test("unsafe completed statements never become visible or committable", () => {
   expect(previewLayout(root, previous + "\nunknown = 100")).toBeNull();
   expect(previewLayout(root + "\n" + " ".repeat(1800), previous)).toBeNull();
 });
+
+// The official OpenUI runtime can evaluate state, queries, mutations, actions
+// and expressions. Daykeel accepts none of them, so they never reach it.
+test("OpenUI features outside the allowlist never preview or commit", () => {
+  const standard = layout("purchase");
+  const board = `root = Decision([verdict, board])
+verdict = VerdictBanner("purchase")
+board = Dashboard([row])
+row = Row([total])
+total = Metric("closing")`;
+  expect(validate(standard)).toBe(standard);
+  expect(validate(board)).toBe(board);
+  const unsafe = [
+    standard + "\n$open = true",
+    standard + '\nrows = Query("list_payments", {}, [])',
+    standard + '\npay = Mutation("send_payment", {amount: 100})',
+    standard.replace('"purchase"', '$open ? "purchase" : "rent"'),
+    standard.replace('"purchase"', '@OpenUrl("https://example.com")'),
+    standard.replace('"invoice"', '@Each(rows, "invoice")'),
+    standard.replace(
+      "chart])",
+      'chart, act])\nact = Action([@Run(pay), @ToAssistant("Pay")])',
+    ),
+    board.replace('"closing"', "rows.total"),
+    board.replace('"closing"', "@Sum([1, 2])"),
+    board.replace('Metric("closing")', 'Metric("closing", @Set($open, 1))'),
+    board.replace("total])", "total, $open])"),
+  ];
+  for (const code of unsafe) {
+    expect(validate(code), code).toBeNull();
+    expect(previewLayout(code), code).toBeNull();
+    // The same statements as an edit of a saved layout.
+    const previous = code.includes("Dashboard") ? board : standard;
+    expect(validate(code, previous), code).toBeNull();
+    expect(previewLayout(code, previous), code).toBeNull();
+  }
+});

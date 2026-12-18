@@ -10,10 +10,16 @@ export const metadata: Metadata = {
   metadataBase: new URL("http://127.0.0.1:3000"),
   title: "Daykeel — Cash flow planner",
   applicationName: "Daykeel",
-  description: "See your balance on every date. Compare payment plans before you commit.",
+  description:
+    "See your balance on every date. Compare payment plans before you commit.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Daykeel", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // Setting icons here replaces the src/app/icon.svg link, so list it again.
+  // Without it Chrome requests the missing /favicon.ico.
+  icons: {
+    icon: { url: "/icon.svg", type: "image/svg+xml" },
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 export const viewport: Viewport = {
   width: "device-width",

@@ -1,4 +1,4 @@
-import { autoClose } from "../../vendor/layout/core";
+import { autoClose } from "@openuidev/lang-core";
 import { isDashboard, maxLayoutLength } from "./dashboard-catalog";
 import { blocks, inspectLayout, validate } from "./layout-language";
 

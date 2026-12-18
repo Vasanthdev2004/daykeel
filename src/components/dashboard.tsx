@@ -18,7 +18,7 @@ import {
   RotateCcw,
   TableProperties,
 } from "lucide-react";
-import { defineComponent } from "../../vendor/layout/react";
+import { defineComponent } from "@/lib/openui";
 import {
   headings,
   seriesLabels,

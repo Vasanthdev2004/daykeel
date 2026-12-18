@@ -34,7 +34,8 @@ assert.match(html, /script-src 'self'/);
 assert.match(html, /connect-src 'self'/);
 await copyFile(local("unavailable.html"), local("www/unavailable.html"));
 
-// Keep notices for the adapted UI and native runtime in both app bundles.
+// Keep notices for the adapted UI, OpenUI packages and native runtime in both
+// app bundles.
 const notices = new Set();
 for (const source of [
   "../LICENSE.shell",
@@ -44,7 +45,9 @@ for (const source of [
   "../public/qr-notices.txt",
   "../LICENSE.visuals",
   "../LICENSE.starter",
-  "../vendor/layout/LICENSE",
+  ...["lang-core", "react-lang", "observability"].map(
+    (name) => "../node_modules/@openuidev/" + name + "/LICENSE",
+  ),
   "../node_modules/@fontsource-variable/inter/LICENSE",
   ...["android", "app", "core", "filesystem", "ios", "share"].map(
     (name) => "node_modules/@capacitor/" + name + "/LICENSE",

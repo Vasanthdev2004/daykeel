@@ -5,6 +5,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # package.json denies lang-core's install telemetry; this also covers an npm that ignores allowScripts.
+  OPENUI_TELEMETRY_DISABLED: "1"
+
 jobs:
   desktop:
     name: Desktop on ${{ matrix.runner }}

@@ -1,4 +1,4 @@
-import { mergeStatements } from "../../vendor/layout/core";
+import { mergeStatements } from "@openuidev/lang-core";
 
 import {
   dashboardPrompt,

@@ -26,11 +26,7 @@ import {
   FileCheck2,
   CircleHelp,
 } from "lucide-react";
-import {
-  createLibrary,
-  defineComponent,
-  Renderer,
-} from "../../vendor/layout/react";
+import { createLibrary, defineComponent, Renderer } from "@/lib/openui";
 import { z } from "zod/v4";
 import { useWork, NumberField } from "./context";
 import { Counteroffer, OfferGap, ClientRequest } from "./counteroffer";
@@ -628,7 +624,10 @@ function PendingChart() {
   );
 }
 
-// Keep one layout runtime mounted between partial renders and the commit.
+// Keep one OpenUI Renderer mounted between partial renders and the commit.
+// Each program passed validate() or previewLayout(), so it holds allowlisted
+// components and catalog strings only. Without onAction or toolProvider, the
+// Renderer has nothing to call.
 export function Surface({ streaming }: { streaming: boolean }) {
   const { t, l, draftPaused, confirmTerms, edit } = useWork();
   return (

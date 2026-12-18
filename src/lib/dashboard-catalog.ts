@@ -1,6 +1,4 @@
-import { tokenize } from "../../vendor/layout/parser/lexer";
-import { parseExpression } from "../../vendor/layout/parser/expressions";
-import type { ASTNode } from "../../vendor/layout/parser/ast";
+import { parseExpression, tokenize, type ASTNode } from "@openuidev/lang-core";
 import type { Dataset, Metric } from "./dashboard-data";
 
 // One vocabulary for generation, stream validation and the controls in the view.

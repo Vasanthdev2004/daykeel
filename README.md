@@ -8,7 +8,7 @@ Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork 
 
 Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Personal holds your own entries. Studio and Household contain separate fictional March 2027 examples.
 
-**Independent project.** Daykeel uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
+**Independent project.** Daykeel is [built with OpenUI](#built-with-openui) and uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
 
 ## Run locally
 
@@ -18,6 +18,8 @@ Use Node 24 or newer and npm.
 npm ci
 npm run dev
 ```
+
+[package.json](package.json) stops `npm ci` from running the install script of `@openuidev/lang-core`, which would send installation telemetry. npm 11.17 honours this. With an older npm or another package manager, set `OPENUI_TELEMETRY_DISABLED=1` in the environment before installing. See [Built with OpenUI](#built-with-openui).
 
 Open [Daykeel](http://127.0.0.1:3000). The composer uses the existing ChatGPT sign-in from the local Codex CLI and defaults to `gpt-6.3-astra`. Sign in under **Settings → Providers** if needed. For a production build run `npm run build` followed by `npm start`.
 
@@ -242,7 +244,7 @@ In development, open [the component gallery](http://127.0.0.1:3000/ui) on the sa
 
 ## Layout generation and data
 
-In Plan, questions and suggestions go to the selected model for layout generation. The app validates the returned layout program before displaying it. The initial sample, calculations and direct controls such as date dragging run locally without a model call. Finance chat uses a [separate conversation protocol](src/lib/agent-protocol.ts) with [local read tools](src/lib/agent-queries.ts) and [approval checks](src/lib/agent-actions.ts).
+In Plan, questions and suggestions go to the selected model for layout generation. The app validates the returned layout program before displaying it. See [Built with OpenUI](#built-with-openui) for the runtime. The initial sample, calculations and direct controls such as date dragging run locally without a model call. Finance chat uses a [separate conversation protocol](src/lib/agent-protocol.ts) with [local read tools](src/lib/agent-queries.ts) and [approval checks](src/lib/agent-actions.ts).
 
 ### Choose a provider
 
@@ -313,6 +315,25 @@ The [account tests](tests/accounts.spec.ts) exercise transfers, import matching,
 
 For the combined [live account test](tests/accounts.spec.ts), set `WHAT_IF_LIVE_CODEX_MODEL=gpt-6.3-astra`, `WHAT_IF_LIVE_FULL=1` and `WHAT_IF_LIVE_RATES=1` in the test process. Run `npm run test:e2e -- tests/accounts.spec.ts -g "live Codex and FX"`. It uses two real Codex calls and a historical rate lookup. It imports both fictional statements, links the transfer, checks the projected balance against the fetched rate, and validates the streamed account layout and its statement edit. The test also checks that only settled postings reconcile, that the other account stays unchanged, and that switching accounts and reloading need no further requests.
 
+## Built with OpenUI
+
+Daykeel renders every decision view with the official OpenUI packages, pinned to exact versions in [package.json](package.json):
+
+| Package | Version | Used for |
+| --- | --- | --- |
+| `@openuidev/react-lang` | 1.3.1 | `Renderer`, `createLibrary` and `defineComponent` for the [decision controls](src/components/surface.tsx) and [dashboard components](src/components/dashboard.tsx) |
+| `@openuidev/lang-core` | 1.3.1 | `tokenize`, `parseExpression`, `autoClose` and `mergeStatements` in the [validator](src/lib/layout-language.ts), [catalog](src/lib/dashboard-catalog.ts) and [preview parser](src/lib/layout-preview.ts) |
+
+`react-lang` also installs `@openuidev/observability` 0.0.4, an in-page event bus, and `@openuidev/devtools` 0.3.2, the development inspector.
+
+1. The selected model writes an OpenUI Lang program from Daykeel’s registered components, catalog keys and references to other statements. The program carries no amounts, labels or data.
+2. Daykeel checks the program against its own component and record allowlist before anything is shown. While the response streams, the [preview parser](src/lib/layout-preview.ts) passes on only complete statements that pass the check. Follow-up edits merge into the saved program with `mergeStatements`. The server and the client both validate the complete program before it is saved. Queries, mutations, `$state`, actions, built-in functions and expressions fail the check.
+3. The official `Renderer` displays the checked program as it streams and stays mounted when the stream completes. Components read their figures from the local forecast engine, not from the program. Daykeel sets no `onAction` or `toolProvider`.
+
+In development, `react-lang` normally mounts the OpenUI inspector, which loads its code from `cdn.jsdelivr.net`. [src/lib/openui.ts](src/lib/openui.ts) sets the package's opt-out flag before the runtime loads. ESLint rules in `src` and `tests` require static and dynamic imports of `react-lang` to go through that module and reject any import of `@openuidev/devtools`. With the inspector off, OpenUI makes no requests from the browser. Production builds leave the inspector out.
+
+`lang-core` has an install script that sends pseudonymous installation telemetry to PostHog. Daykeel denies that script under `allowScripts` in [package.json](package.json), so npm 11.17 skips it during `npm install` and `npm ci`. Older npm releases and other package managers may ignore that field. With them, set `OPENUI_TELEMETRY_DISABLED=1` before installing. Its runtime telemetry is opt-in and not enabled by Daykeel. All four packages are MIT licensed by Thesys Inc. See the [lang-core](public/licenses/lang-core.txt), [react-lang](public/licenses/react-lang.txt) and [observability](public/licenses/observability.txt) notices.
+
 ## Sources
 
 The starting package structure, TypeScript config, ignore patterns and Next.js settings were adapted from the Thesys Inc. starter at `068982d3135664386641faab7f2c31feebb1969f`. See [the starter license](LICENSE.starter).
@@ -329,9 +350,7 @@ The starting package structure, TypeScript config, ignore patterns and Next.js s
 
 See the [interaction notices](LICENSE.interactions), [composer notices](LICENSE.composer) and [summary notices](LICENSE.summaries). The [cash detail tests](tests/cash-detail.spec.ts) exercise desktop and touch controls, exchange rates, same-day payment order, undo, draft privacy and keyboard focus.
 
-### Layout engine and charts
-
-The app uses a local adaptation of Thesys Inc.’s `lang-core` and `react-lang` 1.3.1. See [runtime sources and changes](vendor/layout/README.md). The [preview parser](src/lib/layout-preview.ts) uses `autoClose` to detect unfinished input and `mergeStatements` to resolve references. The React renderer stays mounted as the stream completes. Developer inspection and automatic script loading are excluded.
+### Charts and layout components
 
 The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec487191b83cdc67dfe665b518485098eaeab`. See [the MIT notice](LICENSE.visuals). The step-after curve applies each posting on its own date, preserving ledger order within a day. The reserve line, breach marker and invoice drag handle use the same scales.
 
@@ -355,7 +374,7 @@ The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec4871
 
 The [device settings](src/components/devices.tsx) and [invitation reader](src/lib/companion.ts) adapt `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`, `ui/qr-code.tsx` and `apps/mobile/src/features/connection/pairing.ts` at `0cf50e1`. The QR code is generated locally with `qrcode.react`. The desktop and phone use a private pairing protocol specific to Daykeel.
 
-The install metadata and desktop window adapt T3 Tools Inc. revision `0cf50e1`, including `apps/web/index.html`, `apps/web/public/manifest.webmanifest`, `apps/desktop/src/window/{DesktopWindow,RemoteRequestHeaders}.ts` and `apps/mobile/src/components/ui/{SecretTextInput,SecretRevealButton}.tsx`. See the [shell license](LICENSE.shell), [desktop launcher](desktop/main.cjs) and [provider controls](src/shell/components/settings/ProviderAuthenticationSection.tsx). Mobile uses the same Thesys dashboard, charts and stream parser described above. The [device transport](src/lib/device.ts) forwards streamed bytes to that parser and validates the result before a decision can be saved.
+The install metadata and desktop window adapt T3 Tools Inc. revision `0cf50e1`, including `apps/web/index.html`, `apps/web/public/manifest.webmanifest`, `apps/desktop/src/window/{DesktopWindow,RemoteRequestHeaders}.ts` and `apps/mobile/src/components/ui/{SecretTextInput,SecretRevealButton}.tsx`. See the [shell license](LICENSE.shell), [desktop launcher](desktop/main.cjs) and [provider controls](src/shell/components/settings/ProviderAuthenticationSection.tsx). Mobile uses the same OpenUI runtime, dashboard and charts described above. The [device transport](src/lib/device.ts) forwards streamed bytes to the same preview parser and validates the result before a decision can be saved.
 
 ### Workspace shell
 
