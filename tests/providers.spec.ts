@@ -1,0 +1,152 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+async function choose(page: Page, field: string, value: string) {
+  await page.getByRole("combobox", { name: field, exact: true }).click();
+  await page.getByRole("option", { name: value, exact: true }).click();
+}
+
+test("API provider overrides persist, and removing an active key restores Codex", async ({
+  page,
+}) => {
+  const secret = "test-credential-only-xyz";
+  await page.goto("/");
+  await button(page, "Settings").click();
+  await button(page, "Providers").click();
+  await expect(
+    page.getByRole("combobox", { name: "Provider", exact: true }),
+  ).toHaveText(/ChatGPT · Codex/);
+  await expect(button(page, "Use offline")).toHaveCount(0);
+  await choose(page, "Provider", "OpenAI");
+  await page.screenshot({ path: "test-results/providers.png" });
+  const input = page.locator('input[aria-label="API key"]');
+  await expect(input).toHaveAttribute("type", "password");
+  await input.fill(secret);
+  await choose(page, "Model", "Custom model ID…");
+  await page.getByLabel("Custom model ID").fill("example/model-v1");
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/providers") &&
+      r.request().postDataJSON().action === "select",
+  );
+  await button(page, "Save key and use model").click();
+  const saved = await response;
+  expect(saved.status()).toBe(200);
+  expect(await saved.text()).not.toContain(secret);
+  await expect(input).toHaveValue("");
+  await expect(
+    page.getByText("example/model-v1", { exact: true }).first(),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /^Choose provider and model · .+/ }),
+  ).toContainText("example/model-v1");
+  expect(await page.content()).not.toContain(secret);
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify([localStorage, sessionStorage, document.cookie]),
+    ),
+  ).not.toContain(secret);
+  await page.route("**/api/generate", async (route) => {
+    const data = route.request().postDataJSON();
+    expect(data.selection).toEqual({
+      provider: "openai",
+      model: "example/model-v1",
+    });
+    expect(JSON.stringify(data)).not.toContain(secret);
+    await route.fulfill({ status: 401 });
+  });
+  await button(page, "Compare options").click();
+  await expect(page.getByText(/Check your API key/)).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Choose provider and model · .+/ })
+    .click();
+  await button(page, "Manage providers").click();
+  await button(page, "Remove key").click();
+  await button(page, "Confirm removal").click();
+  await expect(page.getByText("Saved key removed.")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /^Choose provider and model · .+/ }),
+  ).toContainText("gpt-6.3-astra");
+  await page
+    .getByRole("button", { name: /^Choose provider and model · .+/ })
+    .click();
+  await button(page, "Manage providers").click();
+  await choose(page, "Provider", "OpenAI");
+  await expect(button(page, "Remove key")).toHaveCount(0);
+});
+
+test("phone provider switch, OAuth and terminal UI use only the selected CLI", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/api/providers", async (route) => {
+    const { provider, action } = route.request().postDataJSON();
+    requests.push(action + " " + provider);
+    if (action === "login" && provider === "codex") {
+      await route.fulfill({
+        contentType: "application/x-ndjson",
+        body: JSON.stringify({ success: true }) + "\n",
+      });
+    } else if (action === "login")
+      await route.fulfill({ json: { launched: true } });
+    else
+      await route.fulfill({
+        json: {
+          installed: true,
+          connected: true,
+          models:
+            provider === "opencode"
+              ? ["provider/model", "second/alternate"]
+              : ["test-model"],
+          connections:
+            provider === "opencode"
+              ? [
+                  { label: "First", value: "provider" },
+                  { label: "Second", value: "second" },
+                ]
+              : undefined,
+        },
+      });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /^Choose provider and model · .+/ })
+    .click();
+  await button(page, "Manage providers").click();
+  await expect(
+    page.getByRole("combobox", { name: "Provider", exact: true }),
+  ).toContainText("ChatGPT · Codex");
+  await expect(page.getByText("Signed in", { exact: true })).toBeVisible();
+  const checked = requests.filter((r) => r === "status codex").length;
+  await button(page, "Sign in with ChatGPT").click();
+  await expect
+    .poll(() => requests.filter((r) => r === "status codex").length)
+    .toBe(checked + 1);
+  await choose(page, "Provider", "Claude Code");
+  await expect(page.getByText("Signed in", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/providers-mobile.png" });
+  const panel = page.getByRole("dialog", { name: "Settings" });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  if (process.platform === "win32") {
+    await button(page, "Sign in via terminal").click();
+    await expect(page.getByText(/Finish in the terminal/)).toBeVisible();
+    expect(requests).toContain("login claude");
+  }
+  await choose(page, "Provider", "OpenCode");
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toContainText("provider/model");
+  await choose(page, "Connected provider", "Second");
+  await expect(
+    page.getByRole("combobox", { name: "Model", exact: true }),
+  ).toContainText("second/alternate");
+  await choose(page, "Provider", "OpenRouter");
+  await expect(page.locator('input[aria-label="API key"]')).toHaveValue("");
+  expect(requests).not.toContain("select opencode");
+});
