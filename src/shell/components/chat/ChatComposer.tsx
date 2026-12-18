@@ -2,17 +2,19 @@
    @ 0cf50e1. MIT, see LICENSE.shell. */
 import {
   ArrowUp,
-  Plus,
   SlidersHorizontal,
   CircleAlert,
+  CircleCheck,
   Search,
   ReceiptText,
   FileUp,
   CalendarDays,
+  LayoutDashboard,
   ChevronsUpDown,
   Ellipsis,
-  ArrowUpRight,
   SquarePen,
+  Smartphone,
+  Monitor,
 } from "lucide-react";
 import {
   ComposerSurface,
@@ -21,19 +23,14 @@ import {
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { Button } from "../ui/button";
 import { ChoiceMenu } from "../ui/choices";
-import {
-  Menu,
-  MenuTrigger,
-  MenuPopup,
-  MenuSeparator,
-  MenuItem,
-} from "../ui/menu";
-import { useWork } from "@/components/context";
+import { MenuSeparator, MenuItem } from "../ui/menu";
+import { useWork, type Notice } from "@/components/context";
 import { accountId, accountName, accounts } from "@/lib/accounts";
-import { FollowUpItem } from "@/visuals/FollowUpItem";
 import { ComposerBanner } from "./ComposerBanner";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import { Textarea } from "../ui/textarea";
+import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
+import { MorphingActions } from "./MorphingActions";
+import { PromptInputTextarea, PromptSuggestions } from "./PromptInput";
 import { Kbd } from "../ui/kbd";
 import { useRef } from "react";
 import type { ProviderState } from "@/lib/providers";
@@ -43,6 +40,8 @@ import { LiveActivityRow, type StreamProgress } from "./LiveActivityRow";
 import type { Decision, Workspace } from "@/lib/tools";
 
 export function ChatComposer({
+  chat,
+  sharingTotals,
   t,
   w,
   providerState,
@@ -56,6 +55,10 @@ export function ChatComposer({
   streamProgress,
   onStop,
   onCommands,
+  onDevices,
+  deviceLabel,
+  saving,
+  onCompose,
   message,
   onDismiss,
   retry,
@@ -68,6 +71,8 @@ export function ChatComposer({
   enterToSend,
 }: {
   t: Decision;
+  chat?: boolean;
+  sharingTotals?: boolean;
   w: Workspace;
   providerState: ProviderState;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -80,7 +85,11 @@ export function ChatComposer({
   streamProgress?: StreamProgress;
   onStop: () => void;
   onCommands: () => void;
-  message: string;
+  onDevices?: () => void;
+  deviceLabel?: string;
+  saving?: boolean;
+  onCompose: () => void;
+  message: Notice;
   onDismiss?: () => void;
   retry?: () => void;
   edit: () => void;
@@ -94,27 +103,32 @@ export function ChatComposer({
   // The post-interrupt guard prevents a second click from immediately resubmitting.
   const { book, chooseAccount, openAccounts } = useWork();
   const lastStop = useRef(0);
+  const narrow = useMediaQuery({ max: 500 });
+  const compact =
+    narrow && !value && !waiting && providerState.platform !== "offline";
   return (
     <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1">
       <ComposerSurface.Shell contextRow>
-        {!message && !waiting && suggestions.length > 0 && (
-          <div className="mb-2 flex gap-1.5 overflow-x-auto py-px px-0.5 [scrollbar-width:none] @max-[540px]/composer-surface:[mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] @max-[540px]/composer-surface:pe-6">
-            {suggestions.map((q) => (
-              <FollowUpItem
-                key={q}
-                text={q}
-                icon={<ArrowUpRight className="size-3!" />}
-                disabled={waiting}
-                onClick={() => send(q)}
-              />
-            ))}
-          </div>
+        {!message && !waiting && (
+          <PromptSuggestions
+            suggestions={suggestions}
+            value={value}
+            send={send}
+          />
         )}
         {(message || waiting) && (
           <ComposerBanner.Dock>
             <ComposerBanner.Root
               className="flex-1"
-              variant={waiting ? "default" : retry ? "error" : "warning"}
+              variant={
+                waiting
+                  ? "default"
+                  : retry
+                    ? "error"
+                    : typeof message === "string"
+                      ? "warning"
+                      : "success"
+              }
               role={retry ? "alert" : "status"}
             >
               <ComposerBanner.Row>
@@ -124,6 +138,8 @@ export function ChatComposer({
                       provider={providerState.active.provider}
                       className="size-3.5"
                     />
+                  ) : typeof message !== "string" ? (
+                    <CircleCheck className="size-3.5 text-success-foreground" />
                   ) : (
                     <CircleAlert className="size-3.5" />
                   )}
@@ -134,8 +150,10 @@ export function ChatComposer({
                       model={providerState.active.model}
                       progress={streamProgress}
                     />
-                  ) : (
+                  ) : typeof message === "string" ? (
                     message
+                  ) : (
+                    message.success
                   )}
                 </ComposerBanner.Content>
                 <ComposerBanner.Actions>
@@ -163,86 +181,88 @@ export function ChatComposer({
         <ComposerSurface.Host>
           <form
             aria-busy={waiting}
-            className={composerMainSurfaceClassName()}
+            data-compact={compact || undefined}
+            className={composerMainSurfaceClassName(
+              compact ? "flex items-center px-1.5 py-1" : undefined,
+            )}
             onSubmit={(e) => {
               e.preventDefault();
               if (Date.now() - lastStop.current > 500) send(value);
             }}
           >
-            <Textarea
-              unstyled
-              ref={inputRef}
-              rows={1}
-              maxLength={500}
-              aria-label="Ask a follow-up"
+            <PromptInputTextarea
+              chat={chat}
+              textareaRef={inputRef}
+              compact={compact}
               value={value}
-              onChange={(e) => change(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  (enterToSend || e.ctrlKey || e.metaKey) &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
-                  e.preventDefault();
-                  send(value);
-                }
-              }}
-              className="block w-full text-base sm:text-[15px] [&_textarea]:block [&_textarea]:max-h-32 [&_textarea]:min-h-14! [&_textarea]:resize-none [&_textarea]:bg-transparent [&_textarea]:px-4 [&_textarea]:pt-3.5 [&_textarea]:placeholder:text-muted-foreground"
-              placeholder={
-                waiting
-                  ? "Preparing your tools…"
-                  : "Ask a follow-up or change a plan…"
-              }
+              setValue={change}
+              waiting={waiting}
+              enterToSend={enterToSend}
+              onSubmit={send}
             />
-            <div className="flex items-center justify-between gap-1 px-2 pb-2">
-              <div className="flex min-w-0 items-center gap-1">
-                <Menu>
-                  <MenuTrigger
-                    render={
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="Composer actions"
-                      />
-                    }
-                  >
-                    <Plus />
-                  </MenuTrigger>
-                  <MenuPopup side="top" align="start" className="min-w-52">
-                    <MenuItem onClick={onNew}>
-                      <SquarePen /> New decision
+            <div
+              className={
+                compact
+                  ? "contents"
+                  : "flex items-center justify-between gap-1 px-2 pb-2"
+              }
+            >
+              <div
+                className={
+                  compact ? "contents" : "flex min-w-0 items-center gap-1"
+                }
+              >
+                <MorphingActions>
+                  <MenuItem onClick={onNew}>
+                    <SquarePen /> New decision
+                  </MenuItem>
+                  <MenuItem onClick={() => manage("add")}>
+                    <ReceiptText />
+                    Add transaction
+                  </MenuItem>
+                  <MenuItem onClick={() => manage("import")}>
+                    <FileUp />
+                    Import CSV
+                  </MenuItem>
+                  {onDevices && (
+                    <MenuItem onClick={onDevices}>
+                      <Smartphone />
+                      {deviceLabel}
                     </MenuItem>
-                    <MenuItem onClick={() => manage("add")}>
-                      <ReceiptText />
-                      Add transaction
+                  )}
+                  <MenuItem onClick={onCompose}>
+                    <LayoutDashboard /> Compose dashboard
+                  </MenuItem>
+                  {w.ledger.space !== "Personal" && (
+                    <MenuItem disabled={w.ledger.renewal} onClick={add}>
+                      <ReceiptText />{" "}
+                      {w.ledger.renewal ? "Renewal added" : "Add sample bill"}
                     </MenuItem>
-                    <MenuItem onClick={() => manage("import")}>
-                      <FileUp />
-                      Import CSV
-                    </MenuItem>
-                    {w.ledger.space !== "Personal" && (
-                      <MenuItem disabled={w.ledger.renewal} onClick={add}>
-                        <ReceiptText />{" "}
-                        {w.ledger.renewal ? "Renewal added" : "Add sample bill"}
-                      </MenuItem>
-                    )}
-                    <MenuSeparator />
-                    <MenuItem onClick={onCommands}>
-                      <Search /> All commands{" "}
-                      <Kbd className="ml-auto">Ctrl K</Kbd>
-                    </MenuItem>
-                  </MenuPopup>
-                </Menu>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem onClick={onCommands}>
+                    <Search /> All commands{" "}
+                    <Kbd className="ml-auto">Ctrl K</Kbd>
+                  </MenuItem>
+                </MorphingActions>
                 <ComposerControl
                   size="xs"
+                  className={compact ? "size-11 px-0" : undefined}
                   onClick={edit}
                   aria-label="Edit assumptions"
                 >
-                  <ComposerControlIcon icon={SlidersHorizontal} size="xs" />
+                  <ComposerControlIcon
+                    icon={SlidersHorizontal}
+                    size={compact ? "sm" : "xs"}
+                    className={compact ? "size-4" : undefined}
+                  />
                   <span
                     data-composer-control-label
-                    className="@max-[275px]/composer-surface:hidden"
+                    className={
+                      compact
+                        ? "hidden"
+                        : "@max-[275px]/composer-surface:hidden"
+                    }
                   >
                     Assumptions
                   </span>
@@ -259,22 +279,38 @@ export function ChatComposer({
                     <ComposerControl
                       size="xs"
                       aria-label={"Switch decision · " + t.name}
-                      className="min-w-0 max-w-48 shrink data-popup-open:bg-accent @max-[400px]/composer-surface:min-w-8"
+                      className={
+                        compact
+                          ? "size-11 px-0"
+                          : "min-w-0 max-w-48 shrink data-popup-open:bg-accent @max-[400px]/composer-surface:min-w-8"
+                      }
                     >
                       <span
                         data-composer-control-label
-                        className="truncate @max-[400px]/composer-surface:hidden"
+                        className={
+                          compact
+                            ? "hidden"
+                            : "truncate @max-[400px]/composer-surface:hidden"
+                        }
                       >
                         {t.name}
                       </span>
                       <ChevronsUpDown
                         data-composer-control-chevron
-                        className="@max-[400px]/composer-surface:hidden"
+                        className={
+                          compact
+                            ? "hidden"
+                            : "@max-[400px]/composer-surface:hidden"
+                        }
                       />
                       <ComposerControlIcon
                         icon={Ellipsis}
                         size="sm"
-                        className="@min-[400px]/composer-surface:hidden"
+                        className={
+                          compact
+                            ? "size-4"
+                            : "@min-[400px]/composer-surface:hidden"
+                        }
                       />
                     </ComposerControl>
                   }
@@ -283,69 +319,115 @@ export function ChatComposer({
                     <SquarePen /> New decision
                   </MenuItem>
                 </ChoiceMenu>
-                <ProviderModelPicker
-                  state={providerState}
-                  onChange={onProviderChange}
-                  onProviders={onProviders}
-                />
-              </div>
-              <Tooltip key={waiting ? "stop" : "send"}>
-                {waiting ? (
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        className={
-                          "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none" +
-                          " size-9 sm:size-8"
-                        }
-                        aria-label="Stop generation"
-                        onPointerDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          lastStop.current = Date.now();
-                          onStop();
-                        }}
-                      />
-                    }
+                {providerState.platform === "linked" ? (
+                  <Button
+                    variant="ghost-muted"
+                    size="xs"
+                    onClick={onDevices}
+                    aria-label="Connected to desktop"
                   >
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 12 12"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <rect x="2" y="2" width="8" height="8" rx="1.5" />
-                    </svg>
-                  </TooltipTrigger>
+                    <Monitor />
+                    <span className="@max-[335px]/composer-surface:hidden">
+                      Desktop
+                    </span>
+                    <span className="hidden max-w-32 truncate @min-[480px]/composer-surface:inline">
+                      {" "}
+                      · {providerState.active.model}
+                    </span>
+                  </Button>
+                ) : providerState.platform === "offline" ? (
+                  <Button
+                    variant="ghost-muted"
+                    size="xs"
+                    onClick={() => window.location.reload()}
+                  >
+                    Offline · Reconnect
+                  </Button>
+                ) : providerState.platform === "mobile" &&
+                  !Object.keys(providerState.keys).length ? (
+                  <Button
+                    variant="ghost-muted"
+                    size="xs"
+                    aria-label="Connect AI"
+                    onClick={onProviders}
+                  >
+                    <span className="@max-[335px]/composer-surface:hidden">
+                      Connect
+                    </span>{" "}
+                    AI
+                  </Button>
                 ) : (
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="submit"
-                        className="relative isolate flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
-                        disabled={!value.trim()}
-                        aria-label="Ask"
-                      />
-                    }
-                  >
-                    <ArrowUp className="size-4.5" />
-                  </TooltipTrigger>
+                  <ProviderModelPicker
+                    state={providerState}
+                    onChange={onProviderChange}
+                    onProviders={onProviders}
+                  />
                 )}
-                <TooltipPopup>
-                  {waiting
-                    ? "Interrupt (Esc)"
-                    : enterToSend
-                      ? "Submit message (Enter)"
-                      : "Submit message (Ctrl Enter)"}
-                </TooltipPopup>
-              </Tooltip>
+              </div>
+              {!compact && (
+                <Tooltip key={waiting ? "stop" : "send"}>
+                  {waiting ? (
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          className={
+                            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none" +
+                            " size-9 sm:size-8"
+                          }
+                          aria-label="Stop generation"
+                          onPointerDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            lastStop.current = Date.now();
+                            onStop();
+                          }}
+                        />
+                      }
+                    >
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 12 12"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <rect x="2" y="2" width="8" height="8" rx="1.5" />
+                      </svg>
+                    </TooltipTrigger>
+                  ) : (
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="submit"
+                          className="relative isolate flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
+                          disabled={!value.trim()}
+                          aria-label="Ask"
+                        />
+                      }
+                    >
+                      <ArrowUp className="size-4.5" />
+                    </TooltipTrigger>
+                  )}
+                  <TooltipPopup>
+                    {waiting
+                      ? "Interrupt (Esc)"
+                      : enterToSend
+                        ? "Submit message (Enter)"
+                        : "Submit message (Ctrl Enter)"}
+                  </TooltipPopup>
+                </Tooltip>
+              )}
             </div>
           </form>
         </ComposerSurface.Host>
-        <ComposerSurface.ContextStrip className="justify-between text-xs">
-          <span className="flex min-w-0 items-center gap-1.5">
-            {w.ledger.space !== "Personal" && <CalendarDays size={13} />}
+        <ComposerSurface.ContextStrip className="justify-between text-xs @max-[370px]/composer-surface:text-[11px] @max-[335px]/composer-surface:gap-1 @max-[335px]/composer-surface:px-0.5 @max-[335px]/composer-surface:tracking-tight">
+          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+            {w.ledger.space !== "Personal" && (
+              <CalendarDays
+                className="shrink-0 @max-[335px]/composer-surface:hidden"
+                size={13}
+              />
+            )}
             {value.length >= 440 ? (
               <span className="tabular-nums" aria-live="polite">
                 {value.length} / 500
@@ -363,7 +445,7 @@ export function ChatComposer({
                   <Button
                     variant="ghost-muted"
                     size="xs"
-                    className="min-w-0 max-w-[min(40vw,13rem)] px-1"
+                    className="min-w-0 max-w-52 shrink gap-1 px-1 text-xs tabular-nums"
                     aria-label={
                       "Switch account · " +
                       accountName(w) +
@@ -371,9 +453,11 @@ export function ChatComposer({
                       w.ledger.accountCurrency
                     }
                   >
-                    <span className="truncate">{accountName(w)}</span> ·{" "}
-                    {w.ledger.accountCurrency}
-                    <ChevronsUpDown />
+                    <span className="truncate">{accountName(w)}</span>
+                    <span className="shrink-0">
+                      · {w.ledger.accountCurrency}
+                    </span>
+                    <ChevronsUpDown className="size-3.5 shrink-0" />
                   </Button>
                 }
               >
@@ -389,9 +473,19 @@ export function ChatComposer({
             )}
           </span>
           <span className="text-right">
-            {w.ledger.space === "Personal"
-              ? "Sends prompt and layout IDs"
-              : "Sends prompt, dates, lock and layout IDs"}
+            {chat
+              ? sharingTotals
+                ? "Sends chat + totals"
+                : "Sends chat context"
+              : providerState.platform === "linked"
+                ? saving
+                  ? "Saving to desktop…"
+                  : "Saved on desktop"
+                : providerState.platform === "offline"
+                  ? "Local calculations only"
+                  : w.ledger.space === "Personal"
+                    ? "Sends prompt and layout IDs"
+                    : "Sends prompt, dates, lock and layout IDs"}
           </span>
         </ComposerSurface.ContextStrip>
       </ComposerSurface.Shell>

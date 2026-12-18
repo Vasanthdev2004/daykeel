@@ -1,9 +1,8 @@
 /* Metric and account rows adapted from apps/web/src/components/usage/UsagePage.tsx
- * @ 0cf50e1. Headline adapted from Thesys packages/libraries/dashboard/src/components/metrics/Stat
+ * @ 0cf50e1. Headline adapted from Thesys dashboard metrics/Stat and Kpis
  * @ ddaec48. MIT, see LICENSE.shell and LICENSE.visuals. */
 "use client";
 import {
-  ArrowDownLeft,
   Copy,
   ArrowUpRight,
   CircleCheck,
@@ -18,7 +17,11 @@ import { Button, InlineButton } from "@/shell/components/ui/button";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import { Input } from "@/shell/components/ui/input";
 import { Card } from "@/shell/components/ui/card";
-import { Alert, AlertDescription, AlertTitle } from "@/shell/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/shell/components/ui/alert";
 import {
   Empty,
   EmptyHeader,
@@ -34,13 +37,16 @@ import {
   isoDay,
   receipt,
   dateSchema,
-  settledValue,
+  type Transaction,
 } from "@/lib/transactions";
 import { formatAmount, amountText, parseAmount } from "@/lib/currencies";
 import { personalDraft } from "@/lib/drafts";
 import { solveAdvance } from "@/lib/advance";
+import { LimitField, LimitGap, RenewalTests } from "./payment-terms";
 import { maximumPrice } from "@/lib/solver";
 
+import { Kpis } from "@/visuals/charts/Kpis";
+import { TransactionTable } from "./transactions";
 import { blocks } from "@/lib/layout-language";
 import { answer } from "@/lib/tools";
 import { useWork, Input as AmountInput } from "./context";
@@ -116,8 +122,12 @@ export function PersonalVerdict() {
               ? "Reserve at risk"
               : p.personal?.advance &&
                   f.series.some((entry) => entry.id === "advance")
-                ? "Conditional on the advance"
-                : "On track"}
+                ? p.personal.skipped?.length
+                  ? "Conditional on the advance and skipped charges"
+                  : "Conditional on the advance"
+                : p.personal?.skipped?.length
+                  ? "Conditional on skipped charges"
+                  : "On track"}
         </AlertTitle>
         <AlertDescription>
           <p>
@@ -223,7 +233,7 @@ export function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export function LedgerTable() {
-  const { l, manage } = useWork();
+  const { l, manage, openAccounts } = useWork();
   if (!l.transactions.length) return null;
   const entries = l.transactions
     .slice()
@@ -238,45 +248,13 @@ export function LedgerTable() {
         </Button>
       }
     >
-      {entries.slice(0, 6).map((row) => {
-        const value = settledValue(row, l.accountCurrency);
-        return (
-          <Button
-            key={row.id}
-            size="multiline"
-            variant="ghost"
-            className="w-full min-w-0 justify-start gap-3 py-2 text-left"
-            onClick={() => manage(row.id)}
-          >
-            {row.amount > 0n ? (
-              <ArrowDownLeft className="text-success-foreground" />
-            ) : (
-              <ArrowUpRight />
-            )}
-            <span className="min-w-0 grow">
-              <span className="block truncate">{row.label}</span>
-              <span className="block text-xs font-normal text-muted-foreground">
-                {dateLabel(dayNumber(row.date), true)} · {row.status}
-                {row.transferId
-                  ? " · Transfer"
-                  : row.transferCandidate
-                    ? " · Unmatched transfer"
-                    : ""}
-              </span>
-            </span>
-            <span className="shrink-0 text-right tabular-nums">
-              {formatAmount(row.amount, row.currency)}
-              {row.currency !== l.accountCurrency && (
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {value === null
-                    ? "Rate needed"
-                    : formatAmount(value, l.accountCurrency)}
-                </span>
-              )}
-            </span>
-          </Button>
-        );
-      })}
+      <TransactionTable
+        rows={entries.slice(0, 6)}
+        accountCurrency={l.accountCurrency}
+        onSelect={(entry) =>
+          entry.transferId ? openAccounts("transfer") : manage(entry.id)
+        }
+      />
     </Card>
   );
 }
@@ -328,42 +306,60 @@ export function SpendingLimit() {
             : "available after protecting every commitment"}
         </span>
       </div>
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        <PlanDate
-          label="Purchase date"
-          value={p.personal?.spendOn ?? firstDate(l.transactions)}
-          change={(spendOn) => edit({ personal: { ...p.personal, spendOn } })}
-        />
-        <div className="space-y-1">
-          <div className="text-xs text-muted-foreground">Proposed purchase</div>
-          <AmountInput
-            label="Proposed purchase"
-            prefix={l.accountCurrency}
-            text={amountText(p.price, l.accountCurrency)}
-            inputMode="decimal"
-            onText={(value) => {
-              const price = parseAmount(value, l.accountCurrency);
-              if (price === null || price < 0n) return false;
-              edit({ price });
-              return true;
-            }}
+      <div className="@container/budget mt-4">
+        <div className="grid items-end gap-3 @min-[315px]/budget:grid-cols-2 @min-[475px]/budget:grid-cols-[1fr_1fr_auto]">
+          <PlanDate
+            label="Purchase date"
+            value={p.personal?.spendOn ?? firstDate(l.transactions)}
+            change={(spendOn) => edit({ personal: { ...p.personal, spendOn } })}
           />
-        </div>
-        <Button
-          disabled={limit === null || limit === p.price}
-          onClick={() => limit !== null && edit({ price: limit })}
-          size="sm"
-        >
-          Use limit
-        </Button>
-        {p.price !== 0n && (
+          <div className="min-w-0 space-y-1">
+            <div className="text-xs text-muted-foreground">
+              Proposed purchase
+            </div>
+            <AmountInput
+              label="Proposed purchase"
+              className="w-full"
+              prefix={l.accountCurrency}
+              text={amountText(p.price, l.accountCurrency)}
+              inputMode="decimal"
+              onText={(value) => {
+                const price = parseAmount(value, l.accountCurrency);
+                if (price === null || price < 0n) return false;
+                edit({ price });
+                return true;
+              }}
+            />
+          </div>
           <Button
-            variant="ghost-muted"
+            className="@min-[315px]/budget:@max-[475px]/budget:col-span-2"
+            variant={
+              limit === null || limit === p.price ? "outline" : "default"
+            }
+            disabled={limit === null || limit === p.price}
+            onClick={() => limit !== null && edit({ price: limit })}
             size="sm"
-            onClick={() => edit({ price: 0n })}
           >
-            Remove purchase
+            Use limit
           </Button>
+        </div>
+        {p.price !== 0n && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => edit({}, "collection")}
+            >
+              Check payment timing <ArrowRight />
+            </Button>
+            <Button
+              variant="ghost-muted"
+              size="sm"
+              onClick={() => edit({ price: 0n })}
+            >
+              Remove purchase
+            </Button>
+          </div>
         )}
       </div>
     </Card>
@@ -396,7 +392,7 @@ export function PaymentTiming() {
     });
   const delayed = tx && isoDay(dayNumber(tx.date) + 14);
   return (
-    <Card title="Payment timing" className="tool">
+    <Card title="Payment timing" className="tool @container/payment">
       {!tx || !payOn ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span>
@@ -408,13 +404,20 @@ export function PaymentTiming() {
         </div>
       ) : (
         <>
-          <div className="mb-4 text-sm text-muted-foreground">
-            {formatAmount(tx.amount, tx.currency)} expected{" "}
-            {dateLabel(dayNumber(tx.date), true)}. The original date stays on
-            the ledger.
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-base font-medium tabular-nums text-foreground">
+                {formatAmount(tx.amount, tx.currency)}
+              </span>
+              <span>
+                expected {dateLabel(dayNumber(tx.date), true)} · Ledger date
+                unchanged
+              </span>
+            </div>
+            <LimitField row={tx} />
           </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+          <div className="grid items-end gap-3 @min-[315px]/payment:grid-cols-2 @min-[535px]/payment:grid-cols-[1fr_auto_auto]">
+            <div className="flex min-w-0 flex-col gap-1">
               <span className="text-xs text-muted-foreground">
                 Planned payment
               </span>
@@ -442,25 +445,27 @@ export function PaymentTiming() {
               value={payOn}
               change={move}
             />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={
-                !dateSchema.safeParse(delayed).success || delayed === payOn
-              }
-              onClick={() => delayed && move(delayed)}
-            >
-              Two weeks late
-            </Button>
-            {payOn !== tx.date && (
+            <div className="flex flex-wrap gap-2 @min-[315px]/payment:@max-[535px]/payment:col-span-2">
               <Button
                 size="sm"
-                variant="ghost-muted"
-                onClick={() => move(tx.date)}
+                variant="outline"
+                disabled={
+                  !dateSchema.safeParse(delayed).success || delayed === payOn
+                }
+                onClick={() => delayed && move(delayed)}
               >
-                Restore date
+                Two weeks late
               </Button>
-            )}
+              {payOn !== tx.date && (
+                <Button
+                  size="sm"
+                  variant="ghost-muted"
+                  onClick={() => move(tx.date)}
+                >
+                  Restore date
+                </Button>
+              )}
+            </div>
           </div>
           {paused ? (
             <p className="mt-3 text-sm text-muted-foreground">
@@ -469,7 +474,7 @@ export function PaymentTiming() {
               it.
             </p>
           ) : (
-            <AdvanceProposal />
+            <AdvanceProposal row={tx} />
           )}
         </>
       )}
@@ -477,8 +482,9 @@ export function PaymentTiming() {
   );
 }
 
-function AdvanceProposal() {
-  const { l, p, t, edit, update, notify, f, preferences } = useWork();
+function AdvanceProposal({ row }: { row: Transaction }) {
+  const { l, p, t, edit, update, notify, f, preferences, draftPaused } =
+    useWork();
   const offer = solveAdvance(l, p);
   const current = p.personal?.advance;
   const remove = current && (
@@ -490,13 +496,31 @@ function AdvanceProposal() {
       Remove advance
     </Button>
   );
+  const renewals = <RenewalTests offer={offer} row={row} />;
   if (!offer)
     return (
       <div className="mt-3 text-xs text-muted-foreground">
+        {renewals}
         {!f.blocked && f.breach
           ? "Moving part of this payment earlier cannot protect every date in this plan."
           : null}
         {remove}
+      </div>
+    );
+  if (offer.atLimit)
+    return (
+      <div className="mt-4 space-y-3 border-t border-border/60 pt-4">
+        <LimitGap offer={offer} />
+        {renewals}
+        {p.price > 0n && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => edit({}, "counter")}
+          >
+            Adjust purchase budget <ArrowRight />
+          </Button>
+        )}
       </div>
     );
   const { amount, remainder, transaction, date, due, less } = offer;
@@ -507,6 +531,7 @@ function AdvanceProposal() {
     current.date === date &&
     t.seen === l.revision;
   function tryAmount(amount: bigint) {
+    if (offer?.limit != null && amount > offer.limit) return;
     const personal = {
       ...p.personal,
       paymentId: transaction.id,
@@ -525,16 +550,24 @@ function AdvanceProposal() {
   );
   return (
     <div className="mt-4 space-y-3 border-t border-border/60 pt-4">
-      <div className="text-sm font-medium">Minimum early payment</div>
-      <div className="text-sm">
-        <strong>{native(amount)}</strong> by {when(date)}
-        {remainder > 0n && (
-          <>
-            {" "}
-            · {native(remainder)} on {when(due)}
-          </>
-        )}
-      </div>
+      <Kpis
+        items={[
+          {
+            label: "Minimum early payment",
+            value: <span className="font-semibold">{native(amount)}</span>,
+            hint: "By " + when(date),
+          },
+          ...(remainder > 0n
+            ? [
+                {
+                  label: "Remaining payment",
+                  value: native(remainder),
+                  hint: "On " + when(due),
+                },
+              ]
+            : []),
+        ]}
+      />
       {!less.blocked && less.breach && (
         <div className="text-xs text-muted-foreground">
           {native(amount - 1n)} would leave{" "}
@@ -542,6 +575,7 @@ function AdvanceProposal() {
           {dateLabel(less.breach.day, true)}.
         </div>
       )}
+      {renewals}
       <div className="flex flex-wrap gap-2">
         {applied ? (
           <Button
@@ -557,13 +591,33 @@ function AdvanceProposal() {
           </Button>
         )}
         {remove}
+        {p.price > 0n && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              edit(
+                {
+                  personal: {
+                    ...p.personal,
+                    paymentId: transaction.id,
+                    advance: current ?? { amount, date },
+                  },
+                },
+                "counter",
+              )
+            }
+          >
+            Adjust purchase budget <ArrowRight />
+          </Button>
+        )}
       </div>
       {historical && (
         <small>
           Historical scenario. The proposed payment date has passed.
         </small>
       )}
-      {applied && !historical && (
+      {applied && !historical && !draftPaused && !f.blocked && !f.breach && (
         <div className="space-y-2 rounded-xl border border-border/60 bg-muted/40 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium">Payment request</span>
@@ -573,7 +627,7 @@ function AdvanceProposal() {
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(draft);
-                  notify("Draft copied.");
+                  notify({ success: "Draft copied." });
                 } catch {
                   notify("Select the payment request and copy it manually.");
                 }
@@ -583,8 +637,13 @@ function AdvanceProposal() {
               Copy draft
             </Button>
           </div>
-          <p className="draft text-sm">{draft}</p>
-          <small>Proposal only. No message sent or payment recorded.</small>
+          <div className="draft text-sm leading-relaxed">{draft}</div>
+          <div className="text-xs text-muted-foreground">
+            {p.personal?.skipped?.length
+              ? "Confirm the skipped charges before using this draft. "
+              : ""}
+            No message sent or payment recorded.
+          </div>
         </div>
       )}
     </div>

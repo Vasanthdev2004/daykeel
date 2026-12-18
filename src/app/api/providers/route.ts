@@ -48,7 +48,7 @@ function fail(message: string, status = 400) {
 }
 export async function POST(request: Request) {
   if (!localRequest(request))
-    return fail("Open What If on localhost to manage providers.", 403);
+    return fail("Open Daykeel on localhost to manage providers.", 403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length")) > 8192)

@@ -17,7 +17,20 @@ import {
   AlertDialogAction,
 } from "@/shell/components/ui/alert-dialog";
 import { Input } from "@/shell/components/ui/input";
-import { useState, useRef, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useEffectEvent,
+  useSyncExternalStore,
+} from "react";
+import {
+  getPhone,
+  noPhone,
+  observePhone,
+  type PhoneSession,
+  type HostWrite,
+} from "../lib/companion";
 import {
   History,
   Archive,
@@ -39,8 +52,10 @@ import {
   ArrowUpRight,
   Trash2,
   Wallet,
+  LayoutDashboard,
   FileUp,
   SettingsIcon,
+  Smartphone,
 } from "lucide-react";
 import {
   CommandPalette,
@@ -63,6 +78,7 @@ import { trackEdit, hasAccountAmounts } from "../lib/history";
 import { Settings } from "./settings";
 import { usePreferences } from "./preferences";
 import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
+import { mentionsClientLimit } from "@/lib/instructions";
 import { useResizableWidth } from "@/shell/hooks/useResizableWidth";
 import { RightPanelResizeHandle } from "@/shell/components/preview/RightPanelResizeHandle";
 import { RightPanelSheet } from "@/shell/components/RightPanelSheet";
@@ -70,8 +86,11 @@ import {
   initial,
   load,
   save,
+  parseStore,
+  serializeStore,
   ask,
   previewDecision,
+  planForLayout,
   duplicate,
   workspace,
   updateLedger,
@@ -79,13 +98,20 @@ import {
   type Workspace,
   type Store,
 } from "../lib/tools";
+import { MotionConfig, motion } from "motion/react";
 import { type ProviderState } from "@/lib/providers";
 import { generate, GenerationError } from "../lib/generate";
-import { layout, validate, allowedFor, type View } from "../lib/layout-language";
+import {
+  layout,
+  validate,
+  allowedFor,
+  blocks,
+  type View,
+} from "../lib/layout-language";
 import { forecast } from "../lib/forecast";
 import { type Space, spaces } from "../lib/ledger";
 import { original, type Scenario } from "../lib/scenarios";
-import { Context } from "./context";
+import { Context, type Notice } from "./context";
 
 import { Inspector } from "./inspector";
 import { CurrencyPicker } from "./currency-picker";
@@ -107,6 +133,21 @@ import { statementCurrent } from "@/lib/reconcile";
 import { AccountDialog, type AccountView } from "./accounts";
 import { useAutomaticRates } from "./automatic-rates";
 import { Surface } from "./surface";
+import { FinanceChat } from "./finance-chat";
+import { useFinanceChat } from "./use-finance-chat";
+import { clearChats } from "@/lib/agent";
+import { AgentReviews } from "./agent-reviews";
+import {
+  clearAgentReviews,
+  reviewScope,
+  type AgentReviewRequest,
+} from "@/lib/agent-reviews";
+import { ComposeDashboard } from "./compose-dashboard";
+import {
+  dashboardSuggestions,
+  isDashboard,
+  previousLayout,
+} from "@/lib/dashboard-catalog";
 
 type Modal = "new" | "reset" | "bill" | "copy" | "rename" | "delete" | null;
 
@@ -115,7 +156,51 @@ export default function WorkspaceApp({
 }: {
   initialProviders: ProviderState;
 }) {
+  const phone = useSyncExternalStore(observePhone, getPhone, noPhone);
+  return (
+    <MotionConfig reducedMotion="user">
+      <WorkspaceView
+        key={phone.session ? "desktop" : "local"}
+        initialProviders={phone.session?.current.providers ?? initialProviders}
+        remote={phone.session}
+        incoming={phone.phase === "incoming" || phone.phase === "waiting"}
+        linkMessage={
+          phone.deferred
+            ? "Desktop updated. Close this editor to refresh. Concurrent edits may conflict."
+            : phone.message
+        }
+        saving={phone.saving}
+      />
+    </MotionConfig>
+  );
+}
+
+function WorkspaceView({
+  initialProviders,
+  remote,
+  incoming,
+  linkMessage,
+  saving,
+}: {
+  initialProviders: ProviderState;
+  remote?: PhoneSession;
+  incoming: boolean;
+  linkMessage?: string;
+  saving?: boolean;
+}) {
   const [providerState, setProviders] = useState(initialProviders);
+  const [sharing, setSharing] = useState(false);
+  const devices =
+    providerState.platform === "mobile" ||
+    !!remote ||
+    (typeof window !== "undefined" && !!window.whatIfDesktop);
+  const deviceLabel = remote
+    ? "Connected to desktop"
+    : providerState.platform === "mobile"
+      ? "Connect to desktop"
+      : sharing
+        ? "Manage phone"
+        : "Connect phone";
   const [store, setStore] = useState(initial);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -144,9 +229,9 @@ export default function WorkspaceApp({
     date: string;
   } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [panel, setPanel] = useState<"history" | "templates" | "backup" | null>(
-    null,
-  );
+  const [panel, setPanel] = useState<
+    "history" | "templates" | "backup" | "dashboard" | null
+  >(null);
   const [historyInitial, setHistoryInitial] = useState<string>();
   function openHistory(initial?: string) {
     cancel();
@@ -162,10 +247,15 @@ export default function WorkspaceApp({
   const [actionTarget, setActionTarget] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState("");
-  const [message, notify] = useState("");
+  // Outstanding client terms are UI state, never a speculative ledger write.
+  // Dismissing an error or changing decisions must not re-enable the draft.
+  const [paused, setPaused] = useState<string[]>([]);
+  const [message, notify] = useState<Notice>("");
   const [generationError, setGenerationError] = useState<{
     message: string;
     prompt: string;
+    dashboardOnly: boolean;
+    analysis?: boolean;
   } | null>(null);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const {
@@ -173,9 +263,9 @@ export default function WorkspaceApp({
     change: changePreferences,
     restore,
   } = usePreferences(ready, notify);
-  const [settings, openSettings] = useState<false | "General" | "Providers">(
-    false,
-  );
+  const [settings, openSettings] = useState<
+    false | "General" | "Providers" | "Devices"
+  >(false);
   const [generation, setGeneration] = useState<{
     received: boolean;
     preview: Decision | null;
@@ -190,7 +280,24 @@ export default function WorkspaceApp({
     l = w.ledger,
     t = w.tools.find((d) => d.id === w.active)!,
     p = t.plan;
+  function top() {
+    main.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }
+  function dismiss() {
+    chat.close();
+    setReviews(false);
+    setExpanded(false);
+    setInspector(null);
+    setDay(null);
+    setReview(false);
+    setModal(null);
+    setQuestion("");
+    notify("");
+    top();
+  }
   function cancel() {
+    chat.stop();
     setGenerationError(null);
     request.current?.abort();
     request.current = null;
@@ -247,6 +354,7 @@ export default function WorkspaceApp({
   }
   function changeProvider(next: ProviderState) {
     cancel();
+    chat.access(false);
     setProviders(next);
   }
   // All panes share the proposed plan. Actions still target the saved decision.
@@ -257,6 +365,35 @@ export default function WorkspaceApp({
   const item = spaces[l.space].item;
   const ledgerName = accountName(store.Personal);
   const contentKey = l.space + ":" + accountId(w) + ":" + t.id;
+  const chat = useFinanceChat(
+    contentKey,
+    !!remote,
+    store,
+    t,
+    notify,
+    providerState.active,
+  );
+  const [reviews, setReviews] = useState<false | true | AgentReviewRequest>(
+    false,
+  );
+  function openChat() {
+    cancel();
+    chat.open();
+    setExpanded(false);
+    if (sheet) setInspector(false);
+    top();
+    requestAnimationFrame(() =>
+      inputRef.current?.focus({ preventScroll: true }),
+    );
+  }
+  function closeChat() {
+    cancel();
+    chat.close();
+    top();
+  }
+  function confirmTerms() {
+    setPaused((keys) => keys.filter((key) => key !== contentKey));
+  }
   function openAccounts(view: AccountView = "accounts") {
     cancel();
     setManager(null);
@@ -281,7 +418,7 @@ export default function WorkspaceApp({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        setStore(load());
+        setStore(remote?.current.store ?? load());
       } catch {
         setFailed(true);
         notify(
@@ -291,22 +428,118 @@ export default function WorkspaceApp({
       restore();
       setReady(true);
     });
-  }, [restore]);
+  }, [restore, remote]);
+  useEffect(() => {
+    if (incoming) queueMicrotask(() => openSettings("Devices"));
+    if (linkMessage) queueMicrotask(() => notify(linkMessage));
+  }, [incoming, linkMessage]);
   useEffect(() => {
     if (ready && !failed) {
+      if (remote) {
+        remote.edit(store);
+        return;
+      }
       try {
         save(store);
+        window.whatIfDesktop?.publish({
+          store: serializeStore(store),
+          selection: providerState.active,
+        });
       } catch {
+        void window.whatIfDesktop?.stop();
         queueMicrotask(() => setFailed(true));
       }
     }
-  }, [store, ready, failed]);
+  }, [store, ready, failed, remote, providerState.active]);
+  const receiveWrite = useEffectEvent(
+    ({ id, before, store: raw }: HostWrite) => {
+      const host = window.whatIfDesktop;
+      if (!host) return;
+      if (
+        !ready ||
+        failed ||
+        gesture.current ||
+        request.current ||
+        pending ||
+        modal ||
+        manager ||
+        panel ||
+        serializeStore(store) !== before
+      ) {
+        host.resolveWrite(id, false);
+        return;
+      }
+      let next: Store;
+      try {
+        next = parseStore(raw);
+        save(next);
+      } catch {
+        host.resolveWrite(id, false);
+        return;
+      }
+      if (
+        next.current !== store.current ||
+        next[next.current].active !== w.active
+      )
+        dismiss();
+      setHistory((h) => [...h.slice(-39), store]);
+      setStore(next);
+      host.resolveWrite(id, true, serializeStore(next));
+    },
+  );
+  useEffect(() => {
+    const host = window.whatIfDesktop;
+    if (!host || !ready) return;
+    const unwrite = host.onWrite((write) => receiveWrite(write));
+    const unwatch = host.onStatus((view) => {
+      setSharing(view.state !== "off");
+      if (view.state === "pending") openSettings("Devices");
+    });
+    return () => {
+      unwatch();
+      unwrite();
+    };
+  }, [ready]);
+  const editingOnPhone = useEffectEvent(
+    () => !!(modal || panel || pending || manager || gesture.current),
+  );
+  const receiveDesktop = useEffectEvent(
+    (next: Store, providers: ProviderState, conflict: boolean) => {
+      cancel();
+      gesture.current = null;
+      setHistory([]);
+      setPending(null);
+      setManager(null);
+      setModal(null);
+      setPanel(null);
+      if (
+        next.current !== store.current ||
+        next[next.current].active !== w.active
+      )
+        dismiss();
+      setStore(next);
+      setProviders(providers);
+      if (conflict)
+        notify(
+          "Desktop changed or is busy. Your last mobile edit was not saved. Review the desktop version and try again.",
+        );
+    },
+  );
+  useEffect(() => {
+    if (ready && remote)
+      return remote.subscribe(
+        ({ store, providers }, conflict) =>
+          receiveDesktop(store, providers, conflict),
+        () => editingOnPhone(),
+      );
+  }, [remote, ready]);
   useEffect(() => {
     if (message) {
       const timer = setTimeout(() => notify(""), 5200);
       return () => clearTimeout(timer);
     }
   }, [message]);
+  const cancelFromShortcut = useEffectEvent(cancel);
   useEffect(() => {
     function handleWorkspaceShortcut(e: KeyboardEvent) {
       if (
@@ -334,7 +567,7 @@ export default function WorkspaceApp({
         !document.querySelector("[role=menu], [role=listbox]")
       ) {
         if (request.current) {
-          cancel();
+          cancelFromShortcut();
           return;
         }
         if (maximized) {
@@ -352,7 +585,7 @@ export default function WorkspaceApp({
   }, [maximized]);
 
   function update(delta: Partial<Decision>, generated = false) {
-    commit({
+    return commit({
       ...w,
       tools: w.tools.map((d) =>
         d.id === t.id
@@ -363,37 +596,33 @@ export default function WorkspaceApp({
       ),
     });
   }
-  function top() {
-    main.current?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
-  }
   function edit(patch: Partial<Scenario>, view?: View) {
     const plan = { ...p, ...patch };
+    if (
+      p.offerBase &&
+      (plan.personal?.paymentId !== p.personal?.paymentId ||
+        (!t.code.includes(blocks.counter) &&
+          patch.price !== undefined &&
+          patch.price !== p.price))
+    ) {
+      delete plan.offerBase;
+    }
     if (plan.personal && plan.price && !plan.personal.spendOn)
       plan.personal = { ...plan.personal, spendOn: firstDate(l.transactions) };
-    if (p.locked && plan.purchase !== p.purchase) return;
+    if (p.locked && plan.purchase !== p.purchase) return false;
     const accepted = patch.early !== undefined && view === "split";
-    update({
-      plan,
+    const saved = update({
+      plan: view ? planForLayout(plan, layout(view)) : plan,
       ...(view ? { code: layout(view) } : {}),
       ...(accepted ? { seen: l.revision } : {}),
     });
     if (view) top();
+    return saved;
   }
   function tab(next: boolean) {
     setDay(null);
     setReview(next);
     setInspector(true);
-  }
-  function dismiss() {
-    setExpanded(false);
-    setInspector(null);
-    setDay(null);
-    setReview(false);
-    setModal(null);
-    setQuestion("");
-    notify("");
-    top();
   }
   function switchSpace(space: Space) {
     cancel();
@@ -409,15 +638,54 @@ export default function WorkspaceApp({
       dismiss();
     }
   }
-  async function send(q: string) {
+  async function send(
+    q: string,
+    dashboardOnly = false,
+    excerpt?: string,
+    inChat = chat.active,
+  ) {
     q = q.trim();
     if (!q || waiting || request.current) return;
+    const checkingLimit = !excerpt && mentionsClientLimit(q);
+    if (checkingLimit)
+      setPaused((keys) =>
+        keys.includes(contentKey) ? keys : [...keys, contentKey],
+      );
+    if (providerState.platform === "offline") {
+      notify(
+        "Reconnect and reload to ask a question. Your financial controls still work offline.",
+      );
+      return;
+    }
+    if (
+      providerState.platform === "mobile" &&
+      !Object.keys(providerState.keys).length
+    ) {
+      openSettings("Providers");
+      return;
+    }
+    if (providerState.platform === "mobile" && navigator.onLine === false) {
+      notify(
+        "You’re offline. Reconnect for AI layouts or keep editing this plan on device.",
+      );
+      return;
+    }
     notify("");
     setGenerationError(null);
     const controller = new AbortController();
     request.current = controller;
     try {
       setGeneration({ received: false, preview: null });
+      if (inChat) {
+        await chat.ask(q, controller.signal, excerpt);
+        if (
+          !excerpt &&
+          request.current === controller &&
+          !controller.signal.aborted
+        )
+          setQuestion((current) => (current.trim() === q ? "" : current));
+        return;
+      }
       let lastCode: string | undefined;
       let scrolled = false;
       const response = await generate(
@@ -430,6 +698,7 @@ export default function WorkspaceApp({
             return;
           const next = previewDecision(t, q, partial, l);
           const code = next?.code ?? "";
+          if (dashboardOnly && !isDashboard(code)) return;
           if (code === lastCode) return;
           lastCode = code;
           setGeneration({ received: true, preview: next });
@@ -438,23 +707,31 @@ export default function WorkspaceApp({
             scrolled = true;
           }
         },
+        dashboardOnly,
       );
       if (request.current !== controller || controller.signal.aborted) return;
       const next = ask(t, q, response, l);
+      if (dashboardOnly && next && !isDashboard(next.code)) {
+        throw new GenerationError(
+          "The provider returned a standard view. Try again to compose a dashboard. Your plan is unchanged.",
+        );
+      }
       if (!next) {
-        const code = validate(response, t.generated ? t.code : undefined);
+        const code = validate(response, previousLayout(t));
         setGenerationError({
           message:
             code && allowedFor(code, !!t.plan.personal)
               ? "I couldn’t apply those details safely. Check the date, currency or payment. Your previous plan is unchanged."
               : "That layout failed validation. Your previous view is safe.",
           prompt: q,
+          dashboardOnly,
         });
         return;
       }
       // Committing an edit cancels pending generation. This one already finished.
       request.current = null;
       update(next, true);
+      if (checkingLimit) confirmTerms();
       setQuestion((current) => (current.trim() === q ? "" : current));
       setDay(null);
       top();
@@ -462,40 +739,59 @@ export default function WorkspaceApp({
       if (!controller.signal.aborted)
         setGenerationError({
           prompt: q,
+          dashboardOnly,
+          analysis: !!excerpt,
           message:
             e instanceof GenerationError
               ? e.message
-              : "Couldn’t generate a layout. Your previous view is safe.",
+              : inChat
+                ? "Couldn’t finish the reply. Your conversation and plan are unchanged."
+                : "Couldn’t generate a layout. Your previous view is safe.",
         });
     } finally {
       if (request.current === controller) {
+        chat.stop();
         request.current = null;
         setGeneration(null);
       }
     }
   }
-  const suggestions = personal
-    ? [
-        "How much can I spend?",
-        "What if my client pays 2 weeks late?",
-        "Review subscriptions",
-      ]
-    : p.early > 0n
-      ? ["Why this amount?", "Compare options", "Show timeline"]
-      : p.invoice <= 11
+  const suggestions = isDashboard(shown.code)
+    ? dashboardSuggestions(shown.code, personal)
+    : shown.code.includes(blocks.counter)
+      ? []
+      : personal
         ? [
-            "Client pays 2 weeks late",
             "How much can I spend?",
-            "Compare options",
+            "What if my client pays 2 weeks late?",
+            "Review subscriptions",
           ]
-        : p.locked
-          ? ["Why this amount?", "Show invoice split", "How much can I spend?"]
-          : [
-              "Rent can’t move. Options?",
-              "Keep the " + item.toLowerCase() + " date",
-              "How much can I spend?",
-            ];
+        : p.early > 0n
+          ? [
+              "Why this amount?",
+              "What can I spend with that advance?",
+              "Compare options",
+              "Show timeline",
+            ]
+          : p.invoice <= 11
+            ? [
+                "Client pays 2 weeks late",
+                "How much can I spend?",
+                "Compare options",
+              ]
+            : p.locked
+              ? [
+                  "Why this amount?",
+                  "Show invoice split",
+                  "How much can I spend?",
+                ]
+              : [
+                  "Rent can’t move. Options?",
+                  "Keep the " + item.toLowerCase() + " date",
+                  "How much can I spend?",
+                ];
   const select = (d: Decision) => {
+    if (chat.active) closeChat();
     if (d.id === t.id) return;
     commit({ ...w, active: d.id }, false);
     dismiss();
@@ -516,10 +812,10 @@ export default function WorkspaceApp({
       notify(
         "Clear proposed purchases and plan amounts before changing account currency.",
       );
-      return;
+      return false;
     }
     const current = gesture.current?.store[l.space] ?? w;
-    commit(updateLedger(current, patch));
+    return commit(updateLedger(current, patch));
   }
   function manage(initial: string) {
     if (
@@ -558,9 +854,10 @@ export default function WorkspaceApp({
     setManager(null);
     setDay(null);
     if (sheet) setInspector(false);
-    notify(
-      manager === "import"
-        ? "Imported " +
+    notify({
+      success:
+        manager === "import"
+          ? "Imported " +
             (rows.length - store.Personal.ledger.transactions.length) +
             (rows.length - store.Personal.ledger.transactions.length === 1
               ? " transaction"
@@ -568,11 +865,44 @@ export default function WorkspaceApp({
             " into " +
             ledgerName +
             "."
-        : "Personal ledger updated.",
-    );
+          : "Personal ledger updated.",
+    });
   }
   const otherSpace = l.space === "Studio" ? "Household" : "Studio";
+  function compose() {
+    cancel();
+    chat.close();
+    setPanel("dashboard");
+  }
   const commands: WorkspaceCommand[] = [
+    {
+      id: "finance-chat",
+      label: "Finance chat",
+      icon: MessageSquare,
+      run: openChat,
+    },
+    {
+      id: "reviews",
+      label: "Recurring reviews",
+      icon: History,
+      run: () => setReviews(true),
+    },
+    ...(devices
+      ? [
+          {
+            id: "devices",
+            label: deviceLabel,
+            icon: Smartphone,
+            run: () => openSettings("Devices"),
+          },
+        ]
+      : []),
+    {
+      id: "dashboard",
+      label: "Compose dashboard",
+      icon: LayoutDashboard,
+      run: compose,
+    },
     {
       id: "templates",
       label: "Decision templates",
@@ -776,6 +1106,8 @@ export default function WorkspaceApp({
         value={{
           l,
           book: store,
+          draftPaused: waiting || paused.includes(contentKey),
+          confirmTerms,
           openHistory,
           openLibrary,
           openAccounts,
@@ -816,6 +1148,20 @@ export default function WorkspaceApp({
         <AppSidebarLayout
           sidebar={
             <ThreadSidebar
+              copilot={chat.active}
+              onChat={openChat}
+              layoutStatus={
+                remote
+                  ? "Desktop linked"
+                  : sharing
+                    ? "Sharing active"
+                    : providerState.platform === "offline"
+                      ? "Offline"
+                      : providerState.platform === "mobile" &&
+                          !Object.keys(providerState.keys).length
+                        ? "On device"
+                        : "Live layouts"
+              }
               workspace={w}
               preview={preview}
               onManage={manage}
@@ -883,6 +1229,20 @@ export default function WorkspaceApp({
               }
             >
               <ActionButton
+                variant={chat.active ? "secondary" : "ghost"}
+                size="xs"
+                aria-label={
+                  chat.active ? "Return to decision" : "Open finance chat"
+                }
+                onClick={chat.active ? closeChat : openChat}
+                hint={
+                  chat.active ? "Return to decision" : "Ask about your finances"
+                }
+              >
+                {chat.active ? <PanelsTopLeft /> : <MessageSquare />}
+                <span>{chat.active ? "Plan" : "Chat"}</span>
+              </ActionButton>
+              <ActionButton
                 variant="ghost-muted"
                 size="icon-sm"
                 aria-label="Undo"
@@ -921,6 +1281,17 @@ export default function WorkspaceApp({
                 <GitCompareArrows />
                 <span className="hidden sm:inline">Compare</span>
               </ActionButton>
+              {sharing && (
+                <ActionButton
+                  size="xs"
+                  variant="ghost"
+                  aria-label="Manage phone connection"
+                  hint="Manage phone connection"
+                  onClick={() => openSettings("Devices")}
+                >
+                  <Smartphone className="text-mint" />
+                </ActionButton>
+              )}
               <RightPanelToggle open={opened} onChange={setInspector} />
               <ActionButton
                 aria-label="Open settings"
@@ -931,7 +1302,9 @@ export default function WorkspaceApp({
                 <SettingsIcon />
               </ActionButton>
             </ChatHeader>
-            <div
+            <motion.div
+              layoutScroll
+              data-work-scroll=""
               className="min-h-0 flex-1 overflow-y-auto px-(--workspace-gutter)"
               tabIndex={-1}
               ref={main}
@@ -946,17 +1319,50 @@ export default function WorkspaceApp({
                 inert={!!preview}
                 className="finance mx-auto max-w-(--chat-content-max-width) pt-5 pb-6"
               >
-                <Surface streaming={!!preview} />
+                <AgentReviews
+                  key={contentKey}
+                  paired={!!remote}
+                  open={!!reviews}
+                  onOpenChange={(open) => setReviews(open)}
+                  requested={typeof reviews === "object" ? reviews : null}
+                  onAsk={(q) => {
+                    openChat();
+                    void send(q, false, undefined, true);
+                  }}
+                />
+                {chat.active ? (
+                  <FinanceChat
+                    chat={chat}
+                    paired={!!remote}
+                    model={providerState.active.model}
+                    review={(request) => setReviews(request ?? true)}
+                    explain={(excerpt) => {
+                      if (chat.latest)
+                        void send(chat.latest.question, false, excerpt);
+                    }}
+                  />
+                ) : (
+                  <Surface streaming={!!preview} />
+                )}
               </article>
-            </div>
+            </motion.div>
             <ChatComposer
+              chat={chat.active}
+              sharingTotals={chat.auto}
               t={t}
               w={w}
               providerState={providerState}
               inputRef={inputRef}
               onProviderChange={changeProvider}
               onProviders={() => openSettings("Providers")}
-              suggestions={preferences.suggestions ? suggestions : []}
+              onCompose={compose}
+              suggestions={
+                preferences.suggestions
+                  ? chat.active
+                    ? chat.suggested()
+                    : suggestions
+                  : []
+              }
               enterToSend={preferences.enterToSend}
               onNew={() => setModal("new")}
               value={question}
@@ -964,10 +1370,19 @@ export default function WorkspaceApp({
               waiting={waiting}
               streamProgress={
                 generation
-                  ? { received: generation.received, blocks: readyBlocks }
+                  ? {
+                      received: chat.active
+                        ? !!chat.draft?.text
+                        : generation.received,
+                      blocks: readyBlocks,
+                      chat: chat.active,
+                    }
                   : undefined
               }
               onStop={cancel}
+              onDevices={devices ? () => openSettings("Devices") : undefined}
+              deviceLabel={deviceLabel}
+              saving={saving}
               onCommands={() => setCommandsOpen(true)}
               message={
                 generationError?.message ||
@@ -985,7 +1400,13 @@ export default function WorkspaceApp({
                   : undefined
               }
               retry={
-                generationError ? () => send(generationError.prompt) : undefined
+                generationError && !generationError.analysis
+                  ? () =>
+                      send(
+                        generationError.prompt,
+                        generationError.dashboardOnly,
+                      )
+                  : undefined
               }
               send={send}
               select={select}
@@ -1040,10 +1461,21 @@ export default function WorkspaceApp({
         </AppSidebarLayout>
         {settings && (
           <Settings
+            key={settings}
             state={providerState}
             initialCategory={settings}
             onProviders={changeProvider}
             onClose={() => openSettings(false)}
+          />
+        )}
+        {panel === "dashboard" && (
+          <ComposeDashboard
+            close={() => setPanel(null)}
+            initial={question}
+            submit={(q) => {
+              changeQuestion(q);
+              void send(q, true);
+            }}
           />
         )}
         {(panel === "templates" || panel === "backup") && (
@@ -1052,6 +1484,10 @@ export default function WorkspaceApp({
             onClose={() => setPanel(null)}
             onCommit={(next, replace) => {
               if (replace) {
+                if (remote) {
+                  notify("Restore a backup on the desktop.");
+                  return false;
+                }
                 // localStorage replaces one key atomically. Preserve the open book if it fails.
                 try {
                   save(next);
@@ -1059,6 +1495,12 @@ export default function WorkspaceApp({
                   return false;
                 }
                 setFailed(false);
+                try {
+                  clearChats();
+                  clearAgentReviews();
+                } catch {
+                  notify("Couldn’t clear local chats and review schedules.");
+                }
               }
               const ok = commitStore(next, true, !!replace);
               if (ok && (replace || next[store.current].active !== w.active))
@@ -1244,7 +1686,7 @@ export default function WorkspaceApp({
                         target.id !== actionTarget)
                     )
                       return;
-                    commit(
+                    const accepted = commit(
                       modal === "reset"
                         ? personal
                           ? resetAccount(w)
@@ -1255,6 +1697,18 @@ export default function WorkspaceApp({
                             active: target.id === t.id ? "purchase" : t.id,
                           },
                     );
+                    if (accepted && !remote) {
+                      try {
+                        const scope = l.space + ":" + accountId(w) + ":";
+                        clearChats(
+                          modal === "reset" ? scope : scope + target.id,
+                        );
+                        if (modal === "reset")
+                          clearAgentReviews(reviewScope(l));
+                      } catch {
+                        notify("Couldn’t remove the local conversation.");
+                      }
+                    }
                     if (modal === "delete" && target.id !== t.id)
                       setModal(null);
                     else dismiss();
@@ -1325,6 +1779,13 @@ export default function WorkspaceApp({
                         onClick={() => {
                           commit(updateLedger(w, { renewal: true }));
                           dismiss();
+                          requestAnimationFrame(() => {
+                            main.current
+                              ?.querySelector<HTMLElement>(
+                                "[data-offer-review]",
+                              )
+                              ?.focus({ preventScroll: true });
+                          });
                         }}
                       >
                         Confirm renewal

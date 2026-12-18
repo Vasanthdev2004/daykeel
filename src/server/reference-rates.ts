@@ -37,7 +37,11 @@ const decimalRate = new Intl.NumberFormat("en-US", {
 
 // Frankfurter v2 returns one dated observation per pair. A short lookback
 // covers non-publishing days without substituting a later fixing or a 1:1 rate.
-async function queryRates(job: Query, signal: AbortSignal) {
+async function queryRates(
+  job: Query,
+  signal: AbortSignal,
+  request: typeof fetch,
+) {
   const { base, quote, latest, from, to } = job;
   const url = new URL("https://api.frankfurter.dev/v2/rates");
   url.searchParams.set("base", base);
@@ -46,7 +50,7 @@ async function queryRates(job: Query, signal: AbortSignal) {
     url.searchParams.set("from", isoDay(from - maxRateAgeDays));
     url.searchParams.set("to", isoDay(to));
   }
-  const response = await fetch(url, {
+  const response = await request(url, {
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
@@ -74,6 +78,7 @@ async function queryRates(job: Query, signal: AbortSignal) {
 export async function referenceRates(
   requests: RateRequest[],
   signal: AbortSignal,
+  request: typeof fetch = fetch,
 ): Promise<RateQuote[]> {
   signal.throwIfAborted();
   const today = new Date().toISOString().slice(0, 10);
@@ -122,7 +127,7 @@ export async function referenceRates(
       const job = jobs.shift();
       if (!job) return;
       try {
-        const observations = await queryRates(job, deadline);
+        const observations = await queryRates(job, deadline, request);
         for (const row of job.requests) {
           const asOf = job.latest ? today : row.date;
           const day = dayNumber(asOf);

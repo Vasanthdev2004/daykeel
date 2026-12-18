@@ -2,6 +2,7 @@
    sidebar/SidebarThreadRow.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { useState } from "react";
+import { smallSail } from "../daykeel.mjs";
 import {
   ChevronDown,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   Database,
   Landmark,
   Wallet,
+  MessagesSquare,
   FileUp,
   SettingsIcon,
   CircleDashed,
@@ -47,14 +49,22 @@ function SidebarChromeHeader() {
       <div className="relative z-10 ml-(--workspace-controls-left) flex shrink-0 items-center md:hidden">
         <SidebarTrigger aria-label="Close navigation" />
       </div>
-      <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <span className="pt-0.5 font-semibold tracking-tight">What If</span>
+      <div className="relative z-10 flex h-8 min-w-0 flex-1 items-center gap-2 text-foreground">
+        <svg aria-hidden="true" width="18" height="20" viewBox="0 0 32 36">
+          <path fillRule="evenodd" fill="currentColor" d={smallSail} />
+        </svg>
+        <span className="text-[17px] leading-none font-semibold tracking-[-0.045em]">
+          Daykeel
+        </span>
       </div>
     </div>
   );
 }
 
 export function ThreadSidebar({
+  copilot,
+  onChat,
+  layoutStatus = "Live layouts",
   workspace: w,
   preview,
   onSelect,
@@ -68,6 +78,9 @@ export function ThreadSidebar({
   onSettings,
 }: {
   workspace: Workspace;
+  copilot?: boolean;
+  onChat?: () => void;
+  layoutStatus?: string;
   preview: Decision | null;
   onAccounts: () => void;
   onManage: (initial: string) => void;
@@ -98,7 +111,7 @@ export function ThreadSidebar({
         key={thread.id}
         decision={preview?.id === thread.id ? preview : thread}
         ledger={w.ledger}
-        active={w.active === thread.id}
+        active={!copilot && w.active === thread.id}
         onSelect={() => {
           onSelect(thread);
           close();
@@ -125,6 +138,19 @@ export function ThreadSidebar({
         fixedHeader={
           <SidebarGroup className="z-[1]">
             <SidebarMenu>
+              {onChat && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={copilot}
+                    onClick={() => {
+                      close();
+                      onChat();
+                    }}
+                  >
+                    <MessagesSquare /> Finance chat
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => {
@@ -322,7 +348,7 @@ export function ThreadSidebar({
           </SidebarMenuItem>
           <SidebarMenuItem className="ml-auto flex items-center gap-2 px-2 py-2 text-xs text-muted-foreground">
             <CircleDashed size={14} />
-            Live layouts
+            {layoutStatus}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

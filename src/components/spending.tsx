@@ -1,9 +1,20 @@
-/* Monthly bars adapted from Thesys packages/libraries/dashboard/src/components/
- * shared/RankedList/RankedList.tsx @ ddaec48. T3 Tools Inc. usage/UsageShareBar,
+/* Modified tremorlabs/tremor src/components/BarList/BarList.tsx v1.0.0 @ ca4d588
+ * for exact month totals, inline deltas, filters and reduced motion.
+ * Apache-2.0, see LICENSE.summaries. Also adapted from Thesys packages/libraries/dashboard/src/components/
+ * shared/{RankedList,SortToggle,DeltaBadge} @ ddaec48. T3 Tools Inc. usage/{UsageShareBar,UsagePage},
  * settings and dialogs @ 0cf50e1. MIT, see LICENSE.visuals and LICENSE.shell. */
 "use client";
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  List,
+  Pencil,
+  Plus,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { formatAmount } from "@/lib/currencies";
 import {
   merchantKey,
@@ -14,7 +25,9 @@ import {
 import { dateLabel, dayNumber, type Transaction } from "@/lib/transactions";
 import { UsageShareBar } from "@/shell/components/usage/UsageShareBar";
 import { SettingsSection } from "@/shell/components/settings/settingsLayout";
-import { Button } from "@/shell/components/ui/button";
+import { Button, InlineButton } from "@/shell/components/ui/button";
+import { ActionButton } from "@/shell/components/ui/action-button";
+import { Badge } from "@/shell/components/ui/badge";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import { Card } from "@/shell/components/ui/card";
 import {
@@ -35,7 +48,8 @@ import {
   TableRow,
 } from "@/shell/components/ui/table";
 import { useWork } from "./context";
-import { Metric } from "./personal";
+import { Kpis } from "@/visuals/charts/Kpis";
+import { ratio } from "@/visuals/dashboard/shared";
 
 type Report = ReturnType<typeof spendingReport>;
 type RuleDraft = CategoryRule & { original?: CategoryRule };
@@ -66,69 +80,87 @@ function MonthlyTrend({
   const {
     l: { accountCurrency },
   } = useWork();
-  const max = Math.max(
-    0,
-    ...report.months.flatMap((item) =>
-      item.total === null ? [] : [Number(item.total)],
-    ),
+  const [newestFirst, setNewestFirst] = useState(true);
+  const months = newestFirst ? [...report.months].reverse() : report.months;
+  const max = months.reduce(
+    (peak, { total }) => (total !== null && total > peak ? total : peak),
+    0n,
   );
   return (
-    <section className="decision-dashboard-rank-panel space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Monthly spending</h3>
+    <section>
+      <div className="flex min-h-7 items-center gap-2">
+        <h3 className="mr-auto text-sm font-medium">Monthly spending</h3>
         {report.month && (
           <Button size="compact" variant="outline" onClick={() => select()}>
             All months
           </Button>
         )}
+        {months.length > 1 && (
+          <ActionButton
+            size="icon-xs"
+            aria-label={
+              newestFirst
+                ? "Newest first. Switch to oldest first"
+                : "Oldest first. Switch to newest first"
+            }
+            onClick={() => setNewestFirst(!newestFirst)}
+          >
+            {newestFirst ? <ArrowDown /> : <ArrowUp />}
+          </ActionButton>
+        )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Select a month to see its breakdown. Changes compare consecutive months
-        with recorded charges.
-      </p>
-      <ol className="decision-dashboard-rank max-h-64 overflow-auto">
-        {report.months.map(({ month, total, delta }) => {
-          return (
-            <li key={month} className="decision-dashboard-rank-row">
-              <Button
-                className="w-full flex-col items-stretch gap-1.5 px-2 py-2 text-xs sm:text-xs aria-pressed:bg-muted"
-                size="multiline"
-                variant="ghost"
-                aria-pressed={month === report.month}
-                onClick={() =>
-                  select(month === report.month ? undefined : month)
-                }
-              >
-                <span className="decision-dashboard-rank-top flex flex-wrap items-baseline justify-between gap-x-3 tabular-nums">
-                  <span>{monthName(month)}</span>
-                  <span className="flex flex-wrap justify-end gap-x-3 wrap-anywhere">
-                    {delta !== null && (
-                      <span className="font-normal text-muted-foreground">
-                        <span className="sr-only">Change </span>
-                        {delta === 0n
-                          ? "Unchanged"
-                          : (delta > 0n ? "+" : "") +
-                            formatAmount(delta, accountCurrency)}
-                      </span>
-                    )}
-                    <span>{money(total, accountCurrency)}</span>
-                  </span>
-                </span>
-                {total !== null && (
-                  <span className="decision-dashboard-rank-track h-1.5 rounded-full bg-foreground/10">
-                    <span
-                      className="decision-dashboard-rank-fill block h-full rounded-full bg-(--gold)"
-                      style={{
-                        width: (max ? (Number(total) / max) * 100 : 0) + "%",
-                      }}
-                    />
-                  </span>
+      <ol className="mt-1 grid max-h-56 grid-cols-[minmax(4rem,1fr)_fit-content(26%)_fit-content(30%)] gap-x-2 gap-y-1 overflow-auto">
+        {months.map(({ month, total, delta }) => (
+          <li key={month} className="col-span-full grid grid-cols-subgrid">
+            <Button
+              className="group col-span-full grid w-full grid-cols-subgrid items-center gap-2 px-0 py-0 text-left text-xs tabular-nums sm:text-xs pointer-coarse:min-h-11"
+              size="multiline"
+              variant="ghost"
+              aria-pressed={month === report.month}
+              onClick={() => select(month === report.month ? undefined : month)}
+            >
+              <span className="relative flex h-8 items-center rounded-md group-aria-pressed:ring-1 group-aria-pressed:ring-info group-aria-pressed:ring-inset">
+                {total !== null && total > 0n && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0 start-0 min-w-px rounded-md bg-info/25 group-hover:bg-info/35 motion-safe:transition-[width,background-color] motion-safe:duration-200"
+                    style={{
+                      width: ratio(total, max) * 100 + "%",
+                      opacity: total === max ? 1 : 0.65,
+                    }}
+                  />
                 )}
-              </Button>
-            </li>
-          );
-        })}
+                <span className="relative ps-2 font-normal whitespace-nowrap">
+                  {monthName(month)}
+                </span>
+              </span>
+              <span className="text-right wrap-anywhere">
+                {delta !== null && (
+                  <Badge
+                    variant={delta < 0n ? "success" : "secondary"}
+                    className="max-w-full h-auto whitespace-normal text-xs font-medium"
+                  >
+                    <span className="sr-only">Change from previous month </span>
+                    {delta === 0n
+                      ? "Unchanged"
+                      : (delta > 0n ? "+" : "") +
+                        formatAmount(delta, accountCurrency)}
+                  </Badge>
+                )}
+              </span>
+              <span className="text-right wrap-anywhere">
+                {money(total, accountCurrency)}
+              </span>
+            </Button>
+          </li>
+        ))}
       </ol>
+      {months.length > 1 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Select a month to filter. Changes compare adjacent months with
+          charges.
+        </p>
+      )}
     </section>
   );
 }
@@ -183,7 +215,7 @@ function RuleEditor({
                 ? rules.map((rule) => (rule === draft.original ? next : rule))
                 : [...rules, next],
             });
-            notify("Category rule saved.");
+            notify({ success: "Category rule saved." });
             close();
           }}
         >
@@ -242,6 +274,9 @@ function MerchantRows({
 }) {
   const { l, manage } = useWork();
   const [open, setOpen] = useState("");
+  const peak = report.merchants[0]?.total ?? 0n;
+  const compare =
+    report.merchants.length > 1 && report.total !== null && peak > 0n;
   const source = (entry: Transaction) => (
     <Button
       key={entry.id}
@@ -260,10 +295,10 @@ function MerchantRows({
     </Button>
   );
   return (
-    <div className="[&>[data-slot=table-container]]:max-h-80">
+    <div className="rounded-xl border border-border/60 [&>[data-slot=table-container]]:max-h-80 [&>[data-slot=table-container]]:rounded-xl">
       <Table
         aria-label="Spending by merchant"
-        className="table-fixed tabular-nums"
+        className="table-fixed tabular-nums [&_th]:h-8 [&_th]:font-normal [&_th]:text-muted-foreground [&_td]:px-3 [&_th]:px-3"
       >
         <TableHeader className="sticky top-0 z-1 bg-card">
           <TableRow>
@@ -291,22 +326,30 @@ function MerchantRows({
               <div key={currency}>{native(amount, currency)}</div>
             ));
             return [
-              <TableRow key={item.key}>
+              <TableRow
+                key={item.key}
+                className="has-focus-visible:bg-muted/50"
+              >
                 <TableCell className="whitespace-normal wrap-anywhere">
-                  <button
-                    type="button"
+                  <InlineButton
                     aria-expanded={open === item.key}
-                    className="cursor-pointer text-left text-sm font-medium hover:underline focus-visible:outline-ring"
+                    className="group min-h-6 max-w-full gap-1 text-sm [--inline-button-text-align:left] [--inline-button-white-space:normal]"
                     onClick={() => setOpen(open === item.key ? "" : item.key)}
                   >
-                    {item.label}{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      · {countText(item.entries.length)}
+                    <ChevronRight
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded:rotate-90"
+                    />
+                    <span>
+                      {item.label}{" "}
+                      <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                        · {countText(item.entries.length)}
+                      </span>
                     </span>
-                  </button>
+                  </InlineButton>
                   <div>
-                    <button
-                      type="button"
+                    <InlineButton
+                      tone="muted"
                       aria-label={item.category + " · Categorize " + item.label}
                       onClick={() =>
                         edit(
@@ -315,10 +358,15 @@ function MerchantRows({
                             : { merchant: item.label, category: "" },
                         )
                       }
-                      className="cursor-pointer py-1 text-left text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+                      className="group/category min-h-6 max-w-full gap-1 text-xs font-normal [--inline-button-text-align:left] [--inline-button-white-space:normal]"
                     >
+                      <Tag aria-hidden className="size-3.5 shrink-0" />
                       {item.category}
-                    </button>
+                      <Pencil
+                        aria-hidden
+                        className="size-3 shrink-0 opacity-0 group-hover/category:opacity-100 group-focus-visible/category:opacity-100"
+                      />
+                    </InlineButton>
                   </div>
                 </TableCell>
                 <TableCell className="hidden text-right whitespace-normal wrap-anywhere @min-[28rem]:table-cell">
@@ -326,6 +374,20 @@ function MerchantRows({
                 </TableCell>
                 <TableCell className="text-right font-medium whitespace-normal wrap-anywhere">
                   {money(item.total, l.accountCurrency)}
+                  {compare && item.total !== null && (
+                    <div
+                      aria-hidden
+                      className="mt-1 ms-auto h-0.5 max-w-28 rounded-full bg-foreground/10"
+                    >
+                      <div
+                        className="h-full rounded-full bg-info-foreground motion-safe:transition-[width] motion-safe:duration-200"
+                        style={{
+                          width: ratio(item.total, peak) * 100 + "%",
+                          opacity: item.total === peak ? 1 : 0.55,
+                        }}
+                      />
+                    </div>
+                  )}
                   <div className="font-normal text-muted-foreground @min-[28rem]:hidden">
                     {amounts}
                   </div>
@@ -362,13 +424,19 @@ function AccountSpending() {
       badge={l.accountCurrency}
       className="@container"
       actions={
-        <Button size="compact" variant="outline" onClick={() => manage("list")}>
-          Transactions
+        <Button
+          size="compact"
+          variant="outline"
+          aria-label="Transactions"
+          onClick={() => manage("list")}
+        >
+          <List />
+          <span className="@max-[24rem]:hidden">Transactions</span>
         </Button>
       }
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap gap-2">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
           <ChoiceSelect
             compact
             label="Spending type"
@@ -396,58 +464,62 @@ function AccountSpending() {
               { value: "planned", label: "Planned" },
             ]}
           />
+          {report.rows.length > 0 && (
+            <span className="ms-auto text-xs text-muted-foreground tabular-nums">
+              {countText(report.rows.length)}
+            </span>
+          )}
         </div>
         {report.rows.length > 0 ? (
           <>
-            <dl
-              aria-live="polite"
-              className="decision-dashboard-kv grid grid-cols-2 gap-3 @min-[25rem]:grid-cols-3"
-            >
-              <Metric
-                label={report.month ? monthName(report.month) : "All months"}
-                value={format(report.total)}
+            <Kpis
+              className="decision-dashboard-kv"
+              items={[
+                {
+                  label: report.month ? monthName(report.month) : "All months",
+                  value: format(report.total),
+                },
+                { label: "Settled", value: format(report.settled) },
+                { label: "Planned", value: format(report.planned) },
+              ]}
+            />
+            <div className="border-y border-border/60 py-3">
+              <MonthlyTrend
+                report={report}
+                select={(month) => setFilter({ ...filter, month })}
               />
-              <Metric label="Settled" value={format(report.settled)} />
-              <Metric label="Planned" value={format(report.planned)} />
-            </dl>
-            <p className="text-xs text-muted-foreground">
-              {countText(report.rows.length)} · Excludes transfers, skipped
-              renewals and hypothetical purchases.
-            </p>
-            <MonthlyTrend
-              report={report}
-              select={(month) => setFilter({ ...filter, month })}
-            />
-            <UsageShareBar
-              label="Spending by category"
-              segments={report.categories}
-              format={format}
-            />
-            <div>
-              <h3 className="text-sm font-medium">Original currencies</h3>
-              <dl className="mt-2 max-h-40 space-y-1 overflow-auto text-xs tabular-nums">
-                {report.currencies.map((item) => (
-                  <div
-                    key={item.currency}
-                    className="flex flex-wrap items-baseline justify-between gap-x-2 wrap-anywhere"
-                  >
-                    <dt className="text-muted-foreground">
-                      {native(item.amount, item.currency)}
-                    </dt>
-                    <dd>
-                      {format(item.total)} · {l.accountCurrency}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
             </div>
-            <div>
+            <div className="grid min-w-0 gap-x-8 gap-y-4 @min-[31rem]:grid-cols-2">
+              <UsageShareBar
+                label="Spending by category"
+                segments={report.categories}
+                format={format}
+              />
+              <div>
+                <h3 className="text-sm font-medium">Original currencies</h3>
+                <dl className="mt-2 max-h-40 space-y-1 overflow-auto text-xs tabular-nums">
+                  {report.currencies.map((item) => (
+                    <div
+                      key={item.currency}
+                      className="flex flex-wrap items-baseline justify-between gap-x-2 wrap-anywhere"
+                    >
+                      <dt className="text-muted-foreground">
+                        {native(item.amount, item.currency)}
+                      </dt>
+                      <dd>
+                        {format(item.total)} · {l.accountCurrency}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+            <div className="space-y-2">
               <h3 className="text-sm font-medium">Spending by merchant</h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Select a merchant to inspect charges or a category to change its
-                rule.
-              </p>
               <MerchantRows report={report} edit={setDraft} />
+              <p className="text-xs text-muted-foreground">
+                Excludes transfers, skipped renewals and hypothetical purchases.
+              </p>
             </div>
           </>
         ) : (
@@ -521,7 +593,7 @@ function AccountSpending() {
                       setLedger({
                         categoryRules: rules.filter((item) => item !== rule),
                       });
-                      notify("Category rule removed.");
+                      notify({ success: "Category rule removed." });
                     }}
                   >
                     <Trash2 />

@@ -90,6 +90,7 @@ export function SettingsRow({
   status,
   onReset,
   resetLabel,
+  inline = false,
   children,
   className,
   ...rowProps
@@ -100,6 +101,8 @@ export function SettingsRow({
   status?: ReactNode;
   onReset?: () => void;
   resetLabel?: string;
+  /** Small controls like switches and keycaps can stay beside the title on phones. */
+  inline?: boolean;
 }) {
   const titleId = useId();
   return (
@@ -114,7 +117,14 @@ export function SettingsRow({
         className,
       )}
     >
-      <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
+      <div
+        className={cn(
+          inline
+            ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"
+            : "flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center",
+          "@min-[32rem]/settings-row:gap-8",
+        )}
+      >
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3
@@ -125,16 +135,18 @@ export function SettingsRow({
               {title}
             </h3>
             {onReset && (
-              <SettingResetButton
-                inputId={titleId}
-                label={
-                  resetLabel ??
-                  (typeof title === "string"
-                    ? "Reset " + title.toLowerCase()
-                    : "Reset to default")
-                }
-                onReset={onReset}
-              />
+              <span className="inline-flex size-5 shrink-0 items-center justify-center">
+                <SettingResetButton
+                  inputId={titleId}
+                  label={
+                    resetLabel ??
+                    (typeof title === "string"
+                      ? "Reset " + title.toLowerCase()
+                      : "Reset to default")
+                  }
+                  onReset={onReset}
+                />
+              </span>
             )}
           </div>
           {description ? (

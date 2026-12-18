@@ -3,6 +3,7 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  timingSafeEqual,
 } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -72,7 +73,18 @@ export function localHost(host: string | null) {
   return !!host && /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/.test(host);
 }
 // Local credentials and CLI execution are only available to the loopback UI.
+export function desktopAccess(headers: Pick<Headers, "get">) {
+  const secret = process.env.WHAT_IF_LAUNCH_TOKEN;
+  if (!secret) return true;
+  const supplied = headers.get("x-what-if-launch") ?? "";
+  return (
+    /^[a-f0-9]{64}$/.test(secret) &&
+    /^[a-f0-9]{64}$/.test(supplied) &&
+    timingSafeEqual(Buffer.from(secret), Buffer.from(supplied))
+  );
+}
 export function localRequest(request: Request) {
+  if (!desktopAccess(request.headers)) return false;
   const host = request.headers.get("host");
   const origin = request.headers.get("origin");
   if (

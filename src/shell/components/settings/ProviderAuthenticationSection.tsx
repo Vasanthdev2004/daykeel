@@ -1,8 +1,16 @@
 /* Adapted from apps/web/src/components/settings/ProviderAuthenticationSection.tsx
-   and ProviderAuthTerminal.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
+   ProviderInstanceCard.tsx and ProviderAuthTerminal.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Copy, ExternalLink, RefreshCw, Terminal } from "lucide-react";
+import { post } from "@/lib/transport";
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  RefreshCw,
+  Terminal,
+} from "lucide-react";
 import { loginCommands, type CliId, type CliStatus } from "@/lib/providers";
 import { Button } from "../ui/button";
 import { ActionButton } from "../ui/action-button";
@@ -11,7 +19,7 @@ import { Input } from "../ui/input";
 import { SettingsRow } from "./settingsLayout";
 
 export async function providerRequest(data: object, signal?: AbortSignal) {
-  const res = await fetch("/api/providers", {
+  const res = await post("/api/providers", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-What-If": "1" },
     body: JSON.stringify(data),
@@ -26,7 +34,32 @@ export async function providerRequest(data: object, signal?: AbortSignal) {
   return res;
 }
 
+function ConnectionStatus({
+  text,
+  ready = false,
+}: {
+  text: string;
+  ready?: boolean;
+}) {
+  return (
+    <span
+      role="status"
+      className="inline-flex items-center gap-1.5 text-xs font-normal text-muted-foreground"
+    >
+      <span
+        aria-hidden
+        className={
+          "size-1.5 shrink-0 rounded-full " +
+          (ready ? "bg-success-foreground" : "bg-muted-foreground")
+        }
+      />
+      {text}
+    </span>
+  );
+}
+
 export function ApiCredentials({
+  mobile,
   value,
   setValue,
   source,
@@ -36,19 +69,43 @@ export function ApiCredentials({
   value: string;
   setValue: (s: string) => void;
   source?: "saved" | "environment";
+  mobile?: boolean;
   disabled: boolean;
   remove: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  // Adapted from apps/mobile/src/components/ui/SecretTextInput and
+  // SecretRevealButton @ 0cf50e1. MIT, see LICENSE.shell.
+  const [revealed, showKey] = useState(false);
   return (
     <SettingsRow
-      title="API key"
+      title={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          API key
+          <ConnectionStatus
+            ready={!!source && !value.trim()}
+            text={
+              value.trim()
+                ? "Key entered"
+                : source === "saved"
+                  ? "Saved"
+                  : source === "environment"
+                    ? "From environment"
+                    : "Required"
+            }
+          />
+        </span>
+      }
       description={
-        source === "saved"
-          ? "A key is saved for this browser. Leave blank to keep it."
-          : source === "environment"
-            ? "Using a server environment key. Enter a key to override it for this browser."
-            : "Saved encrypted on this computer and linked to this browser. Clearing its cookies removes access."
+        mobile
+          ? source === "saved"
+            ? "A key is saved on this device. Leave blank to keep it."
+            : "Saved securely on this device and excluded from workspace backups."
+          : source === "saved"
+            ? "A key is saved for this browser. Leave blank to keep it."
+            : source === "environment"
+              ? "Using a server environment key. Enter a key to override it for this browser."
+              : "Saved encrypted on this computer and linked to this browser. Clearing its cookies removes access."
       }
       control={
         source === "saved" ? (
@@ -74,19 +131,37 @@ export function ApiCredentials({
         ) : undefined
       }
     >
-      <div className="grid gap-2 py-2 text-sm leading-normal">
+      <div className="flex min-w-0 items-center gap-1.5 py-2 text-sm leading-normal">
         <Input
           size="sm"
           aria-label="API key"
-          type="password"
+          type={mobile && revealed ? "text" : "password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          enterKeyHint="done"
           autoComplete="off"
           spellCheck={false}
           value={value}
           disabled={disabled}
           maxLength={4096}
           placeholder={source ? "••••••••••••" : "Paste your API key"}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            if (!event.target.value) showKey(false);
+          }}
         />
+        {mobile && (
+          <Button
+            size="icon-sm"
+            type="button"
+            variant="ghost-muted"
+            aria-label={revealed ? "Hide API key" : "Show API key"}
+            disabled={!value || disabled}
+            onClick={() => showKey(!revealed)}
+          >
+            {revealed ? <EyeOff /> : <Eye />}
+          </Button>
+        )}
       </div>
     </SettingsRow>
   );
@@ -212,26 +287,33 @@ export function ProviderAuthenticationSection({
       setError("Select the command and copy it manually.");
     }
   }
+  const statusLabel =
+    busy === "check"
+      ? "Checking local session…"
+      : busy === "login"
+        ? "Signing in…"
+        : info?.connected
+          ? "Signed in"
+          : info?.installed === false
+            ? "CLI not found"
+            : info
+              ? "Not signed in"
+              : "Status unavailable";
   return (
     <SettingsRow
-      title="Account"
+      title={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          Account
+          <ConnectionStatus
+            text={statusLabel}
+            ready={!busy && info?.connected}
+          />
+        </span>
+      }
       description={
         info?.connected && id !== "opencode" && !busy
-          ? "You can use this session now. Signing in again changes the shared account in your terminal."
+          ? "Signing in again changes the shared account in your terminal."
           : details[id]
-      }
-      status={
-        <span role="status">
-          {busy === "check"
-            ? "Checking local session…"
-            : info?.connected
-              ? "Signed in"
-              : info?.installed === false
-                ? "CLI not found"
-                : info
-                  ? "Not signed in"
-                  : ""}
-        </span>
       }
       control={
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -307,8 +389,8 @@ export function ProviderAuthenticationSection({
             Codex session.
           </p>
         ) : (
-          <div className="flex min-w-0 items-center gap-1.5">
-            <code className="select-all break-all font-mono text-foreground">
+          <div className="flex min-w-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 py-0.5 pr-0.5 pl-2">
+            <code className="min-w-0 flex-1 select-all break-all font-mono text-xs text-foreground">
               {command}
             </code>
             <ActionButton
@@ -320,7 +402,11 @@ export function ProviderAuthenticationSection({
             </ActionButton>
           </div>
         )}
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p className="mt-1" role="status">
+            {message}
+          </p>
+        )}
         {error && (
           <p className="py-1 text-destructive-foreground" role="alert">
             {error}

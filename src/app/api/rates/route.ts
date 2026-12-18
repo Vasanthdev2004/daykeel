@@ -9,7 +9,7 @@ function fail(error: string, status: number) {
 
 export async function POST(request: Request) {
   if (!localRequest(request))
-    return fail("Open What If on localhost to fetch exchange rates.", 403);
+    return fail("Open Daykeel on localhost to fetch exchange rates.", 403);
   if (
     request.headers.get("content-type")?.split(";")[0].trim() !==
     "application/json"

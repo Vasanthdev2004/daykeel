@@ -17,7 +17,7 @@ import { Input } from "@/shell/components/ui/input";
 import { Label } from "@/shell/components/ui/label";
 import { useWork } from "./context";
 import { CurrencyPicker } from "./currency-picker";
-import { Metric } from "./personal";
+import { Kpis } from "@/visuals/charts/Kpis";
 
 type Quote = {
   currency: string;
@@ -189,10 +189,12 @@ function Report({ account }: { account: string }) {
       {foreign && (
         <div className="space-y-2.5 p-3">
           {original !== null && projected !== null && (
-            <dl className="grid grid-cols-2 gap-3" aria-live="polite">
-              <Metric label="Original close" value={original} />
-              <Metric label="Projected close" value={projected} />
-            </dl>
+            <Kpis
+              items={[
+                { label: "Original close", value: original },
+                { label: "Projected close", value: projected },
+              ]}
+            />
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor={id + "-rate"} className="text-xs sm:text-xs">

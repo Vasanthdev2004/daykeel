@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { post } from "./transport";
 import { isCurrency } from "./currencies";
 import { decimal } from "./money";
 import { dateSchema, dayNumber } from "./transactions";
@@ -44,7 +45,7 @@ export async function fetchRates(
   for (let i = 0; i < pending.length; i += batchSize) {
     const batch = pending.slice(i, i + batchSize);
     try {
-      const response = await fetch("/api/rates", {
+      const response = await post("/api/rates", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-What-If": "1" },
         body: JSON.stringify({ requests: batch }),

@@ -5,7 +5,17 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleHelp,
+  ArrowLeftRight,
+  CalendarOff,
+  Users,
+  Target,
+  ReceiptText,
+  RotateCcw,
+} from "lucide-react";
 import { amountText, formatAmount, parseAmount } from "@/lib/currencies";
 import { forecast, type Posting } from "@/lib/forecast";
 import { blocks } from "@/lib/layout-language";
@@ -40,7 +50,22 @@ import {
   TableRow,
 } from "@/shell/components/ui/table";
 import { useWork } from "./context";
-import { Metric, PaymentTiming } from "./personal";
+import { PaymentTiming } from "./personal";
+import { BalanceComparison } from "@/visuals/charts/BalanceComparison";
+import { Badge } from "@/shell/components/ui/badge";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipPopup,
+} from "@/shell/components/ui/tooltip";
+import {
+  Empty,
+  EmptyMedia,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyContent,
+} from "@/shell/components/ui/empty";
 
 const options: { value: PlanningFocus; label: string }[] = [
   { value: "fx", label: "FX stress" },
@@ -49,6 +74,20 @@ const options: { value: PlanningFocus; label: string }[] = [
   { value: "savings", label: "Savings goal" },
   { value: "debt", label: "Debt" },
 ];
+const planIcons = {
+  fx: ArrowLeftRight,
+  leave: CalendarOff,
+  hiring: Users,
+  savings: Target,
+  debt: ReceiptText,
+};
+const shortLabel = {
+  fx: "FX stress",
+  leave: "Leave",
+  hiring: "Hiring",
+  savings: "Savings",
+  debt: "Debt",
+};
 const help = {
   fx: "Change the rate on planned payments by their original ledger dates. Each manual or reference rate stays on the ledger. Settled amounts and transfers stay fixed.",
   leave:
@@ -74,41 +113,75 @@ export function PlanningTools() {
   return (
     <>
       <Card
-        className="@container tool min-w-0"
+        className="@container tool min-w-0 bg-card [&>[data-slot=card-content]]:mt-3"
         title="Future plans"
-        badge={count ? count + " applied" : "Scenario"}
+        badge={
+          count ? (
+            <Badge variant="secondary" size="sm">
+              {count} applied
+            </Badge>
+          ) : undefined
+        }
         actions={
-          count > 0 && (
-            <Button size="xs" variant="ghost-muted" onClick={() => apply()}>
-              Reset all plans
-            </Button>
-          )
+          <>
+            {count > 0 && (
+              <Button size="xs" variant="outline" onClick={() => apply()}>
+                <RotateCcw />
+                Reset all plans
+              </Button>
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label="How this plan works"
+                    variant="ghost-muted"
+                    size="icon-xs"
+                  />
+                }
+              >
+                <CircleHelp />
+              </TooltipTrigger>
+              <TooltipPopup className="max-w-64">{help[focus]}</TooltipPopup>
+            </Tooltip>
+          </>
         }
       >
         <div
-          className="decision-dashboard-segmented decision-dashboard-segmented-sm mb-4 flex flex-wrap gap-1 rounded-xl bg-foreground/5 p-1"
+          className="mb-3 grid grid-cols-5 gap-0.5 rounded-xl bg-foreground/5 p-1"
           role="radiogroup"
           aria-label="Plan type"
           onKeyDown={(event) => radioKeys(event, options, focus, choose)}
         >
-          {options.map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={option.value === focus}
-              tabIndex={option.value === focus ? 0 : -1}
-              onClick={() => choose(option.value)}
-              size="compact"
-              variant="ghost-muted"
-              className="grow aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-input/72"
-            >
-              {plan[option.value] && (
-                <Check aria-hidden className="size-3 text-success-foreground" />
-              )}
-              {option.label}
-            </Button>
-          ))}
+          {options.map((option) => {
+            const Icon = plan[option.value] ? Check : planIcons[option.value];
+            return (
+              <Button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-label={option.label}
+                aria-checked={option.value === focus}
+                tabIndex={option.value === focus ? 0 : -1}
+                onClick={() => choose(option.value)}
+                size="compact"
+                variant="ghost-muted"
+                className="h-auto min-w-0 gap-1 px-0.5 py-1.5 text-xs font-normal aria-checked:bg-background aria-checked:font-medium aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-input/72 @max-[580px]:flex-col @max-[310px]:text-2xs"
+              >
+                <Icon
+                  aria-hidden
+                  className={
+                    "size-3.5 " +
+                    (plan[option.value] ? "text-success-foreground" : "")
+                  }
+                />
+                <span className="@max-[580px]:hidden">{option.label}</span>
+                <span className="@min-[580px]:hidden">
+                  {shortLabel[option.value]}
+                </span>
+              </Button>
+            );
+          })}
         </div>
         <PlanEditor
           key={[
@@ -288,16 +361,26 @@ function PlanEditor({
   };
   if (focus === "fx" && !foreign.length)
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        Add a planned foreign payment to test exchange rates.
-        <Button size="sm" variant="outline" onClick={() => manage("add")}>
-          Add transaction
-        </Button>
-      </div>
+      <Empty size="compact" className="min-h-0 py-6">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <ArrowLeftRight />
+          </EmptyMedia>
+          <EmptyTitle>No foreign payments planned</EmptyTitle>
+          <EmptyDescription>
+            Add a planned payment in another currency to compare exchange rates.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button size="sm" variant="outline" onClick={() => manage("add")}>
+            Add transaction
+          </Button>
+        </EmptyContent>
+      </Empty>
     );
   return (
     <form
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (proposed) {
@@ -308,13 +391,34 @@ function PlanEditor({
         }
       }}
     >
-      <div className="text-sm leading-relaxed text-muted-foreground">
-        {help[focus]}
+      <div className="text-xs leading-relaxed text-muted-foreground">
+        {
+          {
+            fx: "Adjust planned payments by their original dates. Settled amounts stay fixed.",
+            leave:
+              "Pause planned income for these dates. Bills and transfers stay in place.",
+            hiring:
+              "Enter the full cost per payday, including taxes and benefits.",
+            savings: "Set money aside each month, separate from your reserve.",
+            debt: "Monthly payments use APR divided by 12. The last payment clears the balance.",
+          }[focus]
+        }
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-3">
+      <div
+        className={
+          "grid grid-cols-2 items-end gap-x-3 gap-y-2 @max-[290px]:grid-cols-1 [&_input]:tabular-nums " +
+          (focus === "hiring"
+            ? "@min-[540px]:grid-cols-3"
+            : focus === "debt" || focus === "fx"
+              ? "@min-[638px]:grid-cols-4"
+              : focus === "savings"
+                ? "@min-[480px]:grid-cols-3"
+                : "")
+        }
+      >
         {focus === "fx" && (
           <>
-            <div className="space-y-1">
+            <div className="flex min-w-0 flex-col gap-1 [&_button]:min-w-0">
               <div className="text-xs text-muted-foreground">
                 Foreign currency
               </div>
@@ -351,7 +455,7 @@ function PlanEditor({
         {focus === "hiring" && (
           <>
             {field("First payday", "firstPay")}
-            <div className="space-y-1">
+            <div className="flex min-w-0 flex-col gap-1 [&_button]:min-w-0">
               <div className="text-xs text-muted-foreground">Pay frequency</div>
               <ChoiceSelect<Draft["frequency"]>
                 label="Pay frequency"
@@ -396,34 +500,38 @@ function PlanEditor({
           change={change}
         />
       ) : (
-        <p className="text-xs text-muted-foreground" role="status">
+        <div className="text-xs text-muted-foreground" role="status">
           {typeof parsed === "string" && parsed}
-        </p>
+        </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!proposed || (saved && !dirty)}
-        >
-          {saved
-            ? dirty
-              ? "Update plan"
-              : "Applied to scenario"
-            : "Apply to scenario"}
-        </Button>
+      <div className="sticky bottom-0 z-2 -mb-1 flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-card pt-2.5 pb-1 @max-[450px]:[&>button]:text-sm">
+        {saved && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => apply(before)}
+          >
+            Clear plan
+          </Button>
+        )}
         {dirty && (
           <Button
+            type="button"
             size="sm"
-            variant="ghost-muted"
+            variant="outline"
             onClick={() => setDraft(defaults)}
           >
             Discard edits
           </Button>
         )}
-        {saved && (
-          <Button size="sm" variant="outline" onClick={() => apply(before)}>
-            Clear plan
+        {saved && !dirty ? (
+          <Badge variant="success">
+            <Check /> Applied to scenario
+          </Badge>
+        ) : (
+          <Button type="submit" size="sm" disabled={!proposed}>
+            {saved ? "Update plan" : "Apply to scenario"}
           </Button>
         )}
       </div>
@@ -471,26 +579,36 @@ function Comparison({
     simulate({ ...plan, leave: { ...leave, end: extension } });
   return (
     <div className="space-y-3 border-t border-border/60 pt-3">
-      <div className="text-sm font-medium">
-        {preview ? "Preview" : "Applied"} · Closing balance
-        {options.some(({ value }) => before[value]) && (
-          <span className="ml-2 text-xs font-normal text-muted-foreground">
-            Other plans stay in place
+      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+        <span className="flex items-center gap-1.5">
+          <Badge variant={preview ? "info" : "secondary"}>
+            {preview ? "Preview" : "Applied"}
+          </Badge>
+          {options.some(({ value }) => before[value]) && (
+            <span className="text-muted-foreground">Other plans included</span>
+          )}
+        </span>
+        <span className="flex items-center gap-1.5 tabular-nums">
+          <span className="text-muted-foreground">
+            {leave ? "Savings needed" : "Reserve shortfall"}
           </span>
-        )}
+          <span
+            className={next.gap ? "bad font-medium" : "text-muted-foreground"}
+          >
+            {money(next.gap)}
+          </span>
+        </span>
       </div>
-      <dl
-        className="grid grid-cols-2 gap-x-4 gap-y-2 @min-[520px]:grid-cols-4"
-        aria-live="polite"
-      >
-        <Metric label="Without this plan" value={money(base.final)} />
-        <Metric label="With this plan" value={money(next.final)} />
-        <Metric label="Lowest balance" value={money(next.lowest.balance)} />
-        <Metric
-          label={leave ? "Savings needed" : "Reserve shortfall"}
-          value={money(next.gap)}
+      <div aria-live="polite">
+        <BalanceComparison
+          before={base}
+          after={next}
+          beforeLabel="Without this plan"
+          afterLabel="With this plan"
+          currency={l.accountCurrency}
+          reserve={l.reserve}
         />
-      </dl>
+      </div>
       {leave && (
         <div className="space-y-1 text-xs text-muted-foreground">
           <div>
@@ -574,7 +692,10 @@ function FxBreakdown({
       )}
       {rows.length > 0 && (
         <>
-          <Table aria-label="Planned foreign payments" className="tabular-nums">
+          <Table
+            aria-label="Planned foreign payments"
+            className="tabular-nums @max-[480px]:[&_td]:px-1 @max-[480px]:[&_th]:px-1"
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>Currency</TableHead>
@@ -598,34 +719,40 @@ function FxBreakdown({
               ))}
             </TableBody>
           </Table>
-          <details>
-            <summary className="cursor-pointer text-foreground">
-              Rate assumptions · {l.accountCurrency} per foreign unit
-            </summary>
-            <ul
-              tabIndex={0}
-              aria-label="Original and scenario rates"
-              className="mt-2 max-h-48 space-y-2 overflow-y-auto focus-visible:outline-ring"
+          <Collapsible>
+            <CollapsibleTrigger
+              type="button"
+              className="group/rates flex w-full items-center gap-1 rounded-md py-1 text-left text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {rows.map((row) => {
-                const original = base.get(row.id)!.transaction!;
-                return (
-                  <li
-                    key={row.id}
-                    className="flex flex-wrap justify-between gap-1 wrap-anywhere"
-                  >
-                    <span>
-                      {original.date} · {row.label} ·{" "}
-                      {original.quote?.source ?? "Manual"}
-                    </span>
-                    <span className="tabular-nums">
-                      {row.currency} {original.rate} → {row.transaction!.rate}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
+              <ChevronDown className="size-3.5 group-aria-expanded/rates:rotate-180" />
+              Rate assumptions · {l.accountCurrency} per foreign unit
+            </CollapsibleTrigger>
+            <CollapsiblePanel animate={false}>
+              <ul
+                tabIndex={0}
+                aria-label="Original and scenario rates"
+                className="mt-2 max-h-48 space-y-2 overflow-y-auto focus-visible:outline-ring"
+              >
+                {rows.map((row) => {
+                  const original = base.get(row.id)!.transaction!;
+                  return (
+                    <li
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-1 py-1 wrap-anywhere"
+                    >
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-foreground">{row.label}</span>
+                        {original.date} · {original.quote?.source ?? "Manual"}
+                      </span>
+                      <span className="tabular-nums">
+                        {row.currency} {original.rate} → {row.transaction!.rate}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </CollapsiblePanel>
+          </Collapsible>
         </>
       )}
     </div>
@@ -651,13 +778,29 @@ function Schedule({
   }[item];
   return (
     <Collapsible className="text-xs">
-      <CollapsibleTrigger className="group flex items-center gap-1 text-left leading-relaxed wrap-anywhere">
-        <ChevronDown className="size-4 shrink-0 group-data-open:rotate-180" />
-        <span>
-          {label} · {rows.length} · {money(total)} total
-          {debt &&
-            " including " + money(total - plan.debt!.amount) + " interest"}{" "}
-          · View schedule
+      <CollapsibleTrigger
+        type="button"
+        className="group/schedule flex w-full items-center gap-1.5 rounded-md py-1.5 text-left tabular-nums outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ChevronDown className="size-4 shrink-0 group-aria-expanded/schedule:rotate-180" />
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="font-medium">
+            {label} · {rows.length}
+          </span>
+          <span className="text-muted-foreground wrap-anywhere">
+            {money(total)}
+            {debt
+              ? " incl. " + money(total - plan.debt!.amount) + " interest"
+              : " total"}
+          </span>
+        </span>
+        <span className="shrink-0 text-muted-foreground group-hover/schedule:underline">
+          <span className="group-aria-expanded/schedule:hidden">
+            View schedule
+          </span>
+          <span className="hidden group-aria-expanded/schedule:inline">
+            Hide schedule
+          </span>
         </span>
       </CollapsibleTrigger>
       <CollapsiblePanel animate={false}>

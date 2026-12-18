@@ -1,6 +1,7 @@
 /* T3 Tools Inc. settings/SettingsGroup, chat/ProposedPlanCard, DiffPanel and ui/dialog
- * @ 0cf50e1. Thesys dashboard metrics/Stat and KeyValues @ ddaec48 via Metric.
- * MIT, see LICENSE.shell and LICENSE.visuals. */
+ * @ 0cf50e1. Thesys dashboard metrics/Kpis @ ddaec48 via Kpis.
+ * MIT, see LICENSE.shell and LICENSE.visuals.
+ * Reserve coverage uses the modified Tremor ProgressBar @ ca4d588, see LICENSE.summaries. */
 "use client";
 import { useId, useState, type ReactNode } from "react";
 import {
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   CircleCheck,
   Landmark,
+  FileUp,
   Pencil,
   Plus,
   ArrowLeftRight,
@@ -47,7 +49,8 @@ import { Label } from "@/shell/components/ui/label";
 import { Card } from "@/shell/components/ui/card";
 import { useWork } from "./context";
 import { CurrencyPicker } from "./currency-picker";
-import { Metric } from "./personal";
+import { Kpis } from "@/visuals/charts/Kpis";
+import { FundingBar } from "@/visuals/charts/FundingBar";
 import { Transfers } from "./transfers";
 
 export type AccountView = "accounts" | "transfer" | "reconcile";
@@ -85,6 +88,7 @@ export function AccountDialog({
         <div className="px-5 pb-4 sm:px-6">
           <ToggleGroup
             aria-label="Account view"
+            className="max-sm:w-full max-sm:*:flex-1"
             value={[view]}
             onValueChange={([v]) => {
               if (v === "accounts" || v === "transfer" || v === "reconcile")
@@ -157,13 +161,13 @@ function Balances() {
         aria-current={active ? "true" : undefined}
         variant="ghost"
         size="multiline"
-        className="flex w-full justify-start gap-3 px-3 py-3 text-left"
+        className="flex w-full justify-start gap-2 rounded-none px-3 py-2.5 text-left text-sm first:rounded-t-xl last:rounded-b-xl aria-current:bg-muted/40 sm:gap-3"
         onClick={() => chooseAccount(accountId(w))}
       >
         <Landmark className="hidden text-muted-foreground sm:inline" />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate">{accountName(w)}</span>
+            <span className="truncate font-medium">{accountName(w)}</span>
             {active && (
               <Check
                 aria-label="Active"
@@ -179,13 +183,32 @@ function Balances() {
             {unmatched ? " · " + unmatched + " unmatched" : ""}
           </span>
         </span>
-        <span className="max-w-[45%] text-right tabular-nums wrap-anywhere">
+        <span className="max-w-[48%] text-right font-medium tabular-nums wrap-anywhere">
           {balance === null ? "Rate needed" : formatAmount(balance, currency)}
-          <span className="block text-xs font-normal text-muted-foreground">
-            {blocked?.label ?? "Reserve " + formatAmount(l.reserve, currency)}
+          <span className="flex items-center justify-end gap-2 text-xs font-normal text-muted-foreground">
+            {balance !== null && l.reserve > 0n && (
+              <>
+                <span
+                  aria-hidden
+                  className="w-12 shrink sm:w-16 [&_[data-slot=funding-bar]]:h-1.5"
+                >
+                  <FundingBar
+                    funded={balance}
+                    required={l.reserve}
+                    label="Settled reserve coverage"
+                  />
+                </span>
+                <span className="sr-only">
+                  {balance >= l.reserve ? "Reserve covered" : "Below reserve"}
+                </span>
+              </>
+            )}
+            <span className="shrink-0 max-w-full">
+              {blocked?.label ?? "Reserve " + formatAmount(l.reserve, currency)}
+            </span>
           </span>
         </span>
-        <ChevronRight className="text-muted-foreground" />
+        <ChevronRight className="hidden text-muted-foreground sm:inline" />
       </Button>
     );
   });
@@ -195,18 +218,24 @@ function Balances() {
         <span>Settled through {label(date)}</span>
         <span>Each reserve is separate</span>
       </div>
-      <SettingsGroup>{rows}</SettingsGroup>
-      {list.length > 1 && (
-        <dl className="grid grid-cols-2 gap-3 px-1 sm:grid-cols-3">
-          {[...totals].map(([code, total]) => (
-            <Metric
-              key={code}
-              label={code + " total"}
-              value={total === null ? "Rate needed" : formatAmount(total, code)}
-            />
-          ))}
-        </dl>
-      )}
+      <SettingsGroup>
+        {rows}
+        {list.length > 1 && (
+          <dl className="space-y-1.5 px-3 py-2.5 sm:pr-10">
+            {[...totals].map(([code, total]) => (
+              <div
+                key={code}
+                className="flex items-baseline justify-between gap-2"
+              >
+                <dt className="text-xs text-muted-foreground">{code} total</dt>
+                <dd className="text-right text-sm font-medium tabular-nums wrap-anywhere">
+                  {total === null ? "Rate needed" : formatAmount(total, code)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </SettingsGroup>
     </div>
   );
 }
@@ -223,7 +252,7 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
     setError("");
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Balances />
       {mode ? (
         <form
@@ -259,7 +288,12 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
           </h3>
           <div className="flex items-end gap-3">
             <div className="grid min-w-0 grow gap-1.5">
-              <Label htmlFor="account-name">Account name</Label>
+              <Label
+                className="text-xs font-normal text-muted-foreground sm:text-xs"
+                htmlFor="account-name"
+              >
+                Account name
+              </Label>
               <Input
                 id="account-name"
                 name="name"
@@ -286,7 +320,12 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
           {mode === "new" && (
             <div key={currency} className="grid grid-cols-2 gap-3">
               <div className="grid min-w-0 gap-1.5">
-                <Label htmlFor="account-opening">Opening balance</Label>
+                <Label
+                  className="text-xs font-normal text-muted-foreground sm:text-xs"
+                  htmlFor="account-opening"
+                >
+                  Opening balance
+                </Label>
                 <Input
                   id="account-opening"
                   inputMode="decimal"
@@ -295,7 +334,12 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
                 />
               </div>
               <div className="grid min-w-0 gap-1.5">
-                <Label htmlFor="account-reserve">Reserve</Label>
+                <Label
+                  className="text-xs font-normal text-muted-foreground sm:text-xs"
+                  htmlFor="account-reserve"
+                >
+                  Reserve
+                </Label>
                 <Input
                   id="account-reserve"
                   inputMode="decimal"
@@ -321,15 +365,7 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
         </form>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              disabled={accounts(book).length >= 8}
-              onClick={() => form("new")}
-            >
-              <Plus />
-              Add account
-            </Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
             <Button size="sm" variant="outline" onClick={() => form("rename")}>
               <Pencil />
               Rename
@@ -344,16 +380,25 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
             </Button>
             <Button
               size="sm"
-              variant="ghost-muted"
+              variant="outline"
               onClick={() => manage("import")}
             >
+              <FileUp />
               Import CSV
+            </Button>
+            <Button
+              size="sm"
+              className="sm:ml-auto"
+              disabled={accounts(book).length >= 8}
+              onClick={() => form("new")}
+            >
+              <Plus />
+              Add account
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Select an account to view its decisions or import transactions.
-            Balances are grouped by currency. Only a recorded transfer moves
-            cash between accounts.
+            Select an account to view decisions or import transactions. Each
+            currency has its own total.
           </p>
         </>
       )}
@@ -364,7 +409,16 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
 export function StatementCheck() {
   const { accountName } = useWork();
   return (
-    <Card title="Statement check" badge={accountName}>
+    <Card
+      title="Statement check"
+      badge={
+        <Badge variant="secondary">
+          <span className="max-w-36 truncate" title={accountName}>
+            {accountName}
+          </span>
+        </Badge>
+      }
+    >
       <Statement />
     </Card>
   );
@@ -413,12 +467,18 @@ function Statement() {
     );
   }
   return (
-    <div className="space-y-4 text-sm">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="@container/statement space-y-4 text-sm">
+      <div className="grid gap-3 @min-[315px]/statement:grid-cols-2">
         <div className="grid min-w-0 gap-1.5">
-          <Label htmlFor={id + "date"}>Statement date</Label>
+          <Label
+            className="text-xs font-normal text-muted-foreground sm:text-xs"
+            htmlFor={id + "date"}
+          >
+            Statement date
+          </Label>
           <Input
             id={id + "date"}
+            className="text-sm tabular-nums"
             type="date"
             min="1900-01-01"
             max="2199-12-31"
@@ -427,36 +487,55 @@ function Statement() {
           />
         </div>
         <div className="grid min-w-0 gap-1.5">
-          <Label htmlFor={id + "close"}>Closing balance · {currency}</Label>
+          <Label
+            className="text-xs font-normal text-muted-foreground sm:text-xs"
+            htmlFor={id + "close"}
+          >
+            Closing balance · {currency}
+          </Label>
           <Input
             id={id + "close"}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Statement amount"
+            className="text-sm tabular-nums"
+            placeholder="0"
             inputMode="decimal"
           />
         </div>
       </div>
       <SettingsGroup>
-        <dl
-          className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3"
-          aria-live="polite"
-        >
-          <Metric label="Opening" value={money(l.opening)} />
-          <Metric
-            label={"Ledger · " + result.count + " settled"}
-            value={result.balance === null ? "—" : money(result.balance)}
+        <div className="px-3 py-3.5">
+          <Kpis
+            items={[
+              { label: "Opening", value: money(l.opening) },
+              {
+                label: "Ledger",
+                value: result.balance === null ? "—" : money(result.balance),
+              },
+              {
+                label: "Difference",
+                value:
+                  amount === null || result.delta === null || !validDate ? (
+                    "—"
+                  ) : result.exact ? (
+                    <Badge
+                      className="h-auto max-w-full whitespace-normal text-sm tabular-nums sm:h-auto sm:text-sm"
+                      variant="success"
+                    >
+                      <Check />
+                      {money(0n)}
+                    </Badge>
+                  ) : (
+                    <span className="text-warning-foreground">
+                      {result.delta > 0n ? "+" : ""}
+                      {money(result.delta)}
+                    </span>
+                  ),
+              },
+            ]}
           />
-          <Metric
-            label="Difference"
-            value={
-              amount === null || result.delta === null
-                ? "—"
-                : money(result.delta)
-            }
-          />
-        </dl>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3">
           <div
             className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground"
             role="status"
@@ -475,31 +554,38 @@ function Statement() {
               text ? (
                 "Check the amount and decimal places."
               ) : (
-                "Only settled transactions count. Planned payments and scenarios are excluded."
+                "Only settled entries through the statement date count."
               )
             ) : savedHere ? (
               <span className="flex items-center gap-2 text-success-foreground">
                 <CircleCheck size={15} />
-                Reconciled
+                Reconciled · {label(date)}
               </span>
             ) : result.exact ? (
               "Balances match. Confirm to save this statement."
+            ) : result.delta !== null && result.delta < 0n ? (
+              "Statement is below the ledger. Check amounts and posting dates."
             ) : (
-              "Statement minus ledger. Check omitted entries, amounts and posting dates."
+              "Statement is above the ledger. Check amounts and posting dates."
             )}
           </div>
-          <Button
-            size="sm"
-            disabled={amount === null || !result.exact || savedHere}
-            onClick={() => {
-              const w =
-                amount !== null && markReconciled(book.Personal, date, amount);
-              if (w) applyAccounts(replaceAccounts(book, [w]));
-            }}
-          >
-            <Check />
-            Mark reconciled
-          </Button>
+          {!savedHere && (
+            <Button
+              size="sm"
+              className="@max-[450px]/statement:w-full"
+              variant={amount === null || !result.exact ? "outline" : "default"}
+              disabled={amount === null || !result.exact}
+              onClick={() => {
+                const w =
+                  amount !== null &&
+                  markReconciled(book.Personal, date, amount);
+                if (w) applyAccounts(replaceAccounts(book, [w]));
+              }}
+            >
+              <Check />
+              Mark reconciled
+            </Button>
+          )}
         </div>
       </SettingsGroup>
       {!!fixed.length && (
@@ -533,8 +619,9 @@ function Statement() {
           )),
         )}
       {!!result.count && (
-        <details className="text-xs">
-          <summary className="cursor-pointer py-1 text-muted-foreground">
+        <details className="group/entries text-xs">
+          <summary className="flex cursor-pointer list-none items-center gap-1 py-1 text-muted-foreground hover:text-foreground">
+            <ChevronRight className="size-3.5 group-open/entries:rotate-90" />
             View settled entries ({result.count})
           </summary>
           <SettingsGroup className="mt-2 max-h-60 overflow-y-auto">
@@ -550,13 +637,17 @@ function Statement() {
                     className="w-full justify-between gap-2 px-3 py-2 text-left text-xs"
                     onClick={() => manage(row.id)}
                   >
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate">{row.label}</span>
-                      <span className="text-muted-foreground">
-                        {row.date} · {formatAmount(row.amount, row.currency)}
+                      <span className="font-normal text-muted-foreground">
+                        {label(row.date)}
+                        {row.currency !== currency &&
+                          " · " + formatAmount(row.amount, row.currency)}
                       </span>
                     </span>
-                    <span>{value === null ? "Rate needed" : money(value)}</span>
+                    <span className="text-right font-medium tabular-nums">
+                      {value === null ? "Rate needed" : money(value)}
+                    </span>
                     <ChevronRight />
                   </Button>
                 );
@@ -574,7 +665,7 @@ function Statement() {
                 key={s.date}
                 size="multiline"
                 variant="ghost"
-                className="flex w-full flex-wrap justify-start gap-2 p-3 text-left"
+                className="flex w-full justify-start gap-2 p-3 text-left text-sm"
                 onClick={() => {
                   setDate(s.date);
                   setText(amountText(s.closing, currency));
@@ -585,11 +676,15 @@ function Statement() {
                 ) : (
                   <TriangleAlert className="text-warning-foreground" />
                 )}
-                <span>{label(s.date)}</span>
-                <Badge variant={current ? "secondary" : "warning"}>
-                  {current ? "Reconciled" : "Needs review"}
-                </Badge>
-                <span className="ml-auto tabular-nums">{money(s.closing)}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-medium">{label(s.date)}</span>
+                  <Badge size="sm" variant={current ? "success" : "warning"}>
+                    {current ? "Reconciled" : "Needs review"}
+                  </Badge>
+                </span>
+                <span className="ml-auto min-w-0 text-right font-medium tabular-nums wrap-anywhere">
+                  {money(s.closing)}
+                </span>
               </Button>
             );
           }),

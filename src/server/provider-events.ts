@@ -1,6 +1,8 @@
 /* Text block filtering adapted from apps/server/src/orchestration-v2/
    Adapters/ClaudeAdapter.ts @ 0cf50e1. MIT, see LICENSE.shell. */
 
+import { maxLayoutLength } from "../lib/dashboard-catalog";
+
 // Claude Code wraps the same content block events sent by the Messages API.
 // Neither tool arguments nor thinking blocks are layout program text.
 export function claudeText(event: {
@@ -30,7 +32,10 @@ export function cliEventReader(
   const parts = new Map<string, string>();
   function emit(text: string | undefined) {
     if (text === undefined || text === "") return;
-    if (typeof text !== "string" || output.length + text.length > 1800)
+    if (
+      typeof text !== "string" ||
+      output.length + text.length > maxLayoutLength
+    )
       throw Error("Invalid layout output");
     output += text;
     onDelta(text);

@@ -21,11 +21,21 @@ import { Alert, AlertDescription } from "@/shell/components/ui/alert";
 import { CurrencyPicker } from "./currency-picker";
 import { staleRate } from "@/lib/automatic-rates";
 import { formatAmount, parseAmount, amountText } from "@/lib/currencies";
-import { dateLabel, settledValue, type Transaction } from "@/lib/transactions";
+import {
+  dateLabel,
+  dayNumber,
+  settledValue,
+  type Transaction,
+} from "@/lib/transactions";
 import { balanceOn } from "@/lib/forecast";
 import { Input, useWork } from "./context";
 import { PersonalReport } from "./personal-report";
-import { Metric } from "./personal";
+import { BalanceComparison } from "@/visuals/charts/BalanceComparison";
+import {
+  Tooltip,
+  TooltipPopup,
+  TooltipTrigger,
+} from "@/shell/components/ui/tooltip";
 
 function RateSource({ row }: { row: Transaction }) {
   if (row.settlement !== undefined) return <>Fixed settlement</>;
@@ -84,7 +94,10 @@ function ExchangeRates() {
     >
       <div className="space-y-1.5 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={id} className="cursor-pointer text-xs sm:text-xs">
+          <Label
+            htmlFor={id}
+            className="cursor-pointer text-[13px] font-normal sm:text-[13px]"
+          >
             Automatic rates
           </Label>
           <Switch
@@ -95,9 +108,8 @@ function ExchangeRates() {
           />
         </div>
         <p id={id + "-help"} className="text-xs text-muted-foreground">
-          Fill missing rates and update planned estimates daily. Manual rates
-          and recorded settlements stay fixed. Only currency pairs and dates go
-          to Frankfurter.
+          Planned estimates refresh daily. Manual rates and settlements stay
+          fixed. Only pairs and dates go to Frankfurter.
         </p>
       </div>
       {fx.error && (
@@ -106,36 +118,61 @@ function ExchangeRates() {
         </Alert>
       )}
       {[...needed, ...foreign.filter((row) => !missing(row))].map((row) => (
-        <Button
-          key={row.id}
-          variant="ghost"
-          size="multiline"
-          className="w-full justify-between p-3 text-left text-xs"
-          onClick={() => manage(row.id)}
-        >
-          <span className="min-w-0 grow">
-            <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="truncate">{row.label}</span>
-              <span className="wrap-anywhere tabular-nums">
-                {row.settlement !== undefined
-                  ? formatAmount(row.settlement, currency)
-                  : row.rate || "Rate needed"}
+        <Tooltip key={row.id}>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="multiline"
+                className="w-full justify-between gap-2 rounded-none px-3 py-2.5 text-left text-[13px] font-normal sm:text-[13px]"
+                onClick={() => manage(row.id)}
+              />
+            }
+          >
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate">{row.label}</span>
+                <span
+                  className={
+                    "shrink-0 font-medium tabular-nums " +
+                    (missing(row) ? "text-warning-foreground" : "")
+                  }
+                >
+                  {row.settlement !== undefined
+                    ? formatAmount(row.settlement, currency)
+                    : row.rate || "Rate needed"}
+                </span>
               </span>
-            </span>
-            <span className="block text-muted-foreground">
-              {row.date} · {row.currency} → {currency}
-              {staleRate(row, fx.today) && (
-                <Badge size="sm" variant="warning" className="ml-2">
-                  Stale
-                </Badge>
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <span className="truncate">
+                  {dateLabel(dayNumber(row.date))} · {row.currency} → {currency}
+                  {row.settlement !== undefined
+                    ? " · Fixed settlement"
+                    : row.quote
+                      ? " · " + row.quote.source
+                      : row.rate
+                        ? " · Manual"
+                        : ""}
+                </span>
+                {staleRate(row, fx.today) && (
+                  <Badge size="sm" variant="warning">
+                    Stale
+                  </Badge>
+                )}
+              </span>
+              {row.quote && (
+                <span className="sr-only">
+                  <RateSource row={row} />
+                </span>
               )}
             </span>
-            <span className="block text-muted-foreground">
-              <RateSource row={row} />
-            </span>
-          </span>
-          <ChevronRight />
-        </Button>
+            <ChevronRight className="size-3.5 text-icon-muted" />
+          </TooltipTrigger>
+          <TooltipPopup>
+            {row.label} · {row.date}
+            <div>{missing(row) ? "Set a rate" : <RateSource row={row} />}</div>
+          </TooltipPopup>
+        </Tooltip>
       ))}
     </SettingsSection>
   );
@@ -217,7 +254,7 @@ export function PersonalInspector({
                     </div>
                   );
                 })}
-              <div className="gold flex items-center justify-between gap-2 px-3 py-2.5 font-semibold">
+              <div className="flex items-center justify-between gap-2 bg-accent/30 px-3 py-2.5 font-medium tabular-nums">
                 Balance<span>{money(balanceOn(result.series, day))}</span>
               </div>
             </SettingsSection>
@@ -247,14 +284,14 @@ export function PersonalInspector({
     return (
       <>
         <PersonalReport />
-        <SettingsSection title="Closing balance" compact>
-          <dl className="grid grid-cols-2 gap-3 p-3">
-            <Metric label="Original" value={money(baseline.final)} />
-            <Metric label="Scenario" value={money(f.final)} />
-          </dl>
-          <div className="p-3 text-xs text-muted-foreground">
-            Lowest balance {money(baseline.lowest.balance)} →{" "}
-            {money(f.lowest.balance)}
+        <SettingsSection title="Balance comparison" compact>
+          <div className="p-3">
+            <BalanceComparison
+              before={baseline}
+              after={f}
+              reserve={l.reserve}
+              currency={currency}
+            />
           </div>
           {!!(
             p.price ||
@@ -267,7 +304,9 @@ export function PersonalInspector({
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() => edit({ price: 0n, personal: {} })}
+                onClick={() =>
+                  edit({ price: 0n, personal: { limits: p.personal?.limits } })
+                }
               >
                 Reset scenario
               </Button>
@@ -285,7 +324,7 @@ export function PersonalInspector({
               size="multiline"
               key={d}
               variant="ghost"
-              className="w-full flex-wrap justify-between gap-1 p-3 text-left text-xs"
+              className="w-full flex-wrap justify-between gap-1 px-3 py-2.5 text-left text-xs font-normal tabular-nums"
               onClick={() => show(d)}
             >
               <span>{dateLabel(d, true)}</span>
@@ -341,9 +380,7 @@ export function PersonalInspector({
         description="Opening balance applies before the first entry."
       >
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          <span className="min-w-0 wrap-anywhere font-medium">
-            {accountName}
-          </span>
+          <span className="min-w-0 wrap-anywhere">{accountName}</span>
           <Button
             size="xs"
             variant="outline"
@@ -392,7 +429,7 @@ export function PersonalInspector({
       <SettingsSection title="Ledger" compact>
         <div className="p-1">
           <Button
-            className="w-full justify-start"
+            className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
             size="sm"
             onClick={() => manage("list")}
@@ -406,7 +443,7 @@ export function PersonalInspector({
         </div>
         <div className="p-1">
           <Button
-            className="w-full justify-start"
+            className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
             size="sm"
             onClick={() => manage("add")}
@@ -418,7 +455,7 @@ export function PersonalInspector({
         </div>
         <div className="p-1">
           <Button
-            className="w-full justify-start"
+            className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
             size="sm"
             onClick={() => manage("import")}
@@ -434,12 +471,19 @@ export function PersonalInspector({
           <Button
             variant="ghost"
             size="multiline"
-            className="w-full justify-start p-3 text-xs"
+            className="w-full justify-start gap-2 px-3 py-2.5 text-[13px] font-normal sm:text-[13px]"
             onClick={() => show(f.lowest.day)}
           >
-            <CalendarClock />
+            <CalendarClock className="size-4 text-icon-muted" />
             {dateLabel(f.lowest.day, true)}
-            <b className="ml-auto">{money(f.lowest.balance)}</b>
+            <span
+              className={
+                "ml-auto font-medium tabular-nums " +
+                (f.breach ? "bad" : "good")
+              }
+            >
+              {money(f.lowest.balance)}
+            </span>
           </Button>
         </SettingsSection>
       )}

@@ -1,7 +1,9 @@
+/* Adapted from apps/web/src/components/settings/{ThemeSettings,KeybindingsSettings}.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 
 import {
   Plug,
+  Smartphone,
   Palette,
   Keyboard,
   SlidersHorizontal,
@@ -11,15 +13,29 @@ import {
   SettingsPanel,
   type SettingsCategory,
 } from "@/shell/components/settings/SettingsPanel";
+import { ThemeModeTiles } from "@/shell/components/settings/ThemeWireframe";
 import { Button } from "@/shell/components/ui/button";
 import { Badge } from "@/shell/components/ui/badge";
-import { Kbd } from "@/shell/components/ui/kbd";
+import { Kbd, KbdGroup } from "@/shell/components/ui/kbd";
 import { Switch } from "@/shell/components/ui/switch";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import type { ProviderState } from "@/lib/providers";
 import { ProviderSettingsPanel } from "@/shell/components/settings/ProviderSettingsPanel";
+import { DevicePanel } from "./devices";
 import { useWork } from "./context";
 import { defaults, type Preferences } from "./preferences";
+
+function Shortcut({ keys }: { keys: string[] }) {
+  return (
+    <KbdGroup>
+      {keys.map((key) => (
+        <Kbd variant="outline" key={key}>
+          {key}
+        </Kbd>
+      ))}
+    </KbdGroup>
+  );
+}
 
 export function ReportingCurrency({ compact = false }: { compact?: boolean }) {
   const { preferences, changePreferences } = useWork();
@@ -59,17 +75,20 @@ export function Settings({
     {
       title: "General",
       icon: SlidersHorizontal,
+      group: "Preferences",
       sections: [
         {
           title: "Composer",
           rows: [
             {
               title: "Prompt suggestions",
+              inline: true,
               onReset: reset("suggestions"),
               resetLabel: "Reset prompt suggestions",
               description: "Show follow-up questions above the composer.",
               control: (
                 <Switch
+                  className="relative after:absolute after:-inset-2.5"
                   aria-label="Prompt suggestions"
                   checked={p.suggestions}
                   onCheckedChange={(suggestions) => change({ suggestions })}
@@ -78,12 +97,14 @@ export function Settings({
             },
             {
               title: "Send with Enter",
+              inline: true,
               onReset: reset("enterToSend"),
               resetLabel: "Reset send with enter",
               description:
-                "When off, use Ctrl or ⌘ with Enter to send. Shift + Enter always adds a new line.",
+                "When off, send with Ctrl or ⌘ + Enter. Shift + Enter adds a new line.",
               control: (
                 <Switch
+                  className="relative after:absolute after:-inset-2.5"
                   aria-label="Send with Enter"
                   checked={p.enterToSend}
                   onCheckedChange={(enterToSend) => change({ enterToSend })}
@@ -98,7 +119,7 @@ export function Settings({
             {
               title: "Draft language",
               description:
-                "Use this language and regional formatting for client payment requests.",
+                "Language and number format for client payment requests.",
               onReset: reset("draftLanguage"),
               resetLabel: "Reset draft language",
               control: (
@@ -120,7 +141,7 @@ export function Settings({
               onReset: reset("currency"),
               resetLabel: "Reset reporting currency",
               description:
-                "Compare sample balances in this currency. In Personal, choose the reporting currency in Review.",
+                "Currency for sample balances. In Personal, choose one in Review.",
               control: <ReportingCurrency />,
             },
           ],
@@ -130,21 +151,31 @@ export function Settings({
     {
       title: "Providers",
       icon: Plug,
+      group: "Connections and data",
       sections: [
         {
           title: "Providers",
           rows: [],
           keywords:
             "model API key sign in login GPT ChatGPT OpenAI Codex Anthropic Claude Code OpenCode OAuth Google Gemini OpenRouter DeepSeek Groq Mistral xAI",
-          content: (
-            <ProviderSettingsPanel state={state} onChange={onProviders} />
-          ),
+          content:
+            state.platform === "linked" ? (
+              <DevicePanel active={state.active} />
+            ) : (
+              <div className="space-y-5">
+                {state.platform === "mobile" && (
+                  <DevicePanel active={state.active} />
+                )}
+                <ProviderSettingsPanel state={state} onChange={onProviders} />
+              </div>
+            ),
         },
       ],
     },
     {
       title: "Appearance",
       icon: Palette,
+      group: "Preferences",
       sections: [
         {
           title: "Theme",
@@ -153,7 +184,13 @@ export function Settings({
               title: "Color scheme",
               onReset: reset("theme"),
               resetLabel: "Reset color scheme",
-              description: "Choose a theme or follow your device.",
+              children: (
+                <ThemeModeTiles
+                  value={p.theme}
+                  onChange={(theme) => change({ theme })}
+                />
+              ),
+              description: "System follows your device settings.",
               control: (
                 <ChoiceSelect<Preferences["theme"]>
                   label="Color scheme"
@@ -198,29 +235,35 @@ export function Settings({
     {
       title: "Keyboard shortcuts",
       icon: Keyboard,
+      group: "Preferences",
       sections: [
         {
           title: "Navigation",
           rows: [
             {
               title: "All commands",
-              control: <Kbd variant="outline">Ctrl / ⌘ + K</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Ctrl / ⌘", "K"]} />,
             },
             {
               title: "Open settings",
-              control: <Kbd variant="outline">Ctrl / ⌘ + ,</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Ctrl / ⌘", ","]} />,
             },
             {
               title: "Toggle sidebar",
-              control: <Kbd variant="outline">Ctrl / ⌘ + B</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Ctrl / ⌘", "B"]} />,
             },
             {
               title: "Find a setting",
-              control: <Kbd variant="outline">/</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["/"]} />,
             },
             {
               title: "Close a menu or panel",
-              control: <Kbd variant="outline">Esc</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Esc"]} />,
             },
           ],
         },
@@ -229,27 +272,32 @@ export function Settings({
           rows: [
             {
               title: "Move the focused invoice",
-              control: <Kbd variant="outline">← / →</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["← / →"]} />,
             },
             {
               title: "Rename the focused decision",
-              control: <Kbd variant="outline">F2</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["F2"]} />,
             },
             {
               title: "Stop generation",
-              control: <Kbd variant="outline">Esc</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Esc"]} />,
             },
             {
               title: "Send a question",
+              inline: true,
               control: (
-                <Kbd variant="outline">
-                  {p.enterToSend ? "Enter" : "Ctrl / ⌘ + Enter"}
-                </Kbd>
+                <Shortcut
+                  keys={p.enterToSend ? ["Enter"] : ["Ctrl / ⌘", "Enter"]}
+                />
               ),
             },
             {
               title: "Add a new line",
-              control: <Kbd variant="outline">Shift + Enter</Kbd>,
+              inline: true,
+              control: <Shortcut keys={["Shift", "Enter"]} />,
             },
           ],
         },
@@ -258,6 +306,7 @@ export function Settings({
     {
       title: "Data and privacy",
       icon: Database,
+      group: "Connections and data",
       sections: [
         {
           title: "Data on this device",
@@ -279,24 +328,58 @@ export function Settings({
             {
               title: "Workspace storage",
               description:
-                "This browser stores transactions, source file names, decisions and preferences locally in plain text. Resetting one workspace leaves the others unchanged.",
+                state.platform === "linked"
+                  ? "Connected workspaces are held in memory on the phone and saved on your desktop."
+                  : "Workspaces are saved locally in plain text. Pairing gives your approved phone access to all desktop workspaces.",
             },
             {
               title: "Exchange rates",
               description:
-                "Automatic rates are optional for each account. When you request rates, Frankfurter receives currency pairs and dates. Account names, amounts and statement entries stay in this browser.",
+                "Automatic rates are optional for each account. When you request rates, Frankfurter receives currency pairs and dates. No account names, amounts or statements go to the rate service.",
+            },
+            {
+              title: "Finance chat",
+              description:
+                "Your provider gets your question, the date, workspace type and up to six recent turns. You can share an excerpt once or allow cash flow totals for one chat session. History is saved in plain text on this device outside backups. Linked phone chats are temporary.",
             },
             {
               title: "Layout generation",
               description:
-                "Personal sends your question and layout IDs. The samples also send dates and the date lock. Transactions and calculations stay on this device. Keep sensitive details out of questions.",
-              control: <Badge variant="secondary">Live layouts</Badge>,
+                "Personal sends your question and layout IDs. The samples also send dates and the date lock. The provider receives no ledger rows. Keep sensitive details out of questions.",
+              control: (
+                <Badge variant="secondary">
+                  {state.platform === "offline"
+                    ? "Offline"
+                    : state.platform === "mobile" &&
+                        !Object.keys(state.keys).length
+                      ? "Key required"
+                      : "Live layouts"}
+                </Badge>
+              ),
             },
           ],
         },
       ],
     },
   ];
+  if (
+    window.whatIfDesktop ||
+    state.platform === "mobile" ||
+    state.platform === "linked"
+  )
+    categories.splice(1, 0, {
+      title: "Devices",
+      icon: Smartphone,
+      group: "Connections and data",
+      sections: [
+        {
+          title: "Devices",
+          keywords: "pair QR phone desktop Wi-Fi connect disconnect",
+          rows: [],
+          content: <DevicePanel active={state.active} />,
+        },
+      ],
+    });
   return (
     <SettingsPanel
       categories={categories}

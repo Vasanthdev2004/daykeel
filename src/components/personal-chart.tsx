@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { ArrowUpRight, ChartSpline, List, Table2 } from "lucide-react";
 import { formatAmount } from "@/lib/currencies";
+import { blocks } from "@/lib/layout-language";
 import { dateLabel, isoDay } from "@/lib/transactions";
 import { DefaultLegend } from "@/visuals/charts/DefaultLegend";
 import { useSeriesVisibility } from "@/visuals/charts/useSeriesVisibility";
@@ -37,7 +38,7 @@ function calendarRange(start: number, end: number) {
 }
 
 export function PersonalChart() {
-  const { l, f, baseline, show, compare, manage } = useWork();
+  const { l, t, f, baseline, show, compare, manage } = useWork();
   const [view, setView] = useState<"chart" | "table">("chart");
   const original = baseline.blocked ? null : baseline.series;
   const changed =
@@ -68,7 +69,8 @@ export function PersonalChart() {
   return (
     <Card
       title="Cash timeline"
-      className="timeline min-w-0 pb-3 sm:pb-3"
+      badge={t.code.includes(blocks.counter) ? "Current plan" : undefined}
+      className="timeline min-w-0 pb-3 sm:pb-3 @max-[420px]:[&>[data-slot=card-header]]:gap-1 @max-[420px]:[&>[data-slot=card-header]>div]:gap-1"
       actions={
         <>
           {changed && (

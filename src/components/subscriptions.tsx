@@ -5,8 +5,17 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarSync, Pencil, Plus, RotateCcw } from "lucide-react";
+import {
+  CalendarSync,
+  ChevronRight,
+  List,
+  LockKeyhole,
+  Pencil,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import { previewBills, scheduledBills, type BillDraft } from "@/lib/spending";
+import { Kpis } from "@/visuals/charts/Kpis";
 import { RenewalCalendar } from "@/visuals/charts/RenewalCalendar";
 import {
   accountValue,
@@ -71,37 +80,57 @@ function RenewalTotals({
     l: { accountCurrency },
     fx,
   } = useWork();
-  const rows = [
-    { label: "In this plan", value: cost(included, accountCurrency) },
-    { label: "Proposed savings", value: cost(skipped, accountCurrency) },
-    {
-      label: "Next renewal",
-      date: included.find((row) => row.date >= fx.today)?.date,
-    },
-  ];
-  return (
-    <dl
-      aria-live="polite"
-      className="decision-dashboard-kv grid grid-cols-2 gap-3 @min-[25rem]:grid-cols-3"
-    >
-      {rows.map((row) => (
-        <div
-          key={row.label}
-          className="decision-dashboard-kv-row flex min-w-0 flex-col gap-0.5"
+  const next = included.find((row) => row.date >= fx.today);
+  const saved = subscriptionCost(skipped, accountCurrency);
+  const hasSavings = saved !== null && saved > 0n;
+  const total = {
+    label: "In this plan",
+    value: included.length ? (
+      cost(included, accountCurrency)
+    ) : (
+      <span className="text-muted-foreground font-normal">
+        {cost(included, accountCurrency)}
+      </span>
+    ),
+  };
+  const savings = {
+    label: hasSavings ? "Proposed savings" : "Savings",
+    value:
+      saved === null ? (
+        "Rate needed"
+      ) : (
+        <span
+          className={
+            saved === 0n ? "text-muted-foreground font-normal" : undefined
+          }
         >
-          <dt className="text-xs text-muted-foreground">{row.label}</dt>
-          <dd className="decision-dashboard-kv-value wrap-anywhere text-base font-medium text-foreground tabular-nums">
-            {row.date ? (
-              <time dateTime={row.date} title={row.date}>
-                {dateLabel(dayNumber(row.date), true)}
-              </time>
-            ) : (
-              (row.value ?? "—")
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
+          {formatAmount(saved, accountCurrency)}
+        </span>
+      ),
+    tone: hasSavings ? ("good" as const) : undefined,
+  };
+  return (
+    <Kpis
+      items={[
+        ...(hasSavings ? [savings, total] : [total, savings]),
+        {
+          label: "Next renewal",
+          value: next ? (
+            <time
+              dateTime={next.date}
+              className="@max-[22rem]/kpis:text-xs"
+              title={next.date}
+            >
+              {dateLabel(dayNumber(next.date), true)}
+            </time>
+          ) : (
+            <span className="text-xs font-normal text-muted-foreground">
+              None scheduled
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -159,11 +188,14 @@ function ProposedRenewal({
           {dateLabel(dayNumber(last.date), true)} ·{" "}
           {formatAmount(-last.amount, last.currency)}
           {previous && last.amount !== previous.amount && (
-            <span className="font-medium text-foreground">
-              {" "}
-              ({last.amount < previous.amount ? "+" : ""}
-              {formatAmount(previous.amount - last.amount, last.currency)})
-            </span>
+            <Badge
+              size="sm"
+              variant={last.amount > previous.amount ? "success" : "secondary"}
+              className="ml-1.5 tabular-nums"
+            >
+              {last.amount < previous.amount ? "+" : ""}
+              {formatAmount(previous.amount - last.amount, last.currency)}
+            </Badge>
           )}
           <br />
           {last.source}
@@ -204,7 +236,7 @@ function ProposedRenewal({
               "Check the date and existing charges. A similar renewal may already be recorded.",
             );
           setLedger({ transactions: [...l.transactions, row] });
-          notify("Added " + row.label + " to planned renewals.");
+          notify({ success: "Added " + row.label + " to planned renewals." });
         }}
       >
         <div className="flex flex-wrap items-end gap-2">
@@ -319,13 +351,14 @@ function ScheduleDialog({ close }: { close: () => void }) {
               id: crypto.randomUUID(),
             }));
             setLedger({ transactions: [...l.transactions, ...planned] });
-            notify(
-              "Added " +
+            notify({
+              success:
+                "Added " +
                 planned.length +
                 (planned.length === 1
                   ? " planned charge."
                   : " planned charges."),
-            );
+            });
             close();
           }}
         >
@@ -338,7 +371,7 @@ function ScheduleDialog({ close }: { close: () => void }) {
               entries to the ledger. No payments are sent.
             </DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 space-y-4 overflow-y-auto px-6 pb-5 text-sm">
+          <div className="min-h-0 space-y-3 overflow-y-auto px-6 pb-5 text-sm">
             {!review ? (
               <>
                 <label className={field}>
@@ -458,32 +491,52 @@ function ScheduleDialog({ close }: { close: () => void }) {
             ) : (
               entry && (
                 <>
-                  <div className="space-y-1 wrap-anywhere">
-                    <h3 className="font-medium">{entry.label}</h3>
-                    <p>
-                      {rows.length} × {amountLabel}
-                      {!amountLabel.includes(entry.currency) &&
-                        " " + entry.currency}{" "}
-                      · {draft.interval}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {settlement === null
-                        ? "Automatic rates requested on confirmation. The forecast waits for every rate."
-                        : "Total in this account · " +
-                          formatAmount(
-                            settlement * BigInt(rows.length),
-                            l.accountCurrency,
-                          ) +
-                          (entry.rate
-                            ? " at " +
-                              entry.rate +
-                              " " +
-                              l.accountCurrency +
-                              " per " +
-                              entry.currency
-                            : "")}
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="min-w-0 font-medium wrap-anywhere">
+                      {entry.label}
+                    </h3>
+                    <Badge variant="secondary" className="capitalize">
+                      {draft.interval}
+                    </Badge>
                   </div>
+                  <Kpis
+                    items={[
+                      {
+                        label: "Scheduled charges",
+                        value:
+                          rows.length +
+                          " × " +
+                          amountLabel +
+                          (amountLabel.includes(entry.currency)
+                            ? ""
+                            : " " + entry.currency),
+                      },
+                      {
+                        label: "Total in this account",
+                        value:
+                          settlement === null
+                            ? "Rate needed"
+                            : formatAmount(
+                                settlement * BigInt(rows.length),
+                                l.accountCurrency,
+                              ),
+                        hint: entry.rate
+                          ? "1 " +
+                            entry.currency +
+                            " = " +
+                            entry.rate +
+                            " " +
+                            l.accountCurrency
+                          : undefined,
+                      },
+                    ]}
+                  />
+                  {settlement === null && (
+                    <p className="text-xs text-muted-foreground">
+                      Automatic rates requested on confirmation. The forecast
+                      waits for every rate.
+                    </p>
+                  )}
                   <ol
                     aria-label="Scheduled charges"
                     className="divide-y divide-border/60 rounded-lg border px-3 text-sm tabular-nums"
@@ -564,7 +617,7 @@ function Calendar({ rows }: { rows: Transaction[] }) {
     <SettingsSection
       compact
       title="Renewal calendar"
-      description="Marked dates include planned subscriptions and recurring bills in this scenario."
+      description="Dots mark planned charges. Select a date to review them."
       headerAction={
         selected !== first.date && (
           <Button
@@ -577,7 +630,7 @@ function Calendar({ rows }: { rows: Transaction[] }) {
         )
       }
     >
-      <div className="grid grid-cols-1 gap-4 p-3 @min-[32rem]:grid-cols-[minmax(16rem,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 p-3 @min-[32rem]:grid-cols-[minmax(16rem,1fr)_minmax(0,1fr)] @min-[32rem]:gap-4">
         <RenewalCalendar
           selected={selected}
           today={fx.today}
@@ -586,15 +639,21 @@ function Calendar({ rows }: { rows: Transaction[] }) {
         />
         <div
           aria-live="polite"
-          className="min-w-0 space-y-2 text-sm wrap-anywhere"
+          className="min-w-0 space-y-2 border-t border-border/60 pt-3 text-sm wrap-anywhere @min-[32rem]:border-t-0 @min-[32rem]:border-s @min-[32rem]:pt-0 @min-[32rem]:ps-4"
         >
-          <div className="flex flex-wrap justify-between gap-x-2 border-b border-border/60 pb-2">
-            <span className="text-muted-foreground">Month total</span>
-            <strong className="tabular-nums">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 pb-1">
+            <span className="text-xs text-muted-foreground">
+              Month total · {monthly.length}{" "}
+              {monthly.length === 1 ? "charge" : "charges"}
+            </span>
+            <span className="text-base font-medium tabular-nums">
               {cost(monthly, l.accountCurrency)}
-            </strong>
+            </span>
           </div>
-          <time dateTime={selected} className="text-xs text-muted-foreground">
+          <time
+            dateTime={selected}
+            className="block border-t border-dotted border-border pt-2 text-xs text-muted-foreground"
+          >
             {dateLabel(dayNumber(selected), true)}
           </time>
           {!daily.length && (
@@ -608,7 +667,7 @@ function Calendar({ rows }: { rows: Transaction[] }) {
                 key={row.id}
                 size="multiline"
                 variant="ghost"
-                className="w-full flex-wrap justify-between gap-x-2 gap-y-0.5 px-1 text-left"
+                className="w-full gap-2 px-1 text-left text-sm"
                 onClick={() => manage(row.id)}
                 aria-label={
                   row.label +
@@ -618,10 +677,11 @@ function Calendar({ rows }: { rows: Transaction[] }) {
                   row.date
                 }
               >
-                <span className="min-w-0 wrap-anywhere">{row.label}</span>
-                <span className="text-xs tabular-nums">
+                <span className="min-w-0 grow wrap-anywhere">{row.label}</span>
+                <span className="min-w-0 text-right wrap-anywhere tabular-nums">
                   {formatAmount(-row.amount, row.currency)}
                 </span>
+                <ChevronRight className="size-3.5" aria-hidden />
               </Button>
             ))}
           </div>
@@ -648,23 +708,34 @@ export function SubscriptionWatch() {
   return (
     <Card
       title="Subscriptions"
-      className="@container"
+      className="@container [&>[data-slot=card-header]]:gap-1"
       actions={
-        <Button size="compact" variant="outline" onClick={() => manage("list")}>
-          Transactions
-        </Button>
+        <>
+          <Button
+            size="compact"
+            variant="outline"
+            aria-label="Transactions"
+            onClick={() => manage("list")}
+          >
+            <List />
+            <span className="@max-[29rem]:hidden">Transactions</span>
+          </Button>
+          <Button
+            size="compact"
+            variant="outline"
+            aria-label="Add recurring bill"
+            disabled={l.transactions.length >= 500}
+            onClick={() => setSchedule(true)}
+          >
+            <Plus />
+            <span>
+              Add<span className="@max-[19rem]:hidden"> recurring bill</span>
+            </span>
+          </Button>
+        </>
       }
     >
       <div className="space-y-4">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={l.transactions.length >= 500}
-          onClick={() => setSchedule(true)}
-        >
-          <Plus />
-          Add recurring bill
-        </Button>
         {schedule && (
           <ScheduleDialog
             key={(l.accountId ?? "primary") + l.accountCurrency}
@@ -707,14 +778,25 @@ export function SubscriptionWatch() {
               compact
               title="Planned renewals"
               className="[&>[data-slot=settings-group]]:max-h-96 [&>[data-slot=settings-group]]:overflow-y-auto"
-              description="Skipping a subscription changes only this scenario. Recurring bills stay protected."
+              description="Skipping a subscription affects this scenario only. Bills stay protected."
             >
               {planned.map((row) => {
                 const omitted = skipped.has(row.id);
                 return (
                   <SettingsRow
                     key={row.id}
-                    title={<span className="wrap-anywhere">{row.label}</span>}
+                    title={
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="min-w-0 wrap-anywhere">
+                          {row.label}
+                        </span>
+                        {omitted && (
+                          <Badge variant="secondary" size="sm">
+                            Skipped in this plan
+                          </Badge>
+                        )}
+                      </span>
+                    }
                     description={
                       <span className="wrap-anywhere">
                         <time dateTime={row.date}>
@@ -723,19 +805,24 @@ export function SubscriptionWatch() {
                         · {row.currency} · {row.source}
                       </span>
                     }
-                    status={
-                      omitted && (
-                        <Badge variant="secondary">Skipped in this plan</Badge>
-                      )
-                    }
                     control={
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="wrap-anywhere text-sm tabular-nums">
+                      <div className="flex w-full flex-wrap items-center gap-2">
+                        <span
+                          className={
+                            "me-auto wrap-anywhere text-sm font-medium tabular-nums" +
+                            (omitted
+                              ? " text-muted-foreground line-through"
+                              : "")
+                          }
+                        >
                           {formatAmount(-row.amount, row.currency)}
                         </span>
                         <EditCharge row={row} />
                         {row.kind === "bill" ? (
-                          <Badge variant="secondary">Protected bill</Badge>
+                          <Badge variant="secondary">
+                            <LockKeyhole aria-hidden />
+                            Protected bill
+                          </Badge>
                         ) : (
                           <Button
                             size="xs"
@@ -778,18 +865,17 @@ export function SubscriptionWatch() {
             title="Possible renewals"
             description="Check the suggested monthly date and price. Confirming adds one planned expense and never schedules a payment."
           >
-            <dl className="decision-dashboard-kv space-y-1 p-3 text-xs">
-              <dt className="font-medium">
-                If these charges repeat monthly for a year
+            <dl className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-3 text-xs">
+              <dt className="text-muted-foreground">
+                Annual cost at the latest monthly prices
               </dt>
-              <dd className="decision-dashboard-kv-value text-muted-foreground tabular-nums">
+              <dd className="text-sm font-medium tabular-nums">
                 {annualRenewalCosts(suggestions)
                   .map(
                     ({ currency, amount }) =>
                       currency + " " + formatAmount(amount, currency),
                   )
-                  .join(" · ")}{" "}
-                at the latest paid prices
+                  .join(" · ")}
               </dd>
             </dl>
             {suggestions.map((suggestion) => (

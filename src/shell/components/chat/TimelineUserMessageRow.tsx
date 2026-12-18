@@ -50,9 +50,9 @@ export function TimelineUserMessageRow({
   onEdit: (question: string) => void;
 }) {
   return (
-    <div className="group flex flex-col items-end gap-1">
+    <div className="group flex flex-row-reverse items-center gap-2">
       <div
-        className="relative min-w-0 max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground"
+        className="relative min-w-0 max-w-[80%] rounded-2xl bg-message px-3 py-2 text-message-foreground"
         data-user-message-bubble=""
       >
         <div className="relative" data-user-message-body="true">

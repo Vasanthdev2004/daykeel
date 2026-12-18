@@ -61,6 +61,7 @@ export const loginCommands: Record<CliId, string> = {
 };
 export type Selection = { provider: Provider; model: string };
 export type ProviderState = {
+  platform?: "mobile" | "offline" | "linked";
   active: Selection;
   models: Partial<Record<Provider, string>>;
   keys: Partial<Record<ApiId, "saved" | "environment">>;

@@ -23,10 +23,12 @@ import { Kbd } from "../ui/kbd";
 import { Button } from "../ui/button";
 import { ActionButton } from "../ui/action-button";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
 
 export type SettingsCategory = {
   title: string;
   icon: LucideIcon;
+  group: string;
   sections: {
     title: string;
     content?: ReactNode;
@@ -36,6 +38,8 @@ export type SettingsCategory = {
       description?: string;
       control?: ReactNode;
       status?: ReactNode;
+      children?: ReactNode;
+      inline?: boolean;
       onReset?: () => void;
       resetLabel?: string;
     }[];
@@ -61,9 +65,11 @@ export function SettingsPanel({
       categories.findIndex((c) => c.title === initialCategory),
     ),
   );
-  const [query, search] = useState("");
+  const [query, setQuery] = useState("");
   const [expanded, expand] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const current = categories[index];
   const filter = query.trim().toLowerCase();
   const results = filter
@@ -89,19 +95,34 @@ export function SettingsPanel({
                 .includes(filter)),
         )
     : current.sections;
+  function search(value: string) {
+    setQuery(value);
+    body.current?.scrollTo({ top: 0 });
+  }
   function startSearch() {
     expand(true);
-    requestAnimationFrame(() => input.current?.focus());
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.select();
+    });
   }
-  function clear() {
+  function clear(restoreFocus = false) {
     search("");
     expand(false);
+    if (restoreFocus)
+      requestAnimationFrame(() => {
+        (input.current?.getClientRects().length
+          ? input.current
+          : findButton.current
+        )?.focus();
+      });
   }
   return (
     <AppRouteModal label="Settings" onClose={onClose}>
       <div
         className="relative flex min-h-0 flex-1"
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.defaultPrevented) return;
           if (
             event.key === "/" &&
             !(event.target instanceof HTMLInputElement) &&
@@ -118,7 +139,7 @@ export function SettingsPanel({
           ) {
             event.preventDefault();
             event.stopPropagation();
-            clear();
+            clear(true);
           }
         }}
       >
@@ -128,7 +149,8 @@ export function SettingsPanel({
         >
           <div className="px-2 pt-2">
             <SidebarMenuButton
-              className="md:hidden justify-center"
+              className="md:hidden justify-center max-md:h-11"
+              ref={findButton}
               aria-label="Find a setting"
               onClick={startSearch}
             >
@@ -136,9 +158,9 @@ export function SettingsPanel({
             </SidebarMenuButton>
             <div
               className={cn(
-                "flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover",
+                "flex h-8 items-center gap-2 rounded-md border border-sidebar-border bg-background/50 px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:ring-2 focus-within:ring-ring",
                 expanded
-                  ? "max-md:absolute max-md:start-2 max-md:end-12 max-md:top-2 max-md:z-10 max-md:bg-sidebar max-md:shadow-2xl"
+                  ? "max-md:absolute max-md:start-2 max-md:end-21 max-md:top-2 max-md:z-10 max-md:bg-sidebar"
                   : "max-md:hidden",
               )}
             >
@@ -149,18 +171,32 @@ export function SettingsPanel({
                 value={query}
                 onChange={(e) => search(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") expand(false);
+                  if (
+                    e.key === "Enter" &&
+                    !e.nativeEvent.isComposing &&
+                    results.length
+                  ) {
+                    e.preventDefault();
+                    expand(false);
+                    const target = body.current?.querySelector<HTMLElement>(
+                      "[data-slot=settings-row] h3",
+                    );
+                    if (target) {
+                      target.focus({ preventScroll: true });
+                      target.scrollIntoView({ block: "nearest" });
+                    }
+                  }
                 }}
-                placeholder="Search"
+                placeholder="Search settings"
                 aria-label="Search settings"
-                className="min-w-0 flex-1 bg-transparent outline-none"
+                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-sidebar-muted-foreground"
               />
               {query || expanded ? (
                 <Button
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label="Clear settings search"
-                  onClick={clear}
+                  onClick={() => clear(true)}
                 >
                   <X className="size-3" />
                 </Button>
@@ -171,29 +207,48 @@ export function SettingsPanel({
           </div>
           <SidebarContent className="overflow-x-hidden">
             <SidebarGroup>
-              <div className="flex flex-col gap-2">
-                <SidebarMenu>
-                  {categories.map(({ title, icon: Icon }, i) => (
-                    <SidebarMenuItem key={title}>
-                      <SidebarMenuButton
-                        aria-label={title}
-                        title={title}
-                        className="max-md:justify-center"
-                        aria-current={
-                          !filter && index === i ? "page" : undefined
-                        }
-                        isActive={!filter && index === i}
-                        onClick={() => {
-                          select(i);
-                          clear();
-                        }}
-                      >
-                        <Icon />
-                        <span className="max-md:hidden">{title}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
+              <div
+                className="flex flex-col gap-4"
+                onKeyDown={handleSettingsSectionKeyDown}
+              >
+                {Array.from(
+                  new Set(categories.map((category) => category.group)),
+                ).map((group) => (
+                  <div
+                    key={group}
+                    className="flex flex-col gap-1 max-md:not-first:border-t max-md:not-first:pt-3"
+                  >
+                    <div className="px-2 text-xs font-medium text-sidebar-muted-foreground max-md:sr-only">
+                      {group}
+                    </div>
+                    <SidebarMenu aria-label={group}>
+                      {categories.map(
+                        ({ title, icon: Icon, group: rowGroup }, i) =>
+                          group === rowGroup && (
+                            <SidebarMenuItem key={title}>
+                              <SidebarMenuButton
+                                data-settings-section={title}
+                                aria-label={title}
+                                title={title}
+                                className="max-md:h-11 max-md:justify-center dark:text-sidebar-muted-foreground data-[active=true]:text-sidebar-foreground! data-[active=true]:bg-sidebar-row-active"
+                                aria-current={
+                                  !filter && index === i ? "page" : undefined
+                                }
+                                isActive={!filter && index === i}
+                                onClick={() => {
+                                  select(i);
+                                  clear();
+                                }}
+                              >
+                                <Icon />
+                                <span className="max-md:hidden">{title}</span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          ),
+                      )}
+                    </SidebarMenu>
+                  </div>
+                ))}
               </div>
             </SidebarGroup>
           </SidebarContent>
@@ -231,8 +286,13 @@ export function SettingsPanel({
               </ActionButton>
             </div>
           </header>
-          <div key={index + filter} className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-3xl space-y-8 px-3 py-5 sm:p-8">
+          <div
+            ref={body}
+            key={index}
+            data-settings-page-scroll
+            className="min-h-0 flex-1 overflow-y-auto"
+          >
+            <div className="mx-auto max-w-3xl space-y-6 px-3 py-4 sm:p-6 lg:p-8 [&_[data-slot=settings-row]_h3]:font-normal">
               {results.map((section) =>
                 section.content ? (
                   <div key={section.title}>{section.content}</div>
@@ -252,7 +312,11 @@ export function SettingsPanel({
                       Try a shorter search or choose a category.
                     </EmptyDescription>
                   </EmptyHeader>
-                  <Button variant="outline" size="sm" onClick={clear}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => clear(true)}
+                  >
                     Clear search
                   </Button>
                 </Empty>

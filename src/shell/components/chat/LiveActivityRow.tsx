@@ -6,7 +6,11 @@ import { useEffect, useState } from "react";
 import { ComposerBanner } from "./ComposerBanner";
 import styles from "./LiveActivityRow.module.css";
 
-export type StreamProgress = { received: boolean; blocks: number };
+export type StreamProgress = {
+  received: boolean;
+  blocks: number;
+  chat?: boolean;
+};
 
 // Local elapsed time measures the pending request. Only provider output advances the status.
 function WorkingTimer() {
@@ -41,7 +45,9 @@ export function LiveActivityRow({
   const received = progress?.received;
   const blocks = received ? progress.blocks : 0;
   const label = received
-    ? "Updating layout…"
+    ? progress?.chat
+      ? "Writing reply…"
+      : "Updating layout…"
     : "Generating with " + model + "…";
 
   return (

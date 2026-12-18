@@ -1,5 +1,5 @@
-/* Account controls adapted from T3 Tools Inc. settings/SettingsGroup, ui/select and
- * DiffPanel @ 0cf50e1. MIT, see LICENSE.shell. */
+/* Account controls adapted from T3 Tools Inc. settings/SettingsGroup, ui/toggle-group and
+ * usage/UsagePriceOverrides @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { useState, useMemo } from "react";
 import { ArrowRight, ArrowLeftRight, Link2, Unlink, Plus } from "lucide-react";
@@ -14,6 +14,8 @@ import {
 } from "@/lib/reconcile";
 import { settledValue, type Transaction } from "@/lib/transactions";
 import type { Store, Workspace } from "@/lib/tools";
+import { Badge } from "@/shell/components/ui/badge";
+import { Toggle, ToggleGroup } from "@/shell/components/ui/toggle-group";
 import { Button } from "@/shell/components/ui/button";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import { SettingsGroup } from "@/shell/components/settings/SettingsGroup";
@@ -104,44 +106,44 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
     right = options(dest);
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          aria-pressed={!match}
-          variant={!match ? "secondary" : "ghost-muted"}
-          onClick={() => {
-            setMatch(false);
-            setMessage("");
-          }}
-        >
+    <div className="@container/transfer space-y-4">
+      <ToggleGroup
+        variant="default"
+        size="sm"
+        aria-label="Transfer method"
+        value={[match ? "match" : "new"]}
+        onValueChange={([method]) => {
+          if (!method) return;
+          setMatch(method === "match");
+          setMessage("");
+        }}
+      >
+        <Toggle value="new" className="px-2.5 text-sm">
           <Plus />
           New transfer
-        </Button>
-        <Button
-          size="sm"
-          aria-pressed={match}
-          variant={match ? "secondary" : "ghost-muted"}
-          onClick={() => {
-            setMatch(true);
-            setMessage("");
-          }}
-        >
+        </Toggle>
+        <Toggle value="match" className="px-2.5 text-sm">
           <Link2 />
           Match entries
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 max-w-full truncate font-medium">
-          {accountName(from)} · {a}
+        </Toggle>
+      </ToggleGroup>
+      <div className="grid grid-cols-[fit-content(41%)_auto_minmax(0,1fr)] items-center gap-2">
+        <span
+          className="flex min-w-0 items-center gap-1 font-medium"
+          title={accountName(from) + " · " + a}
+        >
+          <span className="truncate">{accountName(from)}</span>
+          <span className="shrink-0 font-normal text-muted-foreground">
+            · {a}
+          </span>
         </span>
         {match ? <ArrowLeftRight size={15} /> : <ArrowRight size={15} />}
-        <div className="min-w-0 flex-1 basis-44">
+        <div className="min-w-0 [&_[data-slot=select-trigger]]:text-sm">
           <ChoiceSelect
             label="Other account"
             items={other.map((w) => ({
               value: accountId(w),
-              label: accountName(w) + " · " + w.ledger.accountCurrency,
+              label: w.ledger.accountCurrency + " · " + accountName(w),
             }))}
             value={accountId(dest)}
             onChange={(id) => {
@@ -236,7 +238,7 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
       ) : (
         <form
           key={accountId(dest)}
-          className="space-y-3"
+          className="space-y-3 [&_[data-slot=label]]:text-xs [&_[data-slot=label]]:font-normal [&_[data-slot=label]]:text-muted-foreground"
           onSubmit={(e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -281,8 +283,8 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
               form.reset();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid min-w-0 gap-1.5">
+          <div className="grid gap-3 @min-[315px]/transfer:grid-cols-2">
+            <div className="col-span-full grid min-w-0 gap-1.5 not-only:col-span-1">
               <Label htmlFor="transfer-sent">Amount sent · {a}</Label>
               <Input
                 name="sent"
@@ -305,10 +307,11 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
               </div>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @min-[315px]/transfer:grid-cols-2">
             <div className="grid min-w-0 gap-1.5">
               <Label htmlFor="transfer-out">Withdrawal date</Label>
               <Input
+                className="text-sm tabular-nums"
                 type="date"
                 name="debitDate"
                 id="transfer-out"
@@ -321,6 +324,7 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
             <div className="grid min-w-0 gap-1.5">
               <Label htmlFor="transfer-in">Deposit date</Label>
               <Input
+                className="text-sm tabular-nums"
                 type="date"
                 name="creditDate"
                 id="transfer-in"
@@ -332,13 +336,12 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Records two entries in this browser. No money is sent.{" "}
-            {a !== b
-              ? "Use the actual debit and deposit for a settled transfer. "
-              : ""}
-            If both entries already exist, use Match entries.
+            This records both entries locally. No money is sent.{" "}
+            {a !== b &&
+              "Use the actual debit and deposit for a settled transfer. "}
+            Already recorded both? Choose Match entries.
           </p>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 max-sm:*:grow max-sm:*:text-[13px]">
             <Button type="submit" size="sm" variant="outline" value="planned">
               Plan transfer
             </Button>
@@ -371,11 +374,11 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
               if (!w || !peer) return null;
               return (
                 <div
-                  className="flex flex-wrap items-center gap-2 p-3 text-xs"
+                  className="flex flex-wrap items-center gap-2 p-3 text-xs tabular-nums"
                   key={row.id}
                 >
-                  <div className="min-w-0 flex-1 basis-48">
-                    <p className="truncate">{posting(from, row)}</p>
+                  <div className="min-w-0 flex-1 basis-full @min-[420px]/transfer:basis-48">
+                    <p className="truncate font-medium">{posting(from, row)}</p>
                     <p className="truncate text-muted-foreground">
                       {posting(w, peer)}
                     </p>
@@ -394,10 +397,13 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
                       Settle both
                     </Button>
                   ) : (
-                    <span className="text-muted-foreground">Settled</span>
+                    <Badge size="sm" variant="success">
+                      Settled
+                    </Badge>
                   )}
                   <Button
                     size="xs"
+                    className="ml-auto"
                     variant="ghost-muted"
                     onClick={() =>
                       apply(

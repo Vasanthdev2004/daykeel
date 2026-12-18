@@ -24,6 +24,7 @@ import {
   TableCell,
 } from "../ui/table";
 import { InlineButton } from "../ui/button";
+import { dateLabel } from "@/lib/transactions";
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 260;
@@ -78,6 +79,218 @@ function points(rows: Posting[], start: number, end: number) {
   if (values[0].day > start) values.unshift({ ...values[0], day: start });
   if (last.day < end) values.push({ ...last, day: end });
   return values;
+}
+
+function balanceScale(rows: Posting[][], reserve: bigint) {
+  const values = rows.flatMap((series) =>
+    series.map((row) => Number(row.balance)),
+  );
+  return scaleLinear()
+    .domain([Math.min(0, ...values), Math.max(1, Number(reserve), ...values)])
+    .nice(TICK_COUNT)
+    .range([VIEW_HEIGHT, PLOT_TOP]);
+}
+
+export function ReserveLine({
+  y,
+  width = VIEW_WIDTH,
+}: {
+  y: number;
+  width?: number;
+}) {
+  return (
+    <line
+      data-series="reserve"
+      x1="0"
+      x2={width}
+      y1={y}
+      y2={y}
+      stroke={seriesColors.Reserve}
+      strokeWidth={1.5}
+      strokeDasharray="4 4"
+      opacity=".68"
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+}
+
+function ReserveLabel({ y }: { y: number }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute right-0 rounded-sm bg-card/95 px-1 text-2xs font-medium text-success-foreground"
+      style={{
+        top: (y / VIEW_HEIGHT) * 100 + "%",
+        transform:
+          y < VIEW_HEIGHT * 0.35
+            ? "translateY(3px)"
+            : "translateY(calc(-100% - 3px))",
+      }}
+    >
+      Reserve
+    </span>
+  );
+}
+
+// Compact KPI preview adapted from Thesys dashboard/shared/Sparkline @ ddaec48.
+// Use the full chart's posting order, scale and area path, including same-day steps.
+export function OfferChart({
+  rows,
+  limitRows,
+  original,
+  reserve,
+  low,
+  calendar,
+  renewal,
+  accountCurrency,
+}: {
+  accountCurrency: string;
+  rows: Posting[];
+  limitRows: Posting[];
+  original: Posting[];
+  reserve: bigint;
+  low: Posting;
+  calendar: boolean;
+  renewal: boolean;
+}) {
+  const chartId = useId();
+  const start = calendar ? Math.min(limitRows[0].day, original[0].day) : 1;
+  const end = calendar
+    ? Math.max(limitRows.at(-1)!.day, original.at(-1)!.day)
+    : 31;
+  const [left, right] = start === end ? [start - 0.5, end + 0.5] : [start, end];
+  const xScale = scaleLinear().domain([left, right]).range([0, VIEW_WIDTH]);
+  // The boundary test uses the limit's domain even if its last cent crossed zero.
+  const yScale = balanceScale([limitRows, original], reserve);
+  const reserveY = yScale(Number(reserve));
+  const purchase = rows.find((row) => row.id === "purchase");
+  const added = renewal && rows.find((row) => row.id === "renewal");
+  const advance = rows.find((row) => row.id === "advance");
+  const date = (row: Posting) =>
+    calendar ? dateLabel(row.day) : "Mar " + row.day;
+  const fraction = (row: Posting) => xScale(row.day) / VIEW_WIDTH;
+  const lowAt = fraction(low);
+  const labels: { row: Posting; label: string; alignEnd: boolean }[] = [];
+  // Keep adjacent dates legible even when a day is just ten pixels wide.
+  // The low always has priority. During review, label the new debit instead.
+  if (added && fraction(added) < lowAt && lowAt < 0.58) {
+    labels.push({
+      row: added,
+      label: date(added) + " · " + formatAmount(added.amount, added.currency),
+      alignEnd: true,
+    });
+  } else if (lowAt < 0.58) {
+    const beforeLow =
+      advance && fraction(advance) < lowAt && fraction(advance) >= 0.16;
+    if (
+      purchase &&
+      fraction(purchase) >= 0.14 &&
+      fraction(purchase) < lowAt &&
+      (!beforeLow || fraction(advance) - fraction(purchase) >= 0.095)
+    ) {
+      labels.push({ row: purchase, label: date(purchase), alignEnd: true });
+    }
+    if (beforeLow)
+      labels.push({ row: advance, label: date(advance), alignEnd: true });
+  }
+  labels.push({
+    row: low,
+    label: date(low) + " · " + formatAmount(low.balance, accountCurrency),
+    alignEnd: lowAt >= 0.58,
+  });
+  const position = (row: Posting) => ({
+    left: fraction(row) * 100 + "%",
+    top: (yScale(Number(row.balance)) / VIEW_HEIGHT) * 100 + "%",
+  });
+  return (
+    <div
+      aria-hidden
+      data-slot="offer-chart"
+      className="relative mt-3 mb-2 h-18 @min-[540px]:h-24"
+    >
+      <svg
+        className="h-full w-full overflow-visible"
+        viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+        preserveAspectRatio="none"
+      >
+        <AreaSeries
+          data={points(rows, left, right)}
+          xScale={xScale}
+          yScale={yScale}
+          color={seriesColors.Projected}
+          threshold={Number(reserve)}
+          chartWidth={VIEW_WIDTH}
+          chartHeight={VIEW_HEIGHT}
+          chartId={chartId}
+        />
+        <ReserveLine y={reserveY} />
+      </svg>
+      <ReserveLabel y={reserveY} />
+      {labels.map(({ row, label, alignEnd }) => (
+        <div
+          key={row.id}
+          className="absolute top-0"
+          style={{ left: position(row).left, height: position(row).top }}
+        >
+          <div
+            className={
+              "absolute inset-y-0 top-4 border-l border-dashed " +
+              (row === added
+                ? "border-warning-foreground"
+                : "border-muted-foreground/50")
+            }
+          />
+          <span
+            data-slot="offer-tick"
+            className={
+              "absolute top-0 whitespace-nowrap rounded-sm bg-card px-0.5 text-2xs leading-4 tabular-nums " +
+              (alignEnd ? "right-0" : "left-0") +
+              (labels.length === 3 && row !== purchase
+                ? " @max-[530px]:translate-x-3"
+                : "") +
+              (labels.length === 3 && row === purchase
+                ? " @max-[370px]:-translate-x-1.5"
+                : "") +
+              (row === added
+                ? " text-warning-foreground"
+                : row === low
+                  ? " font-medium text-foreground"
+                  : " text-muted-foreground")
+            }
+          >
+            {label}
+          </span>
+        </div>
+      ))}
+      {purchase && purchase !== low && (
+        <span
+          className="absolute size-2 -translate-1/2 rounded-full border-2 border-info-foreground bg-card"
+          style={position(purchase)}
+        />
+      )}
+      {advance && advance !== low && (
+        <span
+          className="absolute size-2 -translate-1/2 rounded-full border-2 border-info-foreground bg-card"
+          style={position(advance)}
+        />
+      )}
+      {added && added !== low && (
+        <span
+          className="absolute size-2 -translate-1/2 rounded-full border-2 border-warning-foreground bg-card"
+          style={position(added)}
+        />
+      )}
+      <span
+        className={
+          "absolute size-2.5 -translate-1/2 rounded-full border-2 border-card " +
+          (low.balance < reserve
+            ? "bg-destructive-foreground"
+            : "bg-success-foreground")
+        }
+        style={position(low)}
+      />
+    </div>
+  );
 }
 
 function UsageChartTooltip({
@@ -175,13 +388,10 @@ export function UsageProviderChart({
             ...new Set(series.flatMap((s) => s.rows.map((row) => row.day))),
           ].sort((a, b) => a - b)
         : Array.from({ length: span + 1 }, (_, i) => start + i);
-  const values = series.flatMap((s) =>
-    s.rows.map((row) => Number(row.balance)),
+  const yScale = balanceScale(
+    series.map((s) => s.rows),
+    reserve,
   );
-  const yScale = scaleLinear()
-    .domain([Math.min(0, ...values), Math.max(1, Number(reserve), ...values)])
-    .nice(TICK_COUNT)
-    .range([VIEW_HEIGHT, PLOT_TOP]);
   const top = (amount: bigint) =>
     (yScale(Number(amount)) / VIEW_HEIGHT) * 100 + "%";
   const left = (day: number) => (xScale(day) / VIEW_WIDTH) * 100 + "%";
@@ -239,12 +449,14 @@ export function UsageProviderChart({
     return () => observer.disconnect();
   }, [hoveredDay, positionTooltip]);
 
-  const handleMove = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const plot = plotRef.current;
     if (plot === null) return;
     if (
+      event.pointerType === "touch" ||
       event.buttons ||
-      (!calendar && (event.target as Element).closest('[role="slider"]'))
+      (!calendar &&
+        (event.target as Element).closest('[role="slider"],[aria-haspopup="dialog"]'))
     ) {
       setHoverFraction(null);
       return;
@@ -322,8 +534,10 @@ export function UsageProviderChart({
             <div
               ref={plotRef}
               className="track relative isolate min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-ring"
-              onMouseMove={handleMove}
-              onMouseLeave={clearTooltip}
+              onPointerMove={handleMove}
+              onPointerLeave={clearTooltip}
+              onPointerDown={calendar ? undefined : clearTooltip}
+              onFocusCapture={calendar ? undefined : clearTooltip}
               {...(calendar && {
                 role: "slider",
                 tabIndex: 0,
@@ -383,20 +597,7 @@ export function UsageProviderChart({
                   chartWidth={VIEW_WIDTH}
                   tickCount={TICK_COUNT}
                 />
-                {!hideReserve && (
-                  <line
-                    data-series="reserve"
-                    x1="0"
-                    x2={VIEW_WIDTH}
-                    y1={reserveY}
-                    y2={reserveY}
-                    stroke={seriesColors.Reserve}
-                    strokeWidth={1.2}
-                    strokeDasharray="4 4"
-                    opacity=".85"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
+                {!hideReserve && <ReserveLine y={reserveY} />}
                 {original && (
                   <LineSeries
                     data={points(original, xStart, xEnd)}
@@ -427,6 +628,7 @@ export function UsageProviderChart({
                   />
                 )}
               </svg>
+              {!hideReserve && <ReserveLabel y={reserveY} />}
               {children({ left, top })}
               {hoveredDay && (
                 <>
@@ -494,7 +696,7 @@ export function UsageProviderChart({
           className={
             table
               ? "[&>[data-slot=table-container]]:max-h-72 [&>[data-slot=table-container]]:overflow-auto rounded-lg border border-border/70"
-              : "sr-only"
+              : "sr-only [&>[data-slot=table-container]]:overflow-visible"
           }
         >
           <Table className="tabular-nums [&_td]:text-right [&_th:not(:first-child)]:text-right @max-[440px]:[&_td]:px-1 @max-[440px]:[&_th]:px-1">

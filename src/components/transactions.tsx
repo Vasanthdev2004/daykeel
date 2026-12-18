@@ -1,5 +1,5 @@
-/* T3 Tools Inc. dialogs, tables, settings groups and form controls @ 0cf50e1.
- * Thesys dashboard shared/ViewSwitch @ ddaec48.
+/* T3 Tools Inc. usage/UsagePage.tsx, ui/table and form controls @ 0cf50e1.
+ * Thesys dashboard tables/Table/Table.tsx and shared/ViewSwitch @ ddaec48.
  * MIT, see LICENSE.shell and LICENSE.visuals. */
 "use client";
 
@@ -7,6 +7,8 @@ import { useState, type FormEvent } from "react";
 import {
   ArrowLeftRight,
   CircleAlert,
+  CircleCheck,
+  Clock3,
   FileUp,
   List,
   Pencil,
@@ -43,7 +45,7 @@ import {
 } from "@/shell/components/ui/alert-dialog";
 import { Checkbox } from "@/shell/components/ui/checkbox";
 import { Badge } from "@/shell/components/ui/badge";
-import { Button } from "@/shell/components/ui/button";
+import { Button, InlineButton } from "@/shell/components/ui/button";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import {
   DialogDescription,
@@ -104,6 +106,141 @@ const statuses: { value: Transaction["status"]; label: string }[] = [
   { value: "settled", label: "Settled" },
 ];
 
+export function TransactionStatus({
+  status,
+}: {
+  status: Transaction["status"];
+}) {
+  return (
+    <span className="flex items-center gap-1.5 text-muted-foreground capitalize">
+      {status === "settled" ? (
+        <CircleCheck className="size-3.5 text-success-foreground" />
+      ) : (
+        <Clock3 className="size-3.5" />
+      )}
+      {status}
+    </span>
+  );
+}
+
+// One keyboard stop per row. The description button also covers the row's
+// whitespace, date and amount, as in usage/UsagePage.
+export function TransactionTable({
+  rows,
+  accountCurrency,
+  onSelect,
+}: {
+  rows: Transaction[];
+  accountCurrency: string;
+  onSelect: (entry: Transaction) => void;
+}) {
+  return (
+    <div className="@container/entries min-w-0">
+      <Table aria-label="Ledger entries" className="table-fixed tabular-nums">
+        <TableHeader>
+          <TableRow className="border-border/60 hover:bg-transparent [&_th]:h-8 [&_th]:font-normal [&_th]:text-muted-foreground">
+            <TableHead className="hidden w-28 @min-[500px]/entries:table-cell">
+              Date
+            </TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead className="hidden w-24 @min-[500px]/entries:table-cell">
+              Status
+            </TableHead>
+            <TableHead className="w-[37%] text-right @min-[500px]/entries:w-[27%]">
+              Amount
+            </TableHead>
+            <TableHead className="w-6">
+              <span className="sr-only">Edit</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((entry) => {
+            const date = (
+              <time dateTime={entry.date}>
+                {dateLabel(dayNumber(entry.date), true)}
+              </time>
+            );
+            const settled = settledValue(entry, accountCurrency);
+            const isTransfer = entry.transferId || entry.transferCandidate;
+            const type = entry.transferId
+              ? "Transfer"
+              : entry.transferCandidate
+                ? "Unmatched transfer"
+                : entry.kind;
+            return (
+              <TableRow
+                key={entry.id}
+                className="group/entry relative border-border/50 has-focus-visible:bg-muted/50 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
+              >
+                <TableCell className="hidden text-muted-foreground @min-[500px]/entries:table-cell">
+                  {date}
+                </TableCell>
+                <TableCell className="py-2.5">
+                  <InlineButton
+                    aria-label={
+                      (entry.transferId ? "Manage transfer " : "Edit ") +
+                      entry.label
+                    }
+                    title={entry.label}
+                    className="flex max-w-full text-[13px] font-medium after:absolute after:inset-0 after:z-10 hover:no-underline focus-visible:outline-none"
+                    onClick={() => onSelect(entry)}
+                  >
+                    <span className="truncate">{entry.label}</span>
+                  </InlineButton>
+                  <div className="mt-0.5 text-muted-foreground capitalize whitespace-normal">
+                    <span className="hidden @min-[500px]/entries:inline">
+                      {type}
+                    </span>
+                    <span className="@min-[500px]/entries:hidden">
+                      {date} · {entry.status}
+                      {isTransfer && " · " + type}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden @min-[500px]/entries:table-cell">
+                  <TransactionStatus status={entry.status} />
+                </TableCell>
+                <TableCell className="text-right whitespace-normal wrap-anywhere">
+                  <div
+                    className={
+                      "text-[13px] font-medium" +
+                      (entry.amount > 0n && !isTransfer
+                        ? " text-success-foreground"
+                        : "")
+                    }
+                  >
+                    {entry.amount > 0n && "+"}
+                    {formatAmount(entry.amount, entry.currency)}
+                  </div>
+                  {settled === null ? (
+                    <Badge variant="warning" className="mt-1 text-xs">
+                      Missing rate
+                    </Badge>
+                  ) : (
+                    entry.currency !== accountCurrency && (
+                      <div className="mt-0.5 text-muted-foreground">
+                        {accountLabel(settled, accountCurrency)}
+                      </div>
+                    )
+                  )}
+                </TableCell>
+                <TableCell className="pl-0 text-muted-foreground group-hover/entry:text-foreground group-has-focus-visible/entry:text-foreground">
+                  {entry.transferId ? (
+                    <ArrowLeftRight className="size-3.5" />
+                  ) : (
+                    <Pencil className="size-3.5" />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 export function Transactions({
   accountName,
   onTransfers,
@@ -147,8 +284,7 @@ export function Transactions({
       <DialogHeader className="shrink-0 pr-12">
         <DialogTitle>Transactions</DialogTitle>
         <DialogDescription>
-          {accountName} · {accountCurrency} account · {rows.length} of 500
-          entries
+          {accountName} · {accountCurrency} · {rows.length} of 500 entries
         </DialogDescription>
       </DialogHeader>
       {rows.length > 0 && (
@@ -202,94 +338,13 @@ export function Transactions({
       )}
       <div className="max-h-[50dvh] min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6">
         {visible.length ? (
-          <Table
-            aria-label="Ledger entries"
-            className="table-fixed tabular-nums"
-          >
-            <TableHeader>
-              <TableRow>
-                <TableHead className="hidden w-28 sm:table-cell">
-                  Date
-                </TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead className="w-[41%] text-right sm:w-[32%]">
-                  Amount
-                </TableHead>
-                <TableHead className="w-11">
-                  <span className="sr-only">Edit</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((entry) => {
-                const date = dateLabel(dayNumber(entry.date), true);
-                const settled = settledValue(entry, accountCurrency);
-                const native = formatAmount(entry.amount, entry.currency);
-                return (
-                  <TableRow key={entry.id}>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
-                      {date}
-                    </TableCell>
-                    <TableCell>
-                      <div
-                        className="truncate font-medium text-[13px]"
-                        title={entry.label}
-                      >
-                        {entry.label}
-                      </div>
-                      <div className="mt-0.5 text-muted-foreground capitalize whitespace-normal">
-                        <span className="block sm:hidden">{date}</span>
-                        {entry.transferId
-                          ? "Transfer"
-                          : entry.transferCandidate
-                            ? "Unmatched transfer"
-                            : entry.kind}{" "}
-                        · {entry.status}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right whitespace-normal wrap-anywhere">
-                      <div
-                        className={
-                          entry.amount > 0n ? "text-success-foreground" : ""
-                        }
-                      >
-                        {entry.amount > 0n && "+"}
-                        {native}
-                      </div>
-                      {settled === null ? (
-                        <Badge variant="warning" className="mt-1">
-                          Missing rate
-                        </Badge>
-                      ) : (
-                        entry.currency !== accountCurrency && (
-                          <div className="mt-0.5 text-muted-foreground">
-                            {accountLabel(settled, accountCurrency)}
-                          </div>
-                        )
-                      )}
-                    </TableCell>
-                    <TableCell className="px-1 text-right">
-                      <Button
-                        size="icon-sm"
-                        variant="ghost-muted"
-                        aria-label={
-                          (entry.transferId ? "Manage transfer " : "Edit ") +
-                          entry.label
-                        }
-                        onClick={
-                          entry.transferId
-                            ? onTransfers
-                            : () => setPage(entry.id)
-                        }
-                      >
-                        {entry.transferId ? <ArrowLeftRight /> : <Pencil />}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <TransactionTable
+            rows={visible}
+            accountCurrency={accountCurrency}
+            onSelect={(entry) =>
+              entry.transferId ? onTransfers() : setPage(entry.id)
+            }
+          />
         ) : (
           <Empty size="compact">
             <EmptyMedia variant="icon">
@@ -451,7 +506,7 @@ function TransactionEditor({
         </DialogDescription>
       </DialogHeader>
       <form className="flex min-h-0 flex-col" onSubmit={submit}>
-        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6">
+        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6 [&_[data-slot=label]]:text-xs [&_[data-slot=label]]:font-normal [&_[data-slot=label]]:text-muted-foreground">
           <div className="grid gap-2">
             <Label htmlFor="transaction-label">Description</Label>
             <Input
@@ -465,9 +520,9 @@ function TransactionEditor({
               aria-invalid={submitted && !label.trim()}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <div className="grid min-w-0 gap-2">
-              <span className="text-sm font-medium">Type</span>
+              <span className="text-xs text-muted-foreground">Type</span>
               <ChoiceSelect
                 label="Type"
                 items={types}
@@ -476,7 +531,7 @@ function TransactionEditor({
               />
             </div>
             <div className="grid min-w-0 gap-2">
-              <span className="text-sm font-medium">Status</span>
+              <span className="text-xs text-muted-foreground">Status</span>
               <ChoiceSelect
                 label="Status"
                 items={statuses}
@@ -484,7 +539,7 @@ function TransactionEditor({
                 onChange={setStatus}
               />
             </div>
-            <div className="grid min-w-0 gap-2">
+            <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1">
               <Label htmlFor="transaction-date">Date</Label>
               <Input
                 nativeInput
@@ -501,7 +556,7 @@ function TransactionEditor({
                 }}
               />
             </div>
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_7rem] gap-3">
+            <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_7rem] gap-3 sm:col-span-1">
               <div className="grid min-w-0 gap-2">
                 <Label htmlFor="transaction-amount">Amount</Label>
                 <InputGroup>
@@ -520,7 +575,7 @@ function TransactionEditor({
                 </InputGroup>
               </div>
               <div className="grid min-w-0 gap-2">
-                <span className="text-sm font-medium">Currency</span>
+                <span className="text-xs text-muted-foreground">Currency</span>
                 <CurrencyPicker
                   value={currency}
                   onChange={(code) => {

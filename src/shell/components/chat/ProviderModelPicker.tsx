@@ -115,7 +115,7 @@ export function ProviderModelPicker({
   const { active } = state;
 
   useEffect(() => {
-    if (!open || !state.local) return;
+    if (!open || !state.local || state.platform) return;
     const controller = new AbortController();
     const { signal } = controller;
     // Append completed checks so a slow CLI never reorders a row under the pointer.
@@ -129,14 +129,15 @@ export function ProviderModelPicker({
       if (!signal.aborted) setChecks((prev) => [...prev, { provider, status }]);
     });
     return () => controller.abort();
-  }, [open, state.local]);
+  }, [open, state.local, state.platform]);
 
   const rows = availableModels(state, checks);
   const search = query.trim().toLowerCase();
   const matches = rows.filter(({ provider, model }) =>
     `${providers[provider].name} ${model}`.toLowerCase().includes(search),
   );
-  const checking = state.local && checks.length < cliIds.length;
+  const checking =
+    state.local && !state.platform && checks.length < cliIds.length;
   const failed = checks
     .filter(({ status }) => !status)
     .map(({ provider }) => providers[provider].name);
@@ -304,7 +305,7 @@ export function ProviderModelPicker({
                 className="px-3 py-4 text-center text-sm text-muted-foreground"
               >
                 {!state.local
-                  ? "Open What If on localhost to switch models."
+                  ? "Open Daykeel on localhost to switch models."
                   : rows.length
                     ? "No models found"
                     : "Connect a provider to choose a model."}

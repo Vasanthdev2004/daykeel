@@ -31,6 +31,10 @@ export function AppRouteModal({
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
+            style={{
+              paddingTop:
+                "var(--safe-area-inset-top, env(safe-area-inset-top, 0px))",
+            }}
             className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
           >
             {children}

@@ -1,6 +1,8 @@
 /* Adapted from apps/web/src/components/RightPanelSheet.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 import { type ReactNode } from "react";
 
+import { SnapDrawer } from "./ui/snap-drawer";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
 export function RightPanelSheet(props: {
@@ -9,6 +11,18 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
+  const phone = useMediaQuery("max-sm");
+  if (phone)
+    return (
+      <SnapDrawer
+        full
+        open={props.open}
+        onClose={props.onClose}
+        title="Workspace panel"
+      >
+        {props.children}
+      </SnapDrawer>
+    );
   return (
     <Sheet
       open={props.open}

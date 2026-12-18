@@ -1,8 +1,9 @@
 /* Table, choices and empty states from apps/web/src/components/ui
  * @ 0cf50e1. Preview selector from Thesys packages/libraries/dashboard/src/
- * components/shared/ViewSwitch @ ddaec48. MIT, see LICENSE.shell and LICENSE.visuals. */
+ * components/{shared/ViewSwitch,tables/Table} @ ddaec48. MIT, see LICENSE.shell and LICENSE.visuals. */
 "use client";
 
+import { deviceShare, usesDeviceShare } from "@/lib/transport";
 import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -52,7 +53,8 @@ import {
   type CsvMapping,
 } from "../lib/csv";
 import { formatAmount } from "../lib/currencies";
-import type { Transaction } from "../lib/transactions";
+import { dateLabel, dayNumber, type Transaction } from "../lib/transactions";
+import { TransactionStatus } from "./transactions";
 import { CurrencyPicker } from "./currency-picker";
 
 type Props = {
@@ -160,7 +162,22 @@ export function CsvImport(props: Props) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
-          render={<a href="/sample-transactions.csv" download />}
+          render={
+            usesDeviceShare() ? undefined : (
+              <a href="/sample-transactions.csv" download />
+            )
+          }
+          onClick={async () => {
+            if (!usesDeviceShare()) return;
+            try {
+              const sample = await fetch("/sample-transactions.csv");
+              if (!sample.ok) throw Error();
+
+              await deviceShare("sample-transactions.csv", await sample.text());
+            } catch {
+              window.alert("The sample CSV was not shared.");
+            }
+          }}
           variant="link"
           size="sm"
         >
@@ -448,7 +465,7 @@ function Review({
           ]}
         />
       </div>
-      <div className="rounded-xl border border-border/60 [&_[data-slot=table-container]]:max-h-64 sm:[&_[data-slot=table-container]]:max-h-80 [&_[data-slot=table-container]]:rounded-xl">
+      <div className="@container/csv rounded-xl border border-border/60 [&_[data-slot=table-container]]:max-h-64 sm:[&_[data-slot=table-container]]:max-h-80 [&_[data-slot=table-container]]:rounded-xl">
         {source || error ? (
           <Table aria-label="Source rows">
             <TableHeader className="sticky top-0 bg-card">
@@ -480,8 +497,11 @@ function Review({
             </TableBody>
           </Table>
         ) : (
-          <Table aria-label="Mapped transactions" className="table-fixed">
-            <TableHeader className="sticky top-0 z-10 bg-card">
+          <Table
+            aria-label="Mapped transactions"
+            className="table-fixed tabular-nums"
+          >
+            <TableHeader className="sticky top-0 z-10 bg-card [&_th]:h-9 [&_th]:font-normal [&_th]:text-muted-foreground">
               <TableRow>
                 <TableHead className="w-9 text-center">
                   <Checkbox
@@ -502,11 +522,19 @@ function Review({
                     }
                   />
                 </TableHead>
+                <TableHead className="hidden w-28 @min-[535px]/csv:table-cell">
+                  Date
+                </TableHead>
                 <TableHead>Transaction</TableHead>
-                <TableHead className="w-[40%] text-right">Amount</TableHead>
+                <TableHead className="hidden w-24 @min-[535px]/csv:table-cell">
+                  Status
+                </TableHead>
+                <TableHead className="w-[38%] text-right @min-[535px]/csv:w-[27%]">
+                  Amount
+                </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="@max-[535px]/csv:[&_td]:py-[5px]">
               {rows
                 .slice(start, start + pageSize)
                 .map(
@@ -518,7 +546,10 @@ function Review({
                     issue,
                     needsRate,
                   }) => (
-                    <TableRow key={line}>
+                    <TableRow
+                      key={line}
+                      className="border-border/50 has-focus-visible:bg-muted/50"
+                    >
                       <TableCell className="text-center">
                         <Checkbox
                           aria-label={"Include line " + line}
@@ -529,22 +560,36 @@ function Review({
                           }
                         />
                       </TableCell>
+                      {tx && (
+                        <TableCell className="hidden text-muted-foreground @min-[535px]/csv:table-cell">
+                          <time dateTime={tx.date}>
+                            {dateLabel(dayNumber(tx.date), true)}
+                          </time>
+                        </TableCell>
+                      )}
                       <TableCell
-                        colSpan={tx ? 1 : 2}
+                        colSpan={tx ? 1 : 4}
                         className="whitespace-normal wrap-anywhere"
                       >
-                        <p className="font-medium">
+                        <p className="text-[13px] font-medium">
                           {tx?.label ||
                             cells[mapping.columns.label] ||
                             "Line " + line}
                         </p>
                         {tx && (
-                          <p className="text-muted-foreground">
-                            {tx.date} ·{" "}
-                            {tx.transferCandidate
-                              ? "Unmatched transfer"
-                              : tx.kind}{" "}
-                            · {tx.status}
+                          <p className="text-muted-foreground capitalize">
+                            <span className="hidden @min-[535px]/csv:inline">
+                              {tx.transferCandidate
+                                ? "Unmatched transfer"
+                                : tx.kind}
+                            </span>
+                            <span className="@min-[535px]/csv:hidden">
+                              <time dateTime={tx.date}>
+                                {dateLabel(dayNumber(tx.date), true)}
+                              </time>{" "}
+                              · {tx.status}
+                              {tx.transferCandidate && " · Unmatched transfer"}
+                            </span>
                           </p>
                         )}
                         {duplicate && (
@@ -557,8 +602,21 @@ function Review({
                         )}
                       </TableCell>
                       {tx && (
+                        <TableCell className="hidden @min-[535px]/csv:table-cell">
+                          <TransactionStatus status={tx.status} />
+                        </TableCell>
+                      )}
+                      {tx && (
                         <TableCell className="text-right whitespace-normal tabular-nums wrap-anywhere">
-                          <p className="font-medium">
+                          <p
+                            className={
+                              "text-[13px] font-medium" +
+                              (tx.amount > 0n && !tx.transferCandidate
+                                ? " text-success-foreground"
+                                : "")
+                            }
+                          >
+                            {tx.amount > 0n && "+"}
                             {formatAmount(tx.amount, tx.currency)}
                           </p>
                           <p
@@ -568,16 +626,16 @@ function Review({
                                 : "text-muted-foreground"
                             }
                           >
-                            {tx.currency}
                             {needsRate
-                              ? " · Rate needed"
+                              ? tx.currency + " · Rate needed"
                               : tx.rate
-                                ? " · " +
+                                ? "1 " +
+                                  tx.currency +
+                                  " = " +
                                   tx.rate +
                                   " " +
-                                  accountCurrency +
-                                  " per unit"
-                                : ""}
+                                  accountCurrency
+                                : tx.currency}
                           </p>
                         </TableCell>
                       )}

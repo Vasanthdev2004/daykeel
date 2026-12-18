@@ -18,8 +18,13 @@ function auth(id: ApiId, key: string): Record<string, string> {
     : { Authorization: "Bearer " + key };
 }
 
-export async function listModels(id: ApiId, key: string, signal: AbortSignal) {
-  const result = await fetch(endpoints[id] + "/models", {
+export async function listModels(
+  id: ApiId,
+  key: string,
+  signal: AbortSignal,
+  request: typeof fetch = fetch,
+) {
+  const result = await request(endpoints[id] + "/models", {
     headers: auth(id, key),
     cache: "no-store",
     redirect: "error",
@@ -49,6 +54,9 @@ export async function apiLayout(
   input: string,
   signal: AbortSignal,
   previous?: string,
+  request: typeof fetch = fetch,
+  stream: import("./layout-stream").TextStream = (signal, produce) =>
+    streamLayout(signal, previous, produce),
 ) {
   const anthropic = id === "anthropic";
   const user = { role: "user", content: input };
@@ -62,7 +70,7 @@ export async function apiLayout(
           : { max_tokens: 2000 }),
         messages: [{ role: "system", content: system }, user],
       };
-  const upstream = await fetch(
+  const upstream = await request(
     endpoints[id] + (anthropic ? "/messages" : "/chat/completions"),
     {
       method: "POST",
@@ -79,7 +87,7 @@ export async function apiLayout(
       : 502;
     return new Response(null, { status });
   }
-  return streamLayout(signal, previous, async (active, emit) => {
+  return stream(signal, async (active, emit) => {
     for await (const line of sseLineIterator(upstream, active)) {
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();

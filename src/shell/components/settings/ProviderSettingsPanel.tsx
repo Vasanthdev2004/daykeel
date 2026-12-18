@@ -3,7 +3,7 @@
 "use client";
 import { ProviderModelIcon } from "../chat/ProviderModelIcon";
 import { useState } from "react";
-import { KeyRound, Plug, TerminalSquare } from "lucide-react";
+import { KeyRound, TerminalSquare, RefreshCw } from "lucide-react";
 import {
   apiIds,
   cliIds,
@@ -36,44 +36,65 @@ import {
 
 type Props = { state: ProviderState; onChange: (s: ProviderState) => void };
 const custom = "__custom__";
-const all = [...cliIds, ...apiIds].map((value) => ({
-  value,
-  label: providers[value].name,
-}));
+const choices = (mobile: boolean) =>
+  [...(mobile ? [] : cliIds), ...apiIds].map((value) => ({
+    value,
+    label: providers[value].name,
+  }));
 
 export function ProviderSettingsPanel({ state, onChange }: Props) {
   const active = state.active;
+  const mobile = state.platform === "mobile";
   const [id, select] = useState<Provider>(active.provider);
   const [busy, setBusy] = useState(false);
   if (!state.local)
     return (
       <SettingsSection title="Providers">
         <SettingsRow
-          title="Local access required"
-          description="Open What If on localhost to configure keys and terminal sign-ins."
+          title={
+            state.platform === "offline"
+              ? "Working offline"
+              : "Local access required"
+          }
+          description={
+            state.platform === "offline"
+              ? "Reconnect to the local app and reload to use your saved providers."
+              : "Open Daykeel on localhost to configure keys and terminal sign-ins."
+          }
         />
       </SettingsSection>
     );
   return (
     <div className="space-y-6">
-      <SettingsSection title="Layout generation" icon={<Plug size={16} />}>
-        <SettingsRow
-          title="Active provider"
-          status={
-            <span className="block break-all" role="status">
+      <SettingsSection title="Layout generation">
+        <div
+          data-slot="settings-row"
+          className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-4"
+        >
+          <ProviderModelIcon provider={active.provider} className="size-5" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium text-foreground">
+              {providers[active.provider].name}
+            </div>
+            <div
+              className="mt-0.5 text-xs text-muted-foreground wrap-anywhere"
+              role="status"
+            >
               {active.model}
-            </span>
-          }
-          control={
-            <Badge variant="success">{providers[active.provider].name}</Badge>
-          }
-        />
+            </div>
+          </div>
+          <Badge variant="secondary" className="text-xs">
+            {mobile && !Object.keys(state.keys).length
+              ? "Key required"
+              : "Active model"}
+          </Badge>
+        </div>
         <SettingsRow
-          title="Provider"
-          description="Choose ChatGPT, Claude Code, OpenCode or an API provider."
+          title="Configure provider"
+          description="Choose a connection to edit. The active model stays in use until you apply a change."
           control={
             <Select<Provider>
-              items={all}
+              items={choices(mobile)}
               value={id}
               disabled={busy}
               onValueChange={(value) => {
@@ -83,23 +104,25 @@ export function ProviderSettingsPanel({ state, onChange }: Props) {
               <SelectTrigger
                 size="sm"
                 aria-label="Provider"
-                className="w-full sm:w-52"
+                className="w-full @min-[32rem]/settings-row:w-52"
               >
                 <ProviderModelIcon provider={id} />
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup alignItemWithTrigger={false}>
-                <SelectGroup>
-                  <SelectGroupLabel>Sign in</SelectGroupLabel>
-                  {cliIds.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      <span className="inline-flex items-center gap-2">
-                        <ProviderModelIcon provider={p} />
-                        {providers[p].name}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
+                {!mobile && (
+                  <SelectGroup>
+                    <SelectGroupLabel>Sign in</SelectGroupLabel>
+                    {cliIds.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        <span className="inline-flex items-center gap-2">
+                          <ProviderModelIcon provider={p} />
+                          {providers[p].name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
                 <SelectGroup>
                   <SelectGroupLabel>API keys</SelectGroupLabel>
                   {apiIds.map((p) => (
@@ -148,7 +171,15 @@ function ConnectionEditor({
   const [error, report] = useState("");
   const model = selected === custom ? customId.trim() : selected;
   const source = isCli(id) ? undefined : state.keys[id];
+  const unchanged =
+    state.active.provider === id && state.active.model === model && !key.trim();
   const canUse = isCli(id) ? connected : !!(source || key.trim());
+  const canSubmit =
+    !busy &&
+    !unchanged &&
+    canUse &&
+    validModel(model) &&
+    (id !== "opencode" || models.includes(model));
   const integration =
     id === "opencode" && connections.length > 1 ? selected.split("/")[0] : "";
   const available = integration
@@ -225,12 +256,33 @@ function ConnectionEditor({
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!busy && canUse && validModel(model)) void submit("select");
+        if (canSubmit) void submit("select");
       }}
     >
       <SettingsSection
         title={providers[id].name}
-        icon={isCli(id) ? <TerminalSquare size={16} /> : <KeyRound size={16} />}
+        icon={<ProviderModelIcon provider={id} />}
+        headerAction={
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            {isCli(id) ? (
+              <>
+                <TerminalSquare className="size-3.5" /> Terminal
+              </>
+            ) : (
+              <>
+                <KeyRound className="size-3.5" /> API key
+              </>
+            )}
+          </span>
+        }
+        description={
+          isCli(id)
+            ? "This session is shared with your terminal. Provider usage limits apply." +
+              (id === "opencode"
+                ? " OpenCode can retain local session history."
+                : "")
+            : "The provider receives your question and layout IDs. Samples include dates and lock state. API charges may apply."
+        }
       >
         {isCli(id) ? (
           <ProviderAuthenticationSection
@@ -241,6 +293,7 @@ function ConnectionEditor({
           />
         ) : (
           <ApiCredentials
+            mobile={state.platform === "mobile"}
             source={source}
             value={key}
             setValue={(v) => {
@@ -279,7 +332,7 @@ function ConnectionEditor({
                 <SelectTrigger
                   size="sm"
                   aria-label="Connected provider"
-                  className="w-full sm:w-52"
+                  className="w-full @min-[32rem]/settings-row:w-52"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -302,18 +355,6 @@ function ConnectionEditor({
               : isCli(id)
                 ? "Choose a CLI model or enter its exact ID."
                 : "Choose a preset, load the provider’s list or enter a model ID."
-          }
-          control={
-            !isCli(id) && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || !canUse}
-                onClick={() => void submit("models")}
-              >
-                Load models
-              </Button>
-            )
           }
         >
           <div className="flex min-w-0 flex-col gap-2 py-2">
@@ -341,32 +382,50 @@ function ConnectionEditor({
                 </span>
               </div>
             )}
-            <Select<string>
-              items={items}
-              disabled={busy || !items.length}
-              value={selected || null}
-              onValueChange={(value) => {
-                if (value) {
-                  pick(value);
-                  notify("");
-                  report("");
-                }
-              }}
-            >
-              <SelectTrigger aria-label="Model" className="min-w-0" size="sm">
-                <SelectValue placeholder="Connect a provider to see its models" />
-              </SelectTrigger>
-              <SelectPopup
-                alignItemWithTrigger={false}
-                className="max-h-72 max-w-[min(90vw,var(--anchor-width))]"
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Select<string>
+                items={items}
+                disabled={busy || !items.length}
+                value={selected || null}
+                onValueChange={(value) => {
+                  if (value) {
+                    pick(value);
+                    notify("");
+                    report("");
+                  }
+                }}
               >
-                {items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    <span className="block truncate">{item.label}</span>
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+                <SelectTrigger
+                  aria-label="Model"
+                  className="min-w-0 flex-1 basis-36"
+                  size="sm"
+                >
+                  <SelectValue placeholder="Connect a provider to see its models" />
+                </SelectTrigger>
+                <SelectPopup
+                  alignItemWithTrigger={false}
+                  className="max-h-72 max-w-[min(90vw,var(--anchor-width))]"
+                >
+                  {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <span className="block truncate">{item.label}</span>
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+              {!isCli(id) && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !canUse}
+                  onClick={() => void submit("models")}
+                >
+                  <RefreshCw className="size-3.5" />
+                  Load models
+                </Button>
+              )}
+            </div>
             {selected === custom && (
               <Input
                 aria-label="Custom model ID"
@@ -382,40 +441,22 @@ function ConnectionEditor({
             )}
           </div>
         </SettingsRow>
+        <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-3 sm:px-4">
+          <div className="min-w-0 flex-1 basis-36 text-xs text-muted-foreground empty:hidden">
+            {message && <p role="status">{message}</p>}
+            {error && (
+              <p role="alert" className="text-destructive-foreground">
+                {error}
+              </p>
+            )}
+            {!message && !error && unchanged && <span>Current model</span>}
+          </div>
+          <Button type="submit" size="sm" disabled={!canSubmit}>
+            {busy && <Spinner />}
+            {key.trim() ? "Save key and use model" : "Use model"}
+          </Button>
+        </div>
       </SettingsSection>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-          {isCli(id)
-            ? "CLI sessions are shared with your terminal. Provider usage limits apply." +
-              (id === "opencode"
-                ? " OpenCode can retain local session history."
-                : "")
-            : "Only questions, dates, lock state and layout IDs go to the provider. API usage may incur charges."}
-        </p>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={
-            busy ||
-            !canUse ||
-            !validModel(model) ||
-            (id === "opencode" && !models.includes(model))
-          }
-        >
-          {busy && <Spinner />}
-          {key.trim() ? "Save key and use model" : "Use model"}
-        </Button>
-      </div>
-      {message && (
-        <p role="status" className="px-1 text-xs text-muted-foreground">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="px-1 text-xs text-destructive-foreground">
-          {error}
-        </p>
-      )}
     </form>
   );
 }
