@@ -1364,6 +1364,7 @@ function WorkspaceView({
                   : []
               }
               enterToSend={preferences.enterToSend}
+              voiceAutoSend={preferences.voiceAutoSend}
               onNew={() => setModal("new")}
               value={question}
               change={changeQuestion}

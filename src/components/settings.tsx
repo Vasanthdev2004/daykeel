@@ -111,6 +111,22 @@ export function Settings({
                 />
               ),
             },
+            {
+              title: "Send after speaking",
+              inline: true,
+              onReset: reset("voiceAutoSend"),
+              resetLabel: "Reset send after speaking",
+              description:
+                "Send voice input as soon as it’s transcribed. When off, you can check names and amounts first.",
+              control: (
+                <Switch
+                  className="relative after:absolute after:-inset-2.5"
+                  aria-label="Send after speaking"
+                  checked={p.voiceAutoSend}
+                  onCheckedChange={(voiceAutoSend) => change({ voiceAutoSend })}
+                />
+              ),
+            },
           ],
         },
         {

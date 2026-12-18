@@ -12,6 +12,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { homedir, tmpdir } = require("node:os");
 const { createServer } = require("node:net");
+// Plain Node, as in guard.test.cjs, loads only the permission policy below.
+if (process.type !== "browser") return void (module.exports = { permitted });
 
 // The public build only loads the integrity-checked archive, which omits check.cjs.
 const smoke =
@@ -166,13 +168,27 @@ const links = new Set([
   "https://code.claude.com/docs/en/setup",
   "https://opencode.ai/docs/",
 ]);
-function localPage(href) {
+function localPage(href, home = origin) {
   const url = URL.parse(href);
   return (
     url?.protocol === "http:" &&
-    url.origin === origin &&
+    url.origin === home &&
     !url.username &&
     !url.password
+  );
+}
+// Voice input may record the microphone, never the camera, and only for the
+// workspace page. Requests and checks share this decision.
+function permitted(permission, contents, details, home) {
+  if (permission === "clipboard-sanitized-write") return true;
+  if (permission !== "media") return false;
+  const media = details.mediaTypes ?? [details.mediaType];
+  return (
+    media.length > 0 &&
+    media.every((type) => type === "audio") &&
+    [contents?.getURL(), details.requestingUrl, details.securityOrigin].every(
+      (href) => localPage(href, home),
+    )
   );
 }
 function showWindow() {
@@ -204,11 +220,17 @@ function showWindow() {
     : undefined;
   phone = require("./pairing-bridge.cjs")(contents, origin, token, options);
   const session = contents.session;
-  session.setPermissionRequestHandler((_, permission, reply) =>
-    reply(permission === "clipboard-sanitized-write"),
+  session.setPermissionRequestHandler((source, permission, reply, details) =>
+    reply(permitted(permission, source, details, origin)),
   );
-  session.setPermissionCheckHandler(
-    (_, permission) => permission === "clipboard-sanitized-write",
+  // A permission query omits securityOrigin. Use the requesting frame's origin.
+  session.setPermissionCheckHandler((source, permission, requester, details) =>
+    permitted(
+      permission,
+      source,
+      { securityOrigin: requester, ...details },
+      origin,
+    ),
   );
   session.webRequest.onBeforeSendHeaders((details, reply) => {
     if (!localPage(details.url) || !service || quitting)

@@ -45,6 +45,16 @@ By default the selected provider receives your message, date, workspace type and
 
 Up to 24 completed turns, including local result snapshots, are saved in plain text per account and decision. **Clear conversation** removes them without changing the ledger. Chat history and local review schedules are outside workspace backups. On a paired phone, chat is temporary and uses the desktop provider. Approved ledger edits sync as usual.
 
+### Voice input
+
+Select the microphone button in the composer and speak. Select the button again to stop, or press **Escape** to cancel. The transcript appears in the composer. Check names, dates and amounts before you send, since a misheard figure changes the answer. To send the transcript right away, turn on **Send after speaking** in **Settings**.
+
+The selected provider transcribes the recording. **ChatGPT · Codex** works with the default `gpt-6.3-astra` model. If the selected Codex model doesn't accept audio, Daykeel uses another model from your account that does. API keys for OpenAI, Groq, Mistral, xAI, OpenRouter and Google Gemini also work. With OpenRouter, select one of its transcription models by exact ID. Daykeel never picks one for you. Claude Code, OpenCode, Anthropic and DeepSeek can't transcribe audio. Each transcription is a provider request and can use credits or subscription limits.
+
+Audio goes only to the selected provider for transcription, and that provider's data policy applies. Any temporary copy on this computer is deleted as soon as the request ends. Recordings are never saved in workspaces or backups. A transcript you send is handled like a typed question.
+
+Voice input works in the browser and the Windows desktop app. Phones don't support it yet. The browser asks for microphone access the first time. The desktop app allows the microphone only for its own workspace page and never turns on the camera. On Windows, desktop apps also need microphone access under **Settings → Privacy & security → Microphone**.
+
 ## Install and build
 
 Before upgrading, export a backup under **Settings → Data and privacy** and close older tabs. The browser and installed web app now share one editor per browser profile and origin. A second tab waits without loading or writing the ledger. Close the first window and choose **Try again** to open the latest saved version. Web editing requires Web Locks on localhost or HTTPS. A separate browser profile or port has its own data.
@@ -377,6 +387,8 @@ The web shell adapts work from T3 Tools Inc. at `0cf50e1d02a3db09b082ab58bdf5799
 | `components/chat/{ModelPickerContent,ModelListRow}.tsx`, `components/settings/settingsLayout.tsx`, `components/usage/UsagePage.tsx` | [Currency picker](src/components/currency-picker.tsx), [account assumptions](src/components/personal-inspector.tsx), [personal reporting](src/components/personal-report.tsx), metrics and transaction rows |
 | `apps/server/src/provider/{CodexCliAuth,ClaudeAuth}.ts` | [Codex login](src/server/codex-login.ts) uses a short-lived app server. [Local CLI support](src/server/cli.ts) uses the installed tools for status, terminal login and layout generation |
 | `components/ui` | [Shared controls](src/shell/components/ui) including menu, select, tooltip, popover, preview card, switch, toggle, input groups, alert dialog, badges, tables and empty states. Adapted files carry their source path and revision |
+
+The [voice input button](src/shell/components/chat/ComposerSpeechButton.tsx) and [recording status](src/shell/components/chat/VoiceInputPill.tsx) adapt T3 Tools Inc. `apps/web/src/components/chat/{ComposerSpeechButton,VoiceInputPill,VoiceInputErrorPill}.tsx` at `c4905e1895575e0fe27a7509037785843493546a`. The [audio container checks](src/lib/voice.ts) follow `apps/server/src/provider/CodexAudio.ts` at the same revision. See [the MIT notice](LICENSE.shell).
 
 Daykeel supplies the financial engine, scenario controls and record bindings. The web shell omits desktop window controls, the embedded terminal and Git integrations.
 

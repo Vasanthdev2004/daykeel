@@ -8,6 +8,7 @@ const preferencesSchema = z.object({
   draftLanguage: z.enum(["en", "es", "fr", "ta"]).catch("en"),
   suggestions: z.boolean().catch(true),
   enterToSend: z.boolean().catch(true),
+  voiceAutoSend: z.boolean().catch(false),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 export const defaults = preferencesSchema.parse({});

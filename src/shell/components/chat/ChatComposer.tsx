@@ -33,11 +33,23 @@ import { MorphingActions } from "./MorphingActions";
 import { PromptInputTextarea, PromptSuggestions } from "./PromptInput";
 import { Kbd } from "../ui/kbd";
 import { useRef } from "react";
-import type { ProviderState } from "@/lib/providers";
+import { providers, type ProviderState } from "@/lib/providers";
+import { voiceProvider } from "@/lib/voice";
+import {
+  useVoiceInput,
+  useVoiceSupport,
+  voiceMessage,
+} from "@/components/use-voice-input";
+import {
+  ComposerSpeechButton,
+  ComposerSpeechNotice,
+} from "./ComposerSpeechButton";
 import { ProviderModelIcon } from "./ProviderModelIcon";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { LiveActivityRow, type StreamProgress } from "./LiveActivityRow";
 import type { Decision, Workspace } from "@/lib/tools";
+
+const maxQuestion = 500;
 
 export function ChatComposer({
   chat,
@@ -69,6 +81,7 @@ export function ChatComposer({
   suggestions,
   onNew,
   enterToSend,
+  voiceAutoSend,
 }: {
   t: Decision;
   chat?: boolean;
@@ -99,6 +112,7 @@ export function ChatComposer({
   suggestions: string[];
   onNew: () => void;
   enterToSend: boolean;
+  voiceAutoSend: boolean;
 }) {
   // The post-interrupt guard prevents a second click from immediately resubmitting.
   const { book, chooseAccount, openAccounts } = useWork();
@@ -106,14 +120,60 @@ export function ChatComposer({
   const narrow = useMediaQuery({ max: 500 });
   const compact =
     narrow && !value && !waiting && providerState.platform !== "offline";
+  const voiceSupported = useVoiceSupport();
+  const voiceShown =
+    voiceSupported &&
+    providerState.platform !== "mobile" &&
+    providerState.platform !== "linked" &&
+    providerState.platform !== "offline";
+  const voice = useVoiceInput(providerState.active, inputRef, insert, waiting);
+  const listening =
+    voice.state.phase !== "idle" && voice.state.phase !== "error";
+  const voiceError = voice.state.phase === "error" ? voice.state.error : null;
+  // A misheard amount must be read before it goes anywhere, so a transcript
+  // only fills the editor unless sending after speaking is turned on.
+  function insert(text: string) {
+    const field = inputRef.current;
+    const current = field?.value ?? value;
+    const joined = !current.trim()
+      ? text
+      : current + (/\s$/.test(current) ? "" : " ") + text;
+    const next = joined.slice(0, maxQuestion);
+    change(next);
+    requestAnimationFrame(() => {
+      field?.focus({ preventScroll: true });
+      field?.setSelectionRange(next.length, next.length);
+    });
+    if (voiceAutoSend && next === joined) send(next);
+  }
+  function submit(q: string) {
+    if (!listening) send(q);
+  }
   return (
     <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1">
       <ComposerSurface.Shell contextRow>
+        {voiceShown && (
+          <ComposerSpeechNotice
+            state={voice.state}
+            message={
+              voiceError ? voiceMessage(voiceError, providerState.active) : ""
+            }
+            provider={providers[providerState.active.provider].name}
+            settings={voiceError === "signin" || voiceError === "unsupported"}
+            subscribe={voice.subscribe}
+            onRetry={voice.start}
+            onSettings={() => {
+              voice.cancel();
+              onProviders();
+            }}
+            onCancel={voice.cancel}
+          />
+        )}
         {!message && !waiting && (
           <PromptSuggestions
             suggestions={suggestions}
             value={value}
-            send={send}
+            send={submit}
           />
         )}
         {(message || waiting) && (
@@ -187,7 +247,7 @@ export function ChatComposer({
             )}
             onSubmit={(e) => {
               e.preventDefault();
-              if (Date.now() - lastStop.current > 500) send(value);
+              if (Date.now() - lastStop.current > 500) submit(value);
             }}
           >
             <PromptInputTextarea
@@ -198,7 +258,7 @@ export function ChatComposer({
               setValue={change}
               waiting={waiting}
               enterToSend={enterToSend}
-              onSubmit={send}
+              onSubmit={submit}
             />
             <div
               className={
@@ -364,6 +424,20 @@ export function ChatComposer({
                   />
                 )}
               </div>
+              {voiceShown && (
+                <ComposerSpeechButton
+                  state={voice.state}
+                  compact={compact}
+                  className="ms-auto"
+                  unavailable={
+                    voiceProvider(providerState.active.provider)
+                      ? undefined
+                      : "Voice needs Codex or an OpenAI, Groq, Mistral, xAI, OpenRouter or Gemini key"
+                  }
+                  onStart={voice.start}
+                  onStop={voice.stop}
+                />
+              )}
               {!compact && (
                 <Tooltip key={waiting ? "stop" : "send"}>
                   {waiting ? (
@@ -400,7 +474,7 @@ export function ChatComposer({
                         <button
                           type="submit"
                           className="relative isolate flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
-                          disabled={!value.trim()}
+                          disabled={!value.trim() || listening}
                           aria-label="Ask"
                         />
                       }
