@@ -102,6 +102,22 @@ for (const theme of ["dark", "light"]) {
       await audit(page, info, "spending");
 
       await open("Subscriptions");
+      await button("Skip Software renewal in this scenario").press("Enter");
+      await expect(page.locator("article.finance dt").first()).toHaveText(
+        "Proposed savings",
+      );
+      await expect(
+        page.getByText("None scheduled", { exact: true }),
+      ).toBeVisible();
+      await audit(page, info, "subscriptions");
+      if (width === 390) {
+        await button("Edit assumptions").click();
+        await expect(
+          page.getByText("Exchange rates", { exact: true }),
+        ).toBeVisible();
+        await audit(page, info, "personal-inspector");
+        await button("Close inspector").press("Enter");
+      }
       await button("Add recurring bill").press("Enter");
       const form = page.getByRole("dialog", { name: "Add recurring bill" });
       await form.getByLabel("Merchant name").fill("Electricity");

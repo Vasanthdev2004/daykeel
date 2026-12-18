@@ -128,8 +128,14 @@ test("phone provider switch, OAuth and terminal UI use only the selected CLI", a
     .toBe(checked + 1);
   await choose(page, "Provider", "Claude Code");
   await expect(page.getByText("Signed in", { exact: true })).toBeVisible();
-  await page.screenshot({ path: "test-results/providers-mobile.png" });
   const panel = page.getByRole("dialog", { name: "Settings" });
+  const active = panel
+    .locator('[data-slot="settings-row"]')
+    .filter({ has: page.getByText("Active model", { exact: true }) });
+  await expect(active).toContainText("ChatGPT · Codex");
+  await expect(active).toContainText("gpt-6.3-astra");
+  await expect(button(page, "Use model")).toHaveCSS("font-size", "13px");
+  await page.screenshot({ path: "test-results/providers-mobile.png" });
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );

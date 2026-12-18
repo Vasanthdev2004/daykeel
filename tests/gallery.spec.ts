@@ -7,7 +7,7 @@ test("local component examples use the shared controls without editing preferenc
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/ui");
   await expect(
-    page.getByRole("heading", { name: "What If components" }),
+    page.getByRole("heading", { name: "Daykeel components" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "secondary", exact: true }).click();
   await page.getByRole("combobox", { name: "Button size" }).click();

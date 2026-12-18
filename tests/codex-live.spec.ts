@@ -1,4 +1,5 @@
 import { captureStreams } from "./capture-streams";
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { validate } from "../src/lib/layout-language";
 import type { Store } from "../src/lib/tools";
@@ -101,7 +102,31 @@ async function liveStudio(page: Page) {
       .poll(committed)
       .toMatchObject({ generated: true, lastPrompt: question });
     const code = (await committed()).code;
-    verifyStream(stream, code, previous);
+    const program = verifyStream(stream, code, previous);
+    // Save only the validated assignment text and render timing. No account,
+    // request headers, prompts, cookies, or provider metadata are captured.
+    const evidence = test.info().outputPath("layout-" + verified + ".json");
+    await writeFile(
+      evidence,
+      JSON.stringify(
+        {
+          model,
+          previous,
+          program,
+          rendered: code,
+          chunks,
+          previews,
+          firstMs,
+          doneMs,
+        },
+        null,
+        2,
+      ),
+    );
+    await test.info().attach("layout-" + verified, {
+      path: evidence,
+      contentType: "application/json",
+    });
     verified++;
     await expect(
       page.locator(".timeline .decision-area-chart-area-line"),
@@ -119,6 +144,7 @@ async function liveStudio(page: Page) {
     console.log(model, previous ? "Edit" : "Initial layout", program);
     expect(validate(program, previous)).toEqual(expected);
     if (previous && validate(program) === null) incrementalEdits++;
+    return program;
   }
 
   const verdict = page.locator(".verdict");
@@ -136,6 +162,47 @@ async function liveStudio(page: Page) {
   };
   return { ask, button, capture, checkCalls, committed, verdict, draft };
 }
+
+test("live counteroffer keeps the payment terms through a renewal", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.WHAT_IF_LIVE_COUNTER !== "1",
+    "Opt in to the counteroffer requests.",
+  );
+  const { ask, button, capture, checkCalls, verdict, draft } =
+    await liveStudio(page);
+  const start = await ask(
+    "My client pays on March 19. Keep the camera date and show me an invoice split and a draft.",
+  );
+  expect(start).toContain('SplitEditor("invoice")');
+  await button("Try €1,000 split").click();
+  await expect(draft).toContainText("€1,000 by March 11");
+  const linked = await ask(
+    "They can only do €900. I can change cameras. What’s my budget?",
+    start,
+  );
+  expect(linked).toContain('Counteroffer("purchase")');
+  await expect(page.getByLabel("Purchase day")).toBeDisabled();
+  await expect(verdict).toContainText("$690");
+  await capture("counteroffer");
+  await button("Use ¥163,500").click();
+  await expect(draft).toContainText("€900 by March 11 and €2,100 on March 19");
+  await button("Try ¥1 more").click();
+  await expect(verdict).toContainText("$799.99");
+  await button("Undo ¥1").click();
+  await button("Pin decision").click();
+  await button("Add bill").click();
+  await button("Confirm renewal").click();
+  await expect(page.locator(".notice")).toContainText("$580");
+  await expect(draft).toHaveCount(0);
+  await capture("counteroffer-review");
+  await button("Review and use ¥130,500").click();
+  await expect(verdict).toContainText("$800");
+  await expect(draft).toContainText("€900 by March 11 and €2,100 on March 19");
+  await capture("counteroffer-revised");
+  checkCalls(2);
+});
 
 test("signed-in Codex generates and edits a live decision", async ({
   page,

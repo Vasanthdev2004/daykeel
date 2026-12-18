@@ -101,6 +101,7 @@ test("payroll, savings and amortization can be combined, edited and cleared on m
   await expect(apply).toBeDisabled();
   await input(page, "Term in months").fill("12");
   await page.getByText(/Payments · 12/).click();
+  await expect(page.getByText("Hide schedule", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("table", { name: "Payments schedule" }),
   ).toContainText("$88.85");

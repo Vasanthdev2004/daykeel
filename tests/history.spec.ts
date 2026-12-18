@@ -76,6 +76,7 @@ test("template preview, fresh plan, private backup confirmation and undo", async
   const ready = page.waitForEvent("download");
   await button(page, "Export template").click();
   const file = await ready;
+  expect(file.suggestedFilename()).toBe("daykeel-template.json");
   const content = await readFile(await file.path(), "utf8");
   expect(JSON.parse(content)).toEqual({
     version: 1,
@@ -99,6 +100,9 @@ test("template preview, fresh plan, private backup confirmation and undo", async
   const blob = page.waitForEvent("download");
   await button(page, "Export workspace backup").click();
   const backup = await blob;
+  expect(backup.suggestedFilename()).toBe("daykeel-backup.json");
+  const saved = await readFile(await backup.path(), "utf8");
+  expect(JSON.parse(saved)).toMatchObject({ format: "what-if", version: 1 });
   await page.keyboard.press("Escape");
   await slider.press("End");
   await command(page, "Backup and restore");
@@ -111,6 +115,49 @@ test("template preview, fresh plan, private backup confirmation and undo", async
   await expect(slider).toHaveAttribute("aria-valuenow", "5");
   await button(page, "Undo").click();
   await expect(slider).toHaveAttribute("aria-valuenow", "31");
+});
+
+test("dropped files go through review and keyboard users can choose a file", async ({
+  page,
+}) => {
+  await start(page);
+  const original = await stored(page);
+  const drop = async (content: string) => {
+    const transfer = await page.evaluateHandle((text) => {
+      const files = new DataTransfer();
+      files.items.add(
+        new File([text], "review.json", { type: "application/json" }),
+      );
+      return files;
+    }, content);
+    const target = page.getByText("Drop a JSON file here");
+    await target.dispatchEvent("dragover", { dataTransfer: transfer });
+    await target.dispatchEvent("drop", { dataTransfer: transfer });
+    await transfer.dispose();
+  };
+  await command(page, "Decision templates");
+  await drop(
+    JSON.stringify({
+      version: 1,
+      scope: "sample",
+      controls: ["verdict", "chart"],
+    }),
+  );
+  await expect(page.getByRole("dialog")).toContainText("Review the layout");
+  await expect(button(page, "Save template")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await command(page, "Backup and restore");
+  await drop("not a backup");
+  await expect(page.getByRole("dialog")).toContainText("No data was changed");
+  const exportReady = page.waitForEvent("download");
+  await button(page, "Export workspace backup").click();
+  const exported = await exportReady;
+  const picker = page.waitForEvent("filechooser");
+  await button(page, "Choose file").press("Enter");
+  await (await picker).setFiles(await exported.path());
+  await expect(button(page, "Restore all workspaces")).toBeVisible();
+  await button(page, "Cancel").click();
+  expect(await stored(page)).toEqual(original);
 });
 
 test("Generated history from the composer never auto-approves and sends no private local state", async ({
@@ -167,8 +214,16 @@ for (const theme of ["dark", "light"])
           await command(page, name);
           const modal = page.getByRole("dialog", { name });
           await expect(modal).toBeVisible();
-          if (name === "Decision history")
+          if (name === "Decision history") {
             await button(page, "Save version").click();
+            const segment = modal.getByRole("button", {
+              name: /^Preview Saved plan/,
+            });
+            await expect(segment).toBeVisible();
+            expect((await segment.boundingBox())!.width).toBeLessThanOrEqual(
+              24,
+            );
+          }
           await page.evaluate(async () => {
             await document.fonts.ready;
             await Promise.allSettled(

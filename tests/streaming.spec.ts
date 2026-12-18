@@ -66,6 +66,46 @@ async function open(page: Page) {
   return { state, article, control, start, button, raw, content, finish };
 }
 
+test("progressive dashboard reveals bound children and rolls back a bad nested edit", async ({
+  page,
+}) => {
+  const { state, article, start, content, finish, button } = await open(page);
+  const initial = await state();
+  const head =
+    'root = Decision([verdict, board])\nverdict = VerdictBanner("purchase")\nboard = Dashboard([a, b])\na = Row([low, end])\nlow = Metric("lowest")\n';
+  await start("Create a dashboard");
+  await content(head);
+  await expect(article.locator("[data-metric=lowest]")).toContainText("$2,500");
+  await expect(article.locator("[data-metric=closing]")).toHaveCount(0);
+  await expect(article).toHaveAttribute("inert", "");
+  await content('end = Metric("closing")\nb = Chart("categories", "don');
+  await expect(article.locator("[data-metric=closing]")).toContainText(
+    "$3,000",
+  );
+  await expect(article.locator("[data-chart]")).toHaveCount(0);
+  await content('ut")');
+  await expect(article.locator("[data-chart=donut]")).toBeVisible();
+  expect(await state()).toBe(initial);
+  await finish();
+  await expect(article).toHaveAttribute("data-layout-phase", "ready");
+  await expect.poll(state).not.toBe(initial);
+  const saved = await state();
+  await start("Switch the donut to a bar");
+  await content('b = Chart("categories", "bar")');
+  await expect(article.locator("[data-chart=bar]")).toBeVisible();
+  await content('\nhidden = Action("transfer")');
+  await finish();
+  await expect(article.locator("[data-chart=donut]")).toBeVisible();
+  await expect(article).toHaveAttribute("data-layout-phase", "ready");
+  expect(await state()).toBe(saved);
+  await start("Add a scenario form");
+  await content('board = Dashboard([a, b, entry])\nentry = Form(["price"])');
+  await expect(article.locator("form")).toHaveCount(1);
+  await button("Stop generation").click();
+  await expect(article.locator("form")).toHaveCount(0);
+  expect(await state()).toBe(saved);
+});
+
 test("The renderer previews real blocks in order and commits only on DONE, including a follow-up edit", async ({
   page,
 }) => {
