@@ -200,7 +200,7 @@ export function ThreadSidebar({
                   <Wallet />
                   {w.ledger.space === "Personal"
                     ? "Transactions"
-                    : "Personal ledger"}
+                    : "Switch to Personal"}
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {w.ledger.space === "Personal" && (

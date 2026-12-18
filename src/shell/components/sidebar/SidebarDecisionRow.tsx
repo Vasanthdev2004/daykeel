@@ -41,26 +41,28 @@ export function SidebarDecisionRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const result = forecast(ledger, decision.plan);
   const alert = result.blocked ?? result.breach;
-  const next =
-    result.blocked ??
-    result.breach ??
-    result.series.find((row) => row.id !== "opening");
-  const label =
-    decision.seen !== ledger.revision
-      ? "Review"
-      : next
-        ? ledger.space === "Personal"
-          ? dateLabel(next.day)
-          : "Mar " + next.day
+  const changed = decision.seen !== ledger.revision;
+  const day = (value: number, long?: boolean) =>
+    ledger.space === "Personal"
+      ? dateLabel(value, long)
+      : (long ? "March " : "Mar ") + value;
+  // One meaning per slot: the dot marks a problem, the label names it.
+  // A changed ledger outranks the problem because the user must reopen it.
+  const label = changed
+    ? "Changed"
+    : result.blocked
+      ? "Rate needed"
+      : result.breach
+        ? "Short " + day(result.breach.day)
         : "";
   const status = result.blocked
     ? "Rate needed for " + result.blocked.label
     : result.breach
-      ? "Below reserve on " +
-        (ledger.space === "Personal"
-          ? dateLabel(result.breach.day, true)
-          : "March " + result.breach.day)
+      ? "Below reserve on " + day(result.breach.day, true)
       : "On track";
+  const spoken = changed
+    ? status + ". Facts changed since you opened it"
+    : status;
   const pinLabel = decision.pinned ? "Unpin" : "Pin";
   const PinIcon = decision.pinned ? PinOff : Pin;
   const titleId = "sidebar-decision-" + decision.id;
@@ -92,7 +94,11 @@ export function SidebarDecisionRow({
               aria-current={active ? "page" : undefined}
               aria-keyshortcuts={onAction ? "F2 Shift+F10" : "Shift+F10"}
               className={cn(
-                "h-9 gap-2.5 rounded-md pr-16 hover:bg-transparent pointer-coarse:h-11 pointer-coarse:pr-24",
+                "h-9 gap-2.5 rounded-md hover:bg-transparent pointer-coarse:h-11",
+                // Leave room for the longest status label ("Short Mar 12").
+                label
+                  ? "pr-24 pointer-coarse:pr-32"
+                  : "pr-16 pointer-coarse:pr-24",
                 active
                   ? "text-sidebar-foreground"
                   : "font-normal text-sidebar-foreground/75",
@@ -127,17 +133,18 @@ export function SidebarDecisionRow({
             />
           }
         >
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              alert ? "bg-amber-400" : "bg-emerald-400/80",
-            )}
-            aria-label={alert ? "Needs attention" : "On track"}
-          />
+          {alert ? (
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-amber-400"
+              aria-label="Needs attention"
+            />
+          ) : (
+            <span aria-hidden className="size-1.5 shrink-0" />
+          )}
           <span dir="auto" className="min-w-0 truncate">
             {decision.name}
           </span>
-          <span className="sr-only">{label}</span>
+          <span className="sr-only">{spoken}</span>
         </TooltipTrigger>
         <TooltipPopup
           variant="glass"
@@ -155,6 +162,9 @@ export function SidebarDecisionRow({
             <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">
               <span dir="auto">{decision.lastPrompt || decision.question}</span>
               <span className="border-t border-border/60 pt-2">{status}</span>
+              {changed && (
+                <span>New facts since you last opened it. Open to review.</span>
+              )}
             </div>
           </div>
         </TooltipPopup>

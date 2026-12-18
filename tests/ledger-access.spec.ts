@@ -97,7 +97,7 @@ for (const theme of ["dark", "light"] as const) {
               page.getByRole("dialog", { name: "Decisions" }),
             ).toBeHidden();
         }
-        await sidebar("Personal ledger");
+        await sidebar("Switch to Personal");
         await expect(
           page.getByText("Start your personal ledger", { exact: true }),
         ).toBeVisible();

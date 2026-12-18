@@ -115,7 +115,7 @@ Then ask “Change only the donut to a treemap.” **View layout** shows the acc
 
 ## Start a personal ledger
 
-1. Choose **Personal ledger** in the sidebar. In **Assumptions**, set the account currency, opening balance before the first entry, and protected reserve. Choose the currency before setting nonzero balances, entering transactions or proposing purchases. This keeps existing amounts in their original units.
+1. Choose **Switch to Personal** in the sidebar. In **Assumptions**, set the account currency, opening balance before the first entry, and protected reserve. Choose the currency before setting nonzero balances, entering transactions or proposing purchases. This keeps existing amounts in their original units.
 2. Choose **Transactions → Add transaction** to record income, expenses, invoices, protected bills or subscriptions. Enter a positive amount and choose the type. Mark completed transactions as **Settled**. For a foreign transaction, enter the actual posted account amount on a settled entry, enter a manual rate in account units per one native unit, or fetch a reference quote.
 3. Alternatively choose **Import CSV → Try sample CSV** to inspect the [five sample transactions](public/sample-transactions.csv). Nothing is added until you confirm. The quotes in this example target a USD account. Its $2,780 close includes a subscription. The Studio example begins without that subscription.
 4. Try **Payment timing → Two weeks late**. The sample payment moves to March 19 in this scenario. With a zero opening balance and reserve, the March 12 shortfall is $520. Try €472.73 early and compare with €472.72. The draft uses only the invoice amounts and dates. Applying an advance changes the scenario only.

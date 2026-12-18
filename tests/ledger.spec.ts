@@ -110,7 +110,7 @@ test("a manual bill changes only affected pins and a missing rate blocks until c
   await expect(page.locator(".notice")).toContainText("$2,729.80");
   await expect(
     page.locator('[data-sidebar-row="subscriptions"]').first(),
-  ).not.toContainText("Review");
+  ).not.toContainText("Changed");
   await button(page, "Mark reviewed").click();
   await page
     .locator(".inspector")

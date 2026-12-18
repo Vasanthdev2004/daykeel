@@ -12,7 +12,7 @@ const state = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("what-if.demo.v1")!));
 async function start(page: Page) {
   await page.goto("/");
-  await button(page, "Personal ledger").click();
+  await button(page, "Switch to Personal").click();
   await expect(
     page.getByText("Start your personal ledger", { exact: true }),
   ).toBeVisible();
