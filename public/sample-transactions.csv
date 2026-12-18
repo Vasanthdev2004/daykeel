@@ -1,0 +1,6 @@
+Date,Description,Amount,Currency,Kind,Status,USD per unit
+2027-03-01,Studio deposit,2500,USD,income,settled,
+2027-03-05,Client invoice,3000,EUR,invoice,planned,1.10
+2027-03-08,Camera purchase,-1200,USD,expense,planned,
+2027-03-09,Software renewal,-200,EUR,subscription,planned,1.10
+2027-03-12,Studio rent,-1600,USD,bill,planned,
