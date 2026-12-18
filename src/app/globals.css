@@ -1,0 +1,116 @@
+:root {
+  --line: var(--contrast-border);
+  --fg: var(--contrast-foreground);
+  --soft: var(--contrast-muted-foreground);
+  --gold: #8b560c;
+  --mint: #107654;
+  --red: #ba3d32;
+}
+
+:root.dark {
+  --gold: #ecc080;
+  --mint: #83d8b1;
+  --red: #ff8a80;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--contrast-border) transparent;
+}
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+[data-slot="composer-host"]:focus-within {
+  --chat-composer-contrast-outline: var(--contrast-icon-muted);
+}
+[data-slot="sidebar-wrapper"] {
+  overflow: hidden;
+}
+
+.finance {
+  font-size: 14px;
+  line-height: 1.5;
+  &.inspector {
+    font-size: 13px;
+  }
+  .node:focus-visible {
+    outline: 2px solid var(--contrast-ring);
+    outline-offset: 3px;
+  }
+  small {
+    font-size: 12px;
+    color: var(--contrast-muted-foreground);
+    font-weight: 400;
+  }
+  small {
+    display: block;
+  }
+  b,
+  strong {
+    font-weight: 550;
+  }
+  .muted {
+    color: var(--soft);
+  }
+  .gold {
+    color: var(--gold) !important;
+  }
+  .good {
+    color: var(--mint) !important;
+  }
+  .bad {
+    color: var(--red);
+  }
+  [data-slot="card"] {
+    margin-bottom: 12px;
+  }
+  .track {
+    height: clamp(152px, 20vh, 224px);
+  }
+  .tool p {
+    margin: 13px 0;
+    color: var(--contrast-secondary-label);
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  .tool p:last-child {
+    margin-bottom: 0;
+  }
+  .tool .lead {
+    font-size: 17px;
+  }
+  .tool strong {
+    font-weight: 570;
+  }
+  .draft {
+    user-select: all;
+  }
+}
+article.finance {
+  container-type: inline-size;
+}
+@container (max-width:590px) {
+  .finance {
+    .track {
+      height: 160px;
+    }
+    .tool .lead,
+    .tool p {
+      font-size: 14px;
+    }
+  }
+}
+@media (max-height: 780px) {
+  .finance .track {
+    height: 150px;
+  }
+  .finance .verdict {
+    margin: 16px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
