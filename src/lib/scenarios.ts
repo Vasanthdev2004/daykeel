@@ -1,17 +1,25 @@
 import { applyPlanning, type Planning } from "./planning";
 import { spaces, type Entry, type Ledger } from "./ledger";
 
-import { dayNumber, firstDate, receipt } from "./transactions";
+import {
+  dayNumber,
+  firstDate,
+  receipt,
+  type Transaction,
+} from "./transactions";
 export type PersonalPlan = {
   planning?: Planning;
   spendOn?: string;
   advance?: { date: string; amount: bigint };
+  limits?: { paymentId: string; currency: string; amount: bigint }[];
   paymentId?: string;
   payOn?: string;
   skipped?: string[];
 };
 export type Scenario = {
   personal?: PersonalPlan;
+  // Keep the original quote available when testing a counteroffer.
+  offerBase?: { price: bigint; date?: string };
   invoice: number;
   purchase: number;
   price: bigint;
@@ -21,6 +29,50 @@ export type Scenario = {
   baseRevision: number;
 };
 export const advanceDay = 11;
+
+// An advance is a proposed split. A limit is a constraint on that receipt,
+// including after the split is removed or a different receipt is selected.
+export function clientLimit(plan: Scenario, row: Transaction) {
+  const limit = plan.personal?.limits?.find(
+    (v) => v.paymentId === row.id && v.currency === row.currency,
+  );
+  if (!limit) return null;
+  return limit.amount < row.amount ? limit.amount : row.amount;
+}
+
+export function setClientLimit(
+  plan: Scenario,
+  row: Transaction,
+  amount: bigint | null,
+  date?: string,
+): Scenario {
+  const p = plan.personal;
+  if (!p || (amount !== null && (amount < 0n || amount > row.amount)))
+    return plan;
+  const limits = (p.limits ?? []).filter((v) => v.paymentId !== row.id);
+  if (amount !== null)
+    limits.push({ paymentId: row.id, currency: row.currency, amount });
+  const personal = {
+    ...p,
+    paymentId: row.id,
+    limits: limits.length ? limits : undefined,
+  };
+  if (p.paymentId !== row.id) {
+    delete personal.payOn;
+    delete personal.advance;
+  }
+  const by = date ?? personal.advance?.date;
+  if (
+    amount !== null &&
+    by &&
+    by < (personal.payOn ?? row.date) &&
+    (date || (personal.advance && personal.advance.amount > amount))
+  ) {
+    personal.advance = amount ? { amount, date: by } : undefined;
+  }
+  return { ...plan, personal };
+}
+
 export function original(ledger: Ledger): Scenario {
   return {
     ...(ledger.space === "Personal" ? { personal: {} } : {}),
@@ -64,11 +116,21 @@ export function rebasePlan(
   if (!source.personal) return { plan, pruned: false };
   const p = { ...source.personal };
   let pruned = false;
+  if (p.limits) {
+    const valid = new Map(ledger.transactions.map((row) => [row.id, row]));
+    const kept = p.limits.filter(({ paymentId, currency }) => {
+      const row = valid.get(paymentId);
+      return row && row.currency === currency && receipt([row], paymentId);
+    });
+    if (kept.length !== p.limits.length) pruned = true;
+    p.limits = kept.length ? kept : undefined;
+  }
   const row = p.paymentId
     ? receipt(ledger.transactions, p.paymentId)
     : undefined;
   if (!row) {
     pruned = !!(p.paymentId || p.advance || p.payOn);
+    if (pruned) delete plan.offerBase;
     delete p.paymentId;
     delete p.advance;
     delete p.payOn;
@@ -79,8 +141,10 @@ export function rebasePlan(
       target.currency !== row.currency ||
       target.amount !== row.amount ||
       p.advance.amount > row.amount ||
+      p.advance.amount > (clientLimit(source, row) ?? row.amount) ||
       p.advance.date >= (p.payOn ?? row.date))
   ) {
+    delete plan.offerBase;
     delete p.advance;
     pruned = true;
   }

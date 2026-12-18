@@ -1,14 +1,17 @@
+import { applyClientLimit, solveAdvance } from "./advance";
 import { isCurrency, parseAmount } from "./currencies";
 import { sample, spaces, type Ledger } from "./ledger";
 import { blocks } from "./layout-language";
 import {
   adjustable,
+  inWindow,
   planningSchema,
   type Planning,
   type PlanningFocus,
 } from "./planning";
 import {
   advanceDay,
+  clientLimit,
   original,
   type PersonalPlan,
   type Scenario,
@@ -19,6 +22,7 @@ import {
   dayNumber,
   firstDate,
   isoDay,
+  receipt,
   type Transaction,
 } from "./transactions";
 
@@ -132,6 +136,16 @@ const units: Record<string, string> = {
   rupees: "INR",
 };
 
+function unitCode(s?: string) {
+  // TRY and ALL are also common English words.
+  return (
+    s &&
+    s !== "try" &&
+    s !== "all" &&
+    (units[s] ?? (isCurrency(s.toUpperCase()) ? s.toUpperCase() : undefined))
+  );
+}
+
 function amount(q: string, unit: string) {
   const numbers = [...q.matchAll(/\d+(?:[.,]\d+)*/g)];
   if (numbers.length !== 1) return null;
@@ -153,13 +167,8 @@ function amount(q: string, unit: string) {
   const suffix = after
     .trimStart()
     .match(/^(dollars|euros|yen|pounds|rupees|[a-z]{3})\b/)?.[0];
-  const currency = (s?: string) =>
-    s &&
-    s !== "try" &&
-    s !== "all" &&
-    (units[s] ?? (isCurrency(s.toUpperCase()) ? s.toUpperCase() : undefined));
-  const left = currency(prefix);
-  const right = currency(suffix);
+  const left = unitCode(prefix);
+  const right = unitCode(suffix);
   if ((left && left !== unit) || (right && right !== unit)) return null;
   if (left && /[+−$€¥£₹₩-]\s*$/.test(before.slice(0, -prefix!.length)))
     return null;
@@ -373,6 +382,130 @@ function selectedPayment(q: string, rows: Transaction[], selected?: string) {
   const current = rows.find((row) => row.id === selected);
   if (current) return current;
   return rows.length === 1 ? rows[0] : undefined;
+}
+
+// The price and the advance can have the same currency, so check who
+// offered the amount and what it refers to before reading the digits.
+function clientOffer(rest: string, incoming: Transaction[], row?: Transaction) {
+  const prefix = rest.slice(0, rest.search(/\d/)).trimEnd();
+  const payer = prefix.match(
+    /^(.+?)\s+(?:(?:can|will|could|would) )?(?:only )?(?:do|manage|send|pay|offer|advance|say)(?:s|ed)?\b/,
+  )?.[1];
+  if (
+    row &&
+    payer &&
+    !purchase.test(payer) &&
+    !/^(they|can)$/.test(payer) &&
+    selectedPayment(payer, incoming, row.id)?.id !== row.id
+  )
+    return null;
+
+  const currency = row?.currency ?? "EUR";
+  const extraCode = unitCode(prefix.match(/\b([a-z]{3})\s*[$€¥£₹₩]$/)?.[1]);
+  if (
+    (extraCode && extraCode !== currency) ||
+    reserve.test(rest) ||
+    /\b(rent|renewal|bill|total|balance|remaining|remainder|fees|less|extra|plus|minus|another|additional)\b/.test(
+      rest,
+    ) ||
+    /\b(?:i|we)(?: (?:can|could|will|would|only))* (?:pay|send|do|offer|manage)\b(?! for)/.test(
+      prefix,
+    ) ||
+    /\b(spend|buy|price|costs?|budget)(?: (?:of|at|is|for|up to|at most|only))? (?:[a-z]{3} )?[$€¥£₹₩]?$/.test(
+      prefix,
+    ) ||
+    !/\b(advance|upfront|up front|early|cap(?:s|ped)?|limit|offer(?:s|ed)?|counteroffer|only do|only manage|pays?|sends?|(?:they|client) (?:says|can do))\b/.test(
+      rest,
+    )
+  )
+    return null;
+  return amount(rest, currency);
+}
+
+// A counteroffer changes just the advance. A date can confirm an existing
+// term, never move it. Keep the purchase in place until the user applies a
+// price in the editor, even when a lower price would fit the new offer.
+function counterEdits(clauses: string[], plan: Scenario, ledger: Ledger) {
+  const personal = plan.personal;
+  const incoming = personal
+    ? ledger.transactions.filter((r) => r.amount > 0n && adjustable(r))
+    : [];
+  const row = personal?.paymentId
+    ? incoming.find((r) => r.id === personal.paymentId)
+    : incoming.length === 1
+      ? incoming[0]
+      : undefined;
+  const leave = personal?.planning?.leave;
+  if (
+    personal
+      ? !row || (leave && inWindow(row.date, leave))
+      : plan.invoice <= advanceDay
+  )
+    return null;
+
+  const sampleDate = (day: number) => "2027-03-" + String(day).padStart(2, "0");
+  const spendOn = personal
+    ? (personal.spendOn ?? firstDate(ledger.transactions))
+    : sampleDate(plan.purchase);
+  const advanceOn = personal
+    ? (personal.advance?.date ??
+      plan.offerBase?.date ??
+      solveAdvance(ledger, plan)?.date)
+    : sampleDate(advanceDay);
+  const total = row?.amount ?? spaces[ledger.space].income;
+  let offer: bigint | undefined;
+  let locked = plan.locked;
+  for (const clause of clauses) {
+    const q = clause.replace(/\b(?:can't|cannot|don't|do not) move\b/g, "lock");
+    if (
+      /\b(moves?|moved|delay|shift|postpone|unlock|restore|reset|without|remove|clear|cancel|skip|undo|or)\b/.test(
+        q,
+      )
+    )
+      return null;
+    const keep = /\b(keep|lock|fixed|locked)\b/.test(q);
+    const buying = purchase.test(q) || keep;
+    const parsed = timing(q, buying ? spendOn : advanceOn);
+    if (!parsed || parsed.days !== undefined) return null;
+    const { date, rest } = parsed;
+    const hasAmount = /\d/.test(rest);
+    if (
+      date &&
+      (/\b(rent|renewal|bill)\b/.test(rest) ||
+        date !== (buying && !hasAmount ? spendOn : advanceOn))
+    )
+      return null;
+    if (!personal && keep && (date || purchase.test(q))) locked = true;
+    if (!hasAmount) continue;
+
+    const value = clientOffer(rest, incoming, row);
+    if (offer !== undefined || value === null || value > total) return null;
+    offer = value;
+  }
+  if (!personal)
+    return offer === undefined
+      ? { ...plan, locked }
+      : { ...plan, locked, early: offer, cap: offer };
+  if (!row || !advanceOn || advanceOn >= (personal.payOn ?? row.date))
+    return null;
+  if (offer === undefined)
+    return { ...plan, personal: { ...personal, paymentId: row.id } };
+  return {
+    ...plan,
+    // A zero offer removes the advance row. Retain its date so a later
+    // edit still tests the same terms even after applying a lower price.
+    ...(offer === 0n && {
+      offerBase: {
+        price: plan.offerBase?.price ?? plan.price,
+        date: advanceOn,
+      },
+    }),
+    personal: {
+      ...personal,
+      paymentId: row.id,
+      advance: offer ? { amount: offer, date: advanceOn } : undefined,
+    },
+  };
 }
 
 function changeSubscription(
@@ -641,15 +774,8 @@ function personalEdits(
   return next;
 }
 
-/** Interpret only user-supplied facts, against a snapshot of the current
- * decision. A rejected clause discards every proposed edit in the question. */
-export function interpret(
-  question: string,
-  code: string,
-  plan: Scenario,
-  ledger?: Ledger,
-): Scenario | null {
-  const q = question
+function normalized(question: string) {
+  return question
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[’‘]/g, "'")
@@ -659,7 +785,77 @@ export function interpret(
       "can only advance",
     )
     .trim();
-  if (/\b(why|proof|prove|math|explain|calculation)\b/.test(q)) return plan;
+}
+
+export function mentionsClientLimit(question: string) {
+  const q = normalized(question);
+  return (
+    /\d/.test(q) &&
+    /\b(advance|early|upfront|up front|client|invoice|they|pay|send|offer)\b/.test(
+      q,
+    ) &&
+    /\b(only|cap(?:s|ped)?|at most|no more than|up to|maximum advance|(?:client|advance|payment) limit)\b/.test(
+      q,
+    )
+  );
+}
+
+// A limit can be set even before a shortfall exists. Do not infer a second
+// payer, a payment date, or a cash amount from the explanatory part.
+function personalLimit(clauses: string[], plan: Scenario, ledger: Ledger) {
+  const rows = ledger.transactions.filter(
+    (r) => r.amount > 0n && adjustable(r),
+  );
+  const row = plan.personal?.paymentId
+    ? receipt(rows, plan.personal.paymentId)
+    : rows.length === 1
+      ? rows[0]
+      : undefined;
+  if (!row || clauses.length !== 1) return null;
+  const clause = clauses[0];
+  const parsed = timing(clause, row.date);
+  if (
+    !parsed ||
+    parsed.days !== undefined ||
+    /\b(or|move|reset|remove|ignore|cancel|skip|drop|without)\b/.test(clause) ||
+    purchase.test(clause)
+  )
+    return null;
+  if (
+    parsed.date &&
+    parsed.date !==
+      (plan.personal?.advance?.date ?? solveAdvance(ledger, plan)?.date)
+  )
+    return null;
+  const value = clientOffer(parsed.rest, rows, row);
+  if (value === null || value > row.amount) return null;
+  return applyClientLimit(ledger, plan, row, value);
+}
+
+/** Interpret only user-supplied facts, against a snapshot of the current
+ * decision. A rejected clause discards every proposed edit in the question. */
+export function interpret(
+  question: string,
+  code: string,
+  plan: Scenario,
+  ledger?: Ledger,
+): Scenario | null {
+  let q = normalized(question);
+  const limit = mentionsClientLimit(q);
+  if (/\b(why|proof|prove|math|explain|calculation)\b/.test(q)) {
+    if (!limit) return plan;
+    const tail = q.search(
+      /\b(?:explain|why|show (?:the )?(?:math|proof|calculation))\b/,
+    );
+    if (
+      tail <= 0 ||
+      /\d|\b(move|skip|remove|cancel|change|instead|unless)\b/.test(
+        q.slice(tail),
+      )
+    )
+      return null;
+    q = q.slice(0, tail).replace(/(?:\band\b|[\s.,?!;—-])+$/, "");
+  }
   // "Don't move the camera" is a lock. Other negations and exceptions
   // must not become affirmative commands when the clauses are separated.
   if (
@@ -691,9 +887,23 @@ export function interpret(
   )
     return null;
   const account = ledger ?? sample(plan.personal ? "Personal" : "Studio");
-  const next = plan.personal
-    ? personalEdits(clauses, code, plan, account)
-    : sampleEdits(clauses, code, plan, account);
+  if (plan.personal && limit && !code.includes(blocks.counter)) {
+    if (!code.includes(blocks.collection)) return null;
+    return personalLimit(clauses, plan, account);
+  }
+  const next = code.includes(blocks.counter)
+    ? counterEdits(clauses, plan, account)
+    : plan.personal
+      ? personalEdits(clauses, code, plan, account)
+      : sampleEdits(clauses, code, plan, account);
+  if (next?.personal?.advance && !limit) {
+    const row = receipt(account.transactions, next.personal.paymentId);
+    if (
+      !row ||
+      next.personal.advance.amount > (clientLimit(plan, row) ?? row.amount)
+    )
+      return null;
+  }
   if (
     next &&
     /\b(?:use|apply|try) (?:the |my )?(?:spending |safe )?(?:limit|maximum)\b/.test(

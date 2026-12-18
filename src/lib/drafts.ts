@@ -63,6 +63,13 @@ export function sampleDraft(
   });
   const march = (day: number) => date.format(Date.UTC(2027, 2, day));
   const euros = (value: bigint) => paymentAmount(value, "EUR", language);
+  if (!remainder)
+    return fullRequest(
+      language,
+      euros(early),
+      march(advanceDay),
+      march(invoiceDay),
+    );
   return splitRequest(
     language,
     true,
@@ -106,6 +113,14 @@ export function personalDraft(
       by,
       due,
     );
+  return fullRequest(language, first, by, due);
+}
+function fullRequest(
+  language: DraftLanguage,
+  first: string,
+  by: string,
+  due: string,
+) {
   switch (language) {
     case "en":
       return `Could you send the ${first} payment by ${by} instead of ${due}?`;

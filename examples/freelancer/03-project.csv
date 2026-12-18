@@ -1,0 +1,5 @@
+Date,Description,Amount,Currency,Kind,Status
+2027-05-01,Deposit,2330,USD,income,settled
+2027-05-03,Client invoice,3200,USD,invoice,planned
+2027-05-06,Equipment,-700,USD,bill,planned
+2027-05-10,Lease,-1900,USD,bill,planned

@@ -1,8 +1,13 @@
 /* Form controls adapted from Thesys intelligent-ui/Slider @ ddaec48 and
  * apps/web/src/components/settings/AppearanceSettingsPanel.tsx
  * @ 0cf50e1. MIT, see LICENSE.visuals and LICENSE.shell. */
+import { AnimatedAmount } from "./animated-amount";
 import { ComposerPendingUserInputPanel } from "@/shell/components/chat/ComposerPendingUserInputPanel";
-import { Alert, AlertTitle, AlertDescription } from "@/shell/components/ui/alert";
+import {
+  Alert,
+  AlertTitle,
+  AlertDescription,
+} from "@/shell/components/ui/alert";
 import { Skeleton } from "@/shell/components/ui/skeleton";
 import { Card } from "@/shell/components/ui/card";
 import { Badge } from "@/shell/components/ui/badge";
@@ -11,14 +16,13 @@ import { Label } from "@/shell/components/ui/label";
 import { SettingResetButton } from "@/shell/components/settings/settingsLayout";
 import { Slider } from "@/shell/components/ui/slider";
 import { ButtonGroup } from "@/shell/components/ui/group";
-import { useId, useState, type ComponentType } from "react";
+import { useId, type ComponentType } from "react";
 import {
   Check,
   CircleCheck,
   AlertTriangle,
   LockKeyhole,
   ArrowRight,
-  Copy,
   FileCheck2,
   CircleHelp,
 } from "lucide-react";
@@ -29,6 +33,7 @@ import {
 } from "../../vendor/layout/react";
 import { z } from "zod/v4";
 import { useWork, NumberField } from "./context";
+import { Counteroffer, OfferGap, ClientRequest } from "./counteroffer";
 import { TimelineUserMessageRow } from "@/shell/components/chat/TimelineUserMessageRow";
 import {
   PersonalVerdict,
@@ -44,16 +49,33 @@ import { SpendingInsights } from "./spending";
 import { SubscriptionWatch } from "./subscriptions";
 import { PersonalChart } from "./personal-chart";
 import { Timeline } from "./timeline";
+import { board, widgets } from "./dashboard";
+import { isDashboard } from "@/lib/dashboard-catalog";
 import { balanceOn, forecast } from "../lib/forecast";
 import { money, settle } from "../lib/money";
 import { maximumPrice, solve } from "../lib/solver";
 import { spaces } from "../lib/ledger";
 import { advanceDay, tryDate } from "../lib/scenarios";
 import { displayCode, proposal } from "../lib/tools";
-import { blocks, type Block } from "../lib/layout-language";
+import { blocks, layout, type Block } from "../lib/layout-language";
+
+function DecisionVerdict() {
+  const { t, l, editQuestion } = useWork();
+  // The offer pairs the proposed price and its forecast in one live region.
+  if (t.code.includes(blocks.counter))
+    return (
+      <div className="mb-4">
+        <TimelineUserMessageRow
+          question={t.lastPrompt || t.question}
+          onEdit={editQuestion}
+        />
+      </div>
+    );
+  return l.space === "Personal" ? <PersonalVerdict /> : <Verdict />;
+}
 
 function Verdict() {
-  const { p, t, l, f, show, editQuestion } = useWork();
+  const { p, t, l, f, show, editQuestion, edit } = useWork();
   const b = !f.blocked && f.breach;
   const isPrice = t.code.includes("PriceControl");
   return (
@@ -73,7 +95,12 @@ function Verdict() {
           {f.blocked
             ? "Rate needed"
             : b
-              ? "Reserve at risk"
+              ? "March " +
+                b.day +
+                (b.id === "opening" ? ", opening balance · " : " · ") +
+                (b.id === "rent" && b.balance < 0n
+                  ? money(-b.balance) + " short of rent"
+                  : money(l.reserve - b.balance) + " below reserve")
               : p.early
                 ? "Conditional"
                 : "On track"}
@@ -86,22 +113,36 @@ function Verdict() {
             </p>
           ) : b ? (
             <p>
-              On{" "}
+              {b.id === "rent" && b.balance >= 0n
+                ? "Rent clears with "
+                : "Projected balance of "}
               <InlineButton className="bad" onClick={() => show(b.day)}>
-                March {b.day}
+                <AnimatedAmount text={money(b.balance)} />
               </InlineButton>
-              , your projected balance is{" "}
-              <strong className="bad">{money(b.balance)}</strong>.{" "}
-              {b.balance < 0n && b.id === "rent" && (
-                <>{money(-b.balance)} short of rent. </>
-              )}
-              You need {money(l.reserve - b.balance)} to keep your reserve.
+              {b.id === "rent" && b.balance >= 0n ? " left." : "."}{" "}
+              {b.id === "rent" && b.balance < 0n
+                ? "You need " +
+                  money(l.reserve - b.balance) +
+                  " to keep your reserve."
+                : "Your reserve is " + money(l.reserve) + "."}
+              {b.id === "rent" &&
+                p.invoice > advanceDay &&
+                t.code === layout("purchase") && (
+                  <>
+                    {" "}
+                    <InlineButton
+                      onClick={() => edit({}, p.locked ? "split" : "options")}
+                    >
+                      See payment options <ArrowRight className="size-3.5" />
+                    </InlineButton>
+                  </>
+                )}
             </p>
           ) : (
             <p>
               {p.early ? "With the split, you" : "You"}’ll have{" "}
               <InlineButton className="gold" onClick={() => show(12)}>
-                {money(balanceOn(f.series, 12))}
+                <AnimatedAmount text={money(balanceOn(f.series, 12))} />
               </InlineButton>{" "}
               after rent on March 12.{!isPrice && " Reserve protected."}
             </p>
@@ -110,6 +151,13 @@ function Verdict() {
       </Alert>
     </>
   );
+}
+
+function ChangeNotice() {
+  const { t, l } = useWork();
+  if (t.seen === l.revision) return null;
+  if (t.code.includes(blocks.counter)) return null;
+  return l.space === "Personal" ? <PersonalChanges /> : <Changes />;
 }
 
 function Changes() {
@@ -216,7 +264,7 @@ function Options() {
 }
 const reason = {
   safe: "No advance needed for this plan.",
-  cap: "The cap is too low. Can you renegotiate?",
+  cap: "The client’s offer leaves a gap.",
   missing: "Add the missing exchange rate first.",
   timing: "A March 11 advance cannot fix this schedule.",
   insufficient: "Even the full invoice cannot protect every date.",
@@ -241,6 +289,8 @@ function SplitEditor() {
           Request <strong className="gold">{money(result.early, "EUR")}</strong>{" "}
           by March 11 and {money(result.remainder, "EUR")} on March {p.invoice}.
         </p>
+      ) : result.reason === "cap" && p.cap !== null ? (
+        <OfferGap amount={p.cap} />
       ) : (
         <p>{reason[result.reason]}</p>
       )}
@@ -347,15 +397,45 @@ function SplitEditor() {
           </>
         )}
         {result.reason === "cap" && p.cap !== null && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={p.early === p.cap}
-            onClick={() => edit({ early: p.cap! })}
-          >
-            Try capped payment
-          </Button>
+          <>
+            <Button
+              size="sm"
+              onClick={() => edit({ early: p.cap! }, "counter")}
+            >
+              Find a cheaper {spaces[l.space].item.toLowerCase()} <ArrowRight />
+            </Button>
+            {p.early !== p.cap && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => edit({ early: p.cap! })}
+              >
+                Try capped payment
+              </Button>
+            )}
+          </>
         )}
+        {canAdvance &&
+          result.reason !== "cap" &&
+          result.reason !== "missing" && (
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              onClick={() =>
+                edit(
+                  {
+                    early:
+                      p.cap ??
+                      (p.early ||
+                        (result.reason === "split" ? result.early : 0n)),
+                  },
+                  "counter",
+                )
+              }
+            >
+              Adjust purchase budget <ArrowRight />
+            </Button>
+          )}
       </div>
     </Card>
   );
@@ -467,8 +547,7 @@ function Price() {
 }
 
 function Draft() {
-  const { p, t, l, notify, preferences } = useWork();
-  const [copied, setCopied] = useState("");
+  const { p, t, l, preferences } = useWork();
   const result = solve(l, p);
   if (
     result.reason !== "split" ||
@@ -477,41 +556,7 @@ function Draft() {
   )
     return null;
   const text = proposal(l, p, preferences.draftLanguage)!;
-  return (
-    <Card
-      className="tool"
-      title="Client draft"
-      actions={
-        <Button
-          size="sm"
-          variant="ghost-muted"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied(text);
-            } catch {
-              notify("Select the draft and copy it manually.");
-            }
-          }}
-        >
-          {copied === text ? (
-            <>
-              <Check />
-              Copied
-            </>
-          ) : (
-            <>
-              <Copy />
-              Copy draft
-            </>
-          )}
-        </Button>
-      }
-    >
-      <p className="draft">{text}</p>
-      <small>Proposal only. No message sent or payment recorded.</small>
-    </Card>
-  );
+  return <ClientRequest text={text} key={text} />;
 }
 
 function bind(key: Block, Component: ComponentType) {
@@ -530,14 +575,15 @@ function byWorkspace(Sample: ComponentType, Personal: ComponentType) {
   };
 }
 const components = [
-  bind("verdict", byWorkspace(Verdict, PersonalVerdict)),
+  bind("verdict", DecisionVerdict),
   bind("chart", byWorkspace(Timeline, PersonalChart)),
   bind("options", Options),
   bind("split", SplitEditor),
   bind("price", Price),
+  bind("counter", Counteroffer),
   bind("proof", Proof),
   bind("draft", Draft),
-  bind("change", byWorkspace(Changes, PersonalChanges)),
+  bind("change", ChangeNotice),
   bind("ledger", LedgerTable),
   bind("accounts", AccountBalances),
   bind("reconcile", StatementCheck),
@@ -551,12 +597,14 @@ const components = [
 const Decision = defineComponent({
   name: "Decision",
   description: "A decision and its controls",
-  props: z.object({ items: z.array(z.union(components.map((c) => c.ref))) }),
+  props: z.object({
+    items: z.array(z.union([board.ref, ...components.map((c) => c.ref)])),
+  }),
   component: ({ props, renderNode }) => <>{renderNode(props.items)}</>,
 });
 const library = createLibrary({
   root: "Decision",
-  components: [Decision, ...components],
+  components: [Decision, ...components, ...widgets],
 });
 // Adapted from components/DiffPanelShell.tsx @ 0cf50e1.
 function PendingChart() {
@@ -582,16 +630,46 @@ function PendingChart() {
 
 // Keep one layout runtime mounted between partial renders and the commit.
 export function Surface({ streaming }: { streaming: boolean }) {
-  const { t, l } = useWork();
+  const { t, l, draftPaused, confirmTerms, edit } = useWork();
   return (
     <>
+      {draftPaused && !streaming && (
+        <Alert
+          size="compact"
+          className="mb-3 [[aria-busy=true]_&]:hidden"
+          role="status"
+        >
+          <AlertTriangle />
+          <AlertTitle>Payment request paused</AlertTitle>
+          <AlertDescription>
+            The new limit hasn’t been applied. Check the terms before copying a
+            draft.
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  edit({}, t.plan.personal ? "collection" : "split")
+                }
+              >
+                Review payment terms
+              </Button>
+              <Button size="xs" variant="outline" onClick={confirmTerms}>
+                Keep previous terms
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
       {!streaming && <ApprovalNotice />}
       <Renderer
         library={library}
         response={displayCode(t, l)}
         isStreaming={streaming}
       />
-      {streaming && !t.code.includes(blocks.chart) && <PendingChart />}
+      {streaming && !t.code.includes(blocks.chart) && !isDashboard(t.code) && (
+        <PendingChart />
+      )}
     </>
   );
 }

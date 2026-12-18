@@ -2,7 +2,7 @@ import { accountValue, minorDigits } from "./currencies";
 import { forecast } from "./forecast";
 import type { Ledger } from "./ledger";
 import { decimal } from "./money";
-import type { Scenario } from "./scenarios";
+import { clientLimit, setClientLimit, type Scenario } from "./scenarios";
 import { isoDay, receipt, type Transaction } from "./transactions";
 
 // Sum floor((a*i + b) / m) for 0 <= i < count. Remove whole multiples
@@ -126,7 +126,12 @@ export function solveAdvance(ledger: Ledger, plan: Scenario) {
   if (result.blocked || result.breach) return null;
   const less = check(amount - 1n);
   if (less.blocked || !less.breach) return null;
+  const limit = clientLimit(plan, selected);
   return {
+    limit,
+    // Keep the mathematical minimum for explanations, but never present it
+    // as a request when the client cannot meet it. FX settles each leg.
+    atLimit: limit !== null && limit < amount ? check(limit) : null,
     amount,
     date,
     remainder: total - amount,
@@ -135,4 +140,63 @@ export function solveAdvance(ledger: Ledger, plan: Scenario) {
     result,
     less,
   };
+}
+
+export function applyClientLimit(
+  ledger: Ledger,
+  plan: Scenario,
+  row: Transaction,
+  limit: bigint | null,
+) {
+  const selected = setClientLimit(plan, row, limit);
+  if (limit === null) return selected;
+  const needed = solveAdvance(ledger, selected);
+  // Show the actual consequence at the ceiling if it falls short. Never
+  // silently accept a larger request when there is room below the ceiling.
+  return needed?.atLimit
+    ? setClientLimit(selected, row, limit, needed.date)
+    : selected;
+}
+
+export function previewRenewals(
+  ledger: Ledger,
+  plan: Scenario,
+  needed: NonNullable<ReturnType<typeof solveAdvance>>,
+  today: string,
+) {
+  if (!needed.atLimit || needed.limit === null || !plan.personal) return [];
+  const skipped = plan.personal.skipped ?? [];
+  const rows = ledger.transactions
+    .filter(
+      (row) =>
+        row.kind === "subscription" &&
+        row.status === "planned" &&
+        !row.transferId &&
+        !row.transferCandidate &&
+        row.amount < 0n &&
+        row.date >= today &&
+        row.date <= needed.due &&
+        !skipped.includes(row.id),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 8);
+  const options = [];
+  for (const row of rows) {
+    const test = {
+      ...plan,
+      personal: {
+        ...plan.personal,
+        advance: undefined,
+        skipped: [...skipped, row.id],
+      },
+    };
+    const projected = forecast(ledger, test);
+    if (projected.blocked) continue;
+    const split = projected.breach ? solveAdvance(ledger, test) : null;
+    if (projected.breach && (!split || split.atLimit || split.date < today))
+      continue;
+    options.push({ row, plan: test, amount: split?.amount ?? 0n });
+    if (options.length === 2) break;
+  }
+  return options;
 }

@@ -21,7 +21,11 @@ import { type View } from "../lib/layout-language";
 import { decimal, units } from "../lib/money";
 import { cn } from "@/shell/lib/utils";
 
+export type Notice = string | { success: string };
+
 type Work = {
+  draftPaused: boolean;
+  confirmTerms: () => void;
   fx: ReturnType<typeof import("./automatic-rates").useAutomaticRates>;
   accountName: string;
   book: import("../lib/tools").Store;
@@ -40,11 +44,11 @@ type Work = {
   f: Forecast;
   baseline: Forecast;
   update: (delta: Partial<Decision>) => void;
-  edit: (patch: Partial<Scenario>, view?: View) => void;
-  setLedger: (patch: LedgerPatch) => void;
+  edit: (patch: Partial<Scenario>, view?: View) => boolean;
+  setLedger: (patch: LedgerPatch) => boolean;
   manage: (initial: string) => void;
   show: (day: number) => void;
-  notify: (message: string) => void;
+  notify: (message: Notice) => void;
   compare: () => void;
   editQuestion: (text: string) => void;
 };

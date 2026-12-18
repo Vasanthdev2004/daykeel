@@ -1,7 +1,7 @@
 "use client";
 
 /* Adapted from apps/web/src/components/chat/{TimelinePendingApprovalRow,
- * TimelineSystemDivider}.tsx @ 0cf50e1 and Thesys dashboard trends/StatusTimeline
+ * TimelineSystemDivider}.tsx and usage/UsageShareBar.tsx @ 0cf50e1 and Thesys dashboard trends/StatusTimeline
  * @ ddaec48. MIT, see LICENSE.shell and LICENSE.visuals. */
 import { useState } from "react";
 import {
@@ -13,6 +13,7 @@ import {
   RotateCcw,
   MessageSquarePlus,
 } from "lucide-react";
+import { Badge } from "@/shell/components/ui/badge";
 import { Button } from "@/shell/components/ui/button";
 import { ActionButton } from "@/shell/components/ui/action-button";
 import { Input } from "@/shell/components/ui/input";
@@ -50,9 +51,9 @@ function when(at: number) {
 
 // The status strip links each period to a keyboard-accessible preview.
 const tones = {
-  good: "bg-emerald-600 dark:bg-emerald-400",
-  bad: "bg-red-600 dark:bg-red-400",
-  warning: "bg-amber-600 dark:bg-amber-400",
+  good: "bg-(--mint)",
+  bad: "bg-(--red)",
+  warning: "bg-warning",
 };
 function VersionStrip({
   points,
@@ -64,11 +65,11 @@ function VersionStrip({
   const [hover, setHover] = useState<Version | null>(null);
   if (!points.length) return null;
   return (
-    <div className="space-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
       <div
         role="group"
         aria-label="Saved plans, oldest first"
-        className="flex gap-0.5"
+        className="-mx-1 flex max-w-full gap-0.5 overflow-x-auto p-1"
         onMouseLeave={() => setHover(null)}
       >
         {points
@@ -79,7 +80,7 @@ function VersionStrip({
               key={v.id}
               variant="ghost"
               size="sm"
-              className="min-w-0 flex-1 px-0"
+              className="h-7 w-6 shrink-0 rounded-sm px-0 pointer-coarse:after:min-w-0 pointer-coarse:after:min-h-0"
               data-period={i}
               aria-label={"Preview " + v.label + " · " + when(v.at)}
               onMouseEnter={() => setHover(v)}
@@ -89,22 +90,26 @@ function VersionStrip({
             >
               <span
                 className={
-                  "h-4 w-full rounded-xs " +
+                  "h-2 w-full rounded-xs " +
                   tones[v.state] +
-                  (hover && hover !== v ? " opacity-50" : "")
+                  (hover === v ? "" : hover ? " opacity-40" : " opacity-70")
                 }
               />
             </Button>
           ))}
       </div>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-xs text-muted-foreground">
+      <div className="flex min-w-0 grow flex-wrap items-baseline gap-1.5 text-xs text-muted-foreground">
         <span className="truncate">
           {hover
             ? hover.label
             : points.length + " of " + historyLimit + " saved"}
         </span>
         <span className="ml-auto">
-          {hover ? hover.summary : "Oldest to newest"}
+          {hover
+            ? hover.summary
+            : points.length > 1
+              ? "Oldest to newest"
+              : null}
         </span>
       </div>
     </div>
@@ -115,7 +120,7 @@ export function ApprovalNotice() {
   const { t, l, openHistory } = useWork();
   if (!t.approved) return null;
   const v = t.approved;
-  const saved = reviewPoint(l, v);
+  const saved = reviewPoint(l, v, t.plan);
   const stale = !saved || saved.stale;
   const changed =
     !stale &&
@@ -200,7 +205,7 @@ export function HistoryDialog({
   onCommit: (next: Workspace) => void;
   onClose: () => void;
 }) {
-  const { t, l, book, notify } = useWork();
+  const { t, l, book, notify, draftPaused } = useWork();
   const w = book[book.current];
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
@@ -210,12 +215,22 @@ export function HistoryDialog({
       : t.restores?.find((v) => v.id === initial),
   );
   const parent = w.tools.find((d) => t.origin === d.id);
-  const block = adoptionBlock(w, t);
+  const block = draftPaused
+    ? "Confirm payment terms before approving this plan."
+    : adoptionBlock(w, t);
   const points = t.restores ?? [];
   const notes = t.notes ?? [];
   const result = describe(l, t.plan);
+  const approved = t.approved && reviewPoint(l, t.approved, t.plan);
+  const isApproved =
+    t.approved &&
+    approved &&
+    !approved.stale &&
+    result.key === t.approved.key &&
+    t.code === t.approved.code &&
+    sameAssumptions(t.plan, approved.plan);
   const review =
-    preview && preview !== "approve" ? reviewPoint(l, preview) : null;
+    preview && preview !== "approve" ? reviewPoint(l, preview, t.plan) : null;
   function save(d: Decision) {
     onCommit({ ...w, tools: w.tools.map((item) => (item === t ? d : item)) });
   }
@@ -226,8 +241,8 @@ export function HistoryDialog({
     onClose();
     notify(
       review?.pruned
-        ? "Restored with the current ledger. Unavailable payment or renewal changes were removed."
-        : "Plan restored against the current ledger.",
+        ? "Restored with current payment limits. Incompatible changes were removed."
+        : { success: "Plan restored against the current ledger." },
     );
   }
   return (
@@ -301,8 +316,8 @@ export function HistoryDialog({
                         "This version is incompatible with the current account."}
                       {review?.pruned && (
                         <p className="mt-2">
-                          A payment or renewal changed. Incompatible edits will
-                          be removed.
+                          A payment, limit or renewal changed. Incompatible
+                          edits will be removed.
                         </p>
                       )}
                       {review && (
@@ -315,7 +330,7 @@ export function HistoryDialog({
                   </>
                 )}
               </SettingsGroup>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-4">
                 <Button
                   variant="outline"
                   size="sm"
@@ -332,11 +347,11 @@ export function HistoryDialog({
                       if (next) {
                         onCommit(next);
                         onClose();
-                        notify(
-                          parent
+                        notify({
+                          success: parent
                             ? "Scenario adopted into " + parent.name + "."
                             : "Plan approved on this device.",
-                        );
+                        });
                       }
                     }}
                   >
@@ -357,40 +372,55 @@ export function HistoryDialog({
             </div>
           ) : (
             <>
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <SettingsGroup>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                   <div>
                     <div className="text-xs text-muted-foreground">
                       Current scenario
                     </div>
-                    {result.summary}
+                    <div className="font-medium tabular-nums">
+                      {result.summary}
+                    </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!!block}
-                    onClick={() => setPreview("approve")}
-                  >
-                    <ShieldCheck />
-                    {parent ? "Adopt scenario" : "Approve plan"}
-                  </Button>
+                  {isApproved && !parent ? (
+                    <Badge variant="success">
+                      <ShieldCheck />
+                      Approved
+                    </Badge>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!!block}
+                      onClick={() => setPreview("approve")}
+                    >
+                      <ShieldCheck />
+                      {parent ? "Adopt scenario" : "Approve plan"}
+                    </Button>
+                  )}
+                  {block && (
+                    <p className="basis-full text-xs text-muted-foreground">
+                      {block}
+                    </p>
+                  )}
                 </div>
-                {block && (
-                  <p className="text-xs text-muted-foreground">{block}</p>
-                )}
                 {t.approved && (
                   <Button
                     size="multiline"
                     variant="ghost"
-                    className="w-full justify-start text-left"
+                    className="w-full justify-start rounded-none px-3 py-2.5 text-left text-xs font-normal"
                     onClick={() => setPreview(t.approved)}
                   >
-                    <ShieldCheck />
-                    Approved on this device · {when(t.approved.at)}
+                    <ShieldCheck className="text-icon-muted" />
+                    <span>Approved on this device</span>
+                    <span className="ml-auto text-muted-foreground">
+                      {when(t.approved.at)}
+                    </span>
                   </Button>
                 )}
-              </div>
+              </SettingsGroup>
               <div className="space-y-2">
+                <h3 className="font-medium">Saved versions</h3>
                 <form
                   className="flex items-center gap-2"
                   onSubmit={(e) => {
@@ -402,6 +432,7 @@ export function HistoryDialog({
                   }}
                 >
                   <Input
+                    size="sm"
                     aria-label="Version name"
                     maxLength={90}
                     placeholder="Name this version"
@@ -421,16 +452,16 @@ export function HistoryDialog({
                         key={v.id}
                         variant="ghost"
                         size="multiline"
-                        className="flex w-full items-center justify-between gap-2 rounded-none p-3 text-left"
+                        className="flex w-full items-center justify-between gap-2 rounded-none px-3 py-2.5 text-left"
                         onClick={() => setPreview(v)}
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate">{v.label}</span>
-                          <span className="block text-xs font-normal text-muted-foreground">
+                          <span className="block text-xs font-normal tabular-nums text-muted-foreground">
                             {v.summary}
                           </span>
                         </span>
-                        <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                        <span className="shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground">
                           {when(v.at)}
                         </span>
                       </Button>
@@ -438,7 +469,7 @@ export function HistoryDialog({
                   </SettingsGroup>
                 )}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 border-t border-border/60 pt-4">
                 <div className="flex flex-wrap items-baseline gap-1.5">
                   <h3 className="font-medium">Notes</h3>
                   <span className="text-xs text-muted-foreground">
@@ -467,6 +498,7 @@ export function HistoryDialog({
                 >
                   <Input
                     value={note}
+                    size="sm"
                     aria-label="Decision note"
                     placeholder="Why this decision?"
                     maxLength={600}
@@ -475,7 +507,7 @@ export function HistoryDialog({
                   <Button
                     size="sm"
                     type="submit"
-                    variant="secondary"
+                    variant="outline"
                     disabled={!note.trim() || notes.length >= 100}
                   >
                     <MessageSquarePlus />

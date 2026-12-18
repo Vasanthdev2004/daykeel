@@ -1,8 +1,8 @@
-import { dayNumber, firstDate } from "./transactions";
-import { forecast } from "./forecast";
+import { dayNumber, firstDate, receipt } from "./transactions";
+import { forecast, type Forecast } from "./forecast";
 import { spaces, type Ledger } from "./ledger";
-import { settle } from "./money";
-import { advanceDay, type Scenario } from "./scenarios";
+import { convert, settle } from "./money";
+import { advanceDay, clientLimit, type Scenario } from "./scenarios";
 
 export function solve(ledger: Ledger, plan: Scenario) {
   if (ledger.space === "Personal") return { reason: "timing" as const };
@@ -67,9 +67,13 @@ export function solve(ledger: Ledger, plan: Scenario) {
   return { reason: "insufficient" as const };
 }
 
-export function maximumPrice(ledger: Ledger, plan: Scenario) {
-  const f = forecast(ledger, { ...plan, early: 0n, price: 0n });
-  if (f.blocked || f.breach) return null;
+// A purchase shifts every later balance by the same settled amount. Find the
+// smallest available margin from its posting onward in the zero-price run.
+function priceCeiling(
+  ledger: Ledger,
+  plan: Scenario,
+  f: Extract<Forecast, { blocked: null }>,
+) {
   if (ledger.space === "Personal") {
     const day = dayNumber(
       plan.personal?.spendOn ?? firstDate(ledger.transactions),
@@ -89,13 +93,58 @@ export function maximumPrice(ledger: Ledger, plan: Scenario) {
       .reduce((min, p) => (p.balance < min ? p.balance : min), f.final) -
     ledger.reserve;
   const fits = (price: bigint) => settle(price, "JPY", ledger.rates)! <= room;
+  // The zero-price purchase already verified the quote. One yen above
+  // the converted next cent is strictly outside the affordable range.
   let low = 0n,
-    high = 1n;
-  while (fits(high)) high *= 2n;
+    high = convert(room + 1n, "USD", "JPY", ledger.rates.jpy)! + 1n;
   while (low + 1n < high) {
     const mid = (low + high) / 2n;
     if (fits(mid)) low = mid;
     else high = mid;
   }
   return low;
+}
+
+export function maximumPrice(ledger: Ledger, plan: Scenario) {
+  const f = forecast(ledger, { ...plan, early: 0n, price: 0n });
+  return f.blocked || f.breach ? null : priceCeiling(ledger, plan, f);
+}
+
+/** Hold the proposed advance and all dates fixed while solving for price. */
+export function offerLimit(ledger: Ledger, plan: Scenario) {
+  if (plan.personal?.advance) {
+    const row = receipt(ledger.transactions, plan.personal.paymentId);
+    if (
+      !row ||
+      plan.personal.advance.amount > (clientLimit(plan, row) ?? row.amount)
+    )
+      return { kind: "invalid" as const };
+  }
+  if (
+    ledger.space !== "Personal" &&
+    plan.early > 0n &&
+    (plan.invoice <= advanceDay ||
+      plan.early > (plan.cap ?? spaces[ledger.space].income))
+  )
+    return { kind: "invalid" as const };
+  const check = (price: bigint) => forecast(ledger, { ...plan, price });
+  const zero = check(0n);
+  if (zero.blocked) return { kind: "blocked" as const, blocked: zero.blocked };
+  if (zero.breach)
+    return {
+      kind: "impossible" as const,
+      result: { ...zero, breach: zero.breach },
+    };
+
+  const price = priceCeiling(ledger, plan, zero);
+  const result = price === 0n ? zero : check(price);
+  const more = check(price + 1n);
+  if (result.blocked || result.breach || more.blocked || !more.breach)
+    return { kind: "invalid" as const };
+  return {
+    kind: "limit" as const,
+    price,
+    result: { ...result, breach: null },
+    more: { ...more, breach: more.breach },
+  };
 }

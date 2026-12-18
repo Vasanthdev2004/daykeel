@@ -1,3 +1,4 @@
+import { DeltaBadge } from "@/visuals/charts/BalanceComparison";
 import { PersonalInspector } from "./personal-inspector";
 import { formatAmount } from "../lib/currencies";
 /* Review controls adapted from apps/web/src/components/DiffPanel.tsx
@@ -48,6 +49,7 @@ import { balanceOn } from "../lib/forecast";
 import { spaces, sample } from "../lib/ledger";
 import { convert, decimal, money, type Currency } from "../lib/money";
 import { tryDate } from "../lib/scenarios";
+import { blocks } from "../lib/layout-language";
 
 const days = Array.from({ length: 31 }, (_, i) => ({
   value: i + 1,
@@ -68,7 +70,7 @@ function Day({ id }: { id: "invoice" | "purchase" }) {
 }
 
 function Assumptions({ add }: { add: () => void }) {
-  const { l, p, edit, setLedger, show, begin, end } = useWork();
+  const { l, p, t, edit, setLedger, show, begin, end } = useWork();
   const reserveId = useId();
   const rateId = useId();
   const defaults = sample(l.space);
@@ -113,7 +115,9 @@ function Assumptions({ add }: { add: () => void }) {
             onClick={() =>
               edit(
                 { locked: !p.locked },
-                !p.locked && p.invoice > 11 ? "split" : undefined,
+                !p.locked && p.invoice > 11 && !t.code.includes(blocks.counter)
+                  ? "split"
+                  : undefined,
               )
             }
           >
@@ -316,7 +320,7 @@ function Review() {
           </div>
         }
       >
-        <Table className="compare" aria-label="March balances">
+        <Table className="compare tabular-nums" aria-label="March balances">
           <TableHeader>
             <TableRow>
               <TableHead>March</TableHead>
@@ -331,6 +335,7 @@ function Review() {
                 day={day}
                 original={report(original)}
                 current={report(current)}
+                breach={current < l.reserve}
                 currency={currency}
                 onClick={() => show(day)}
               />
@@ -374,7 +379,7 @@ function Review() {
                 Mar {row.day}
               </small>
             </div>
-            <div className="text-right">
+            <div className="text-right tabular-nums">
               {original && amountChanged && (
                 <small>
                   <s>{formatAmount(original.amount, original.currency)}</s>
@@ -412,12 +417,14 @@ function Review() {
   );
 }
 function CompareRow({
+  breach,
   day,
   original,
   current,
   currency,
   onClick,
 }: {
+  breach: boolean;
   day: number;
   original: bigint | null;
   current: bigint | null;
@@ -440,13 +447,17 @@ function CompareRow({
         {current === null ? (
           "—"
         ) : (
-          <InlineButton className="gold" onClick={onClick}>
+          <InlineButton
+            className={breach ? "bad" : "text-foreground"}
+            onClick={onClick}
+          >
             {money(current, currency)}
           </InlineButton>
         )}
         {current !== null && original !== null && current !== original && (
           <div>
             <DeltaBadge
+              breach={breach}
               current={current}
               previous={original}
               currency={currency}
@@ -458,28 +469,6 @@ function CompareRow({
   );
 }
 
-/** Measure the change between the two reported, rounded balances. */
-function DeltaBadge({
-  current,
-  previous,
-  currency,
-}: {
-  current: bigint;
-  previous: bigint;
-  currency: Currency;
-}) {
-  const delta = current - previous;
-  return (
-    <span
-      data-slot="delta-badge"
-      className={`inline-flex items-center gap-0.75 text-xs font-semibold whitespace-nowrap tabular-nums ${delta > 0n ? "good" : "bad"}`}
-    >
-      <span className="sr-only">Change </span>
-      {delta > 0n && "+"}
-      {money(delta, currency)}
-    </span>
-  );
-}
 function Trace({ day, back }: { day: number; back: () => void }) {
   const { f, baseline } = useWork();
   return (
@@ -507,10 +496,17 @@ function Trace({ day, back }: { day: number; back: () => void }) {
                       Mar {row.day} · {formatAmount(row.amount, row.currency)}
                     </small>
                   </div>
-                  <b>{money(row.delta)}</b>
+                  <span
+                    className={
+                      "font-medium tabular-nums " +
+                      (row.delta > 0n && row.id !== "opening" ? "good" : "")
+                    }
+                  >
+                    {money(row.delta)}
+                  </span>
                 </div>
               ))}
-            <div className="flex items-center justify-between gap-2 px-3 py-2.5 gold">
+            <div className="flex items-center justify-between gap-2 bg-accent/30 px-3 py-2.5 tabular-nums">
               <b>Balance</b>
               <b>{money(balanceOn(result.series, day))}</b>
             </div>

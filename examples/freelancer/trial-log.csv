@@ -1,0 +1,5 @@
+participant,round,case,workflow,setup_seconds,revision_seconds,repeated_entries,corrections,initial_advance_usd,revised_advance_usd,gap_usd,condition_identified,final_advance_usd,advance_by,remainder_usd,remainder_on,invalid_draft_available,lost_bill,outcome,notes
+A,1,April,Daykeel,,,,,,,,,,,,,,,,
+A,2,May,Usual tool,,,,,,,,,,,,,,,,
+B,1,April,Usual tool,,,,,,,,,,,,,,,,
+B,2,May,Daykeel,,,,,,,,,,,,,,,,

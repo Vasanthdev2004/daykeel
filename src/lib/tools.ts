@@ -1,5 +1,5 @@
 import { sampleDraft, type DraftLanguage } from "./drafts";
-import { interpret } from "./instructions";
+import { interpret, mentionsClientLimit } from "./instructions";
 import { planningFocusSchema, planningSchema } from "./planning";
 import {
   type Version,
@@ -10,9 +10,16 @@ import {
 } from "./history";
 import { spendingKey, spendingReport, scheduledBills } from "./spending";
 import { previewLayout } from "./layout-preview";
+import { isDashboard, previousLayout } from "./dashboard-catalog";
 import { z } from "zod";
 import { sample, spaces, type Ledger, type Space } from "./ledger";
-import { original, rebasePlan, type Scenario } from "./scenarios";
+import {
+  clientLimit,
+  original,
+  rebasePlan,
+  setClientLimit,
+  type Scenario,
+} from "./scenarios";
 import {
   allowedFor,
   blocks,
@@ -31,7 +38,7 @@ import { subscriptions, subscriptionCost, subscriptionKey } from "./recurring";
 import { forecast } from "./forecast";
 import { isCurrency, formatAmount } from "./currencies";
 import { solveAdvance } from "./advance";
-import { maximumPrice, solve } from "./solver";
+import { maximumPrice, offerLimit, solve } from "./solver";
 import { money } from "./money";
 
 export type Decision = {
@@ -219,6 +226,34 @@ export function answer(ledger: Ledger, t: Decision) {
       summary: "Rate needed for " + f.blocked.label,
     };
   const risk = f.breach ? [f.breach.day, f.gap] : ["ok"];
+  if (t.code.includes(blocks.counter)) {
+    const bound = offerLimit(ledger, t.plan);
+    if (bound.kind === "invalid")
+      return { key: "invalid-offer", summary: "Review payment terms" };
+    const price = bound.kind === "limit" ? bound.price : null;
+    return {
+      key: [
+        "offer",
+        ...risk,
+        price,
+        f.lowest.balance,
+        f.final,
+        ledger.reserve,
+        t.plan.personal?.advance?.date,
+        t.plan.personal?.limits
+          ?.map((v) => [v.paymentId, v.amount].join(":"))
+          .join(","),
+        t.plan.personal?.skipped?.join(","),
+      ].join("/"),
+      summary:
+        price === null
+          ? "No affordable purchase"
+          : formatAmount(
+              price,
+              t.plan.personal ? ledger.accountCurrency : "JPY",
+            ) + " limit",
+    };
+  }
   if (t.code.includes(blocks.budget) || t.code.includes(blocks.price)) {
     const limit = maximumPrice(ledger, t.plan);
     return {
@@ -247,13 +282,16 @@ export function answer(ledger: Ledger, t: Decision) {
       early,
       offer?.date,
       offer?.amount,
+      offer?.limit,
       offer?.remainder,
       offer?.due,
     ].join("/"),
     summary:
-      (offer
-        ? formatAmount(offer.amount, offer.transaction.currency) + " early · "
-        : "") +
+      (offer?.atLimit && offer.limit !== null
+        ? formatAmount(offer.limit, offer.transaction.currency) + " cap · "
+        : offer
+          ? formatAmount(offer.amount, offer.transaction.currency) + " early · "
+          : "") +
       display(f.final) +
       " closing balance" +
       (f.breach ? " · " + display(f.gap) + " below reserve" : ""),
@@ -341,6 +379,7 @@ export function updateLedger(
       !t.approved &&
       !t.plan.early &&
       !t.plan.personal?.advance &&
+      !t.plan.personal?.limits?.length &&
       t.seen === w.ledger.revision
     )
       return clean;
@@ -395,8 +434,30 @@ export function ask(
   response: string,
   ledger?: Ledger,
 ): Decision | null {
-  const code = validate(response, t.generated ? t.code : undefined);
+  const code = validate(response, previousLayout(t));
   return code ? projectDecision(t, question, code, ledger) : null;
+}
+
+/** Capture the price once for both a generated follow-up and a local switch.
+ * Quotes are part of a scenario, never of the source ledger or template. */
+export function planForLayout(plan: Scenario, code: string): Scenario {
+  if (!code.includes(blocks.counter)) {
+    if (
+      !plan.offerBase ||
+      (plan.price > 0n && plan.price !== plan.offerBase.price)
+    )
+      return plan;
+    const next = { ...plan };
+    delete next.offerBase;
+    return next;
+  }
+  return {
+    ...plan,
+    offerBase: {
+      price: plan.offerBase?.price ?? plan.price,
+      date: plan.personal?.advance?.date ?? plan.offerBase?.date,
+    },
+  };
 }
 
 // The preview uses exactly the same plan edits as the final render. It is
@@ -407,7 +468,7 @@ export function previewDecision(
   partial: string,
   ledger?: Ledger,
 ) {
-  const code = previewLayout(partial, t.generated ? t.code : undefined);
+  const code = previewLayout(partial, previousLayout(t));
   return code ? projectDecision(t, question, code, ledger) : null;
 }
 
@@ -418,9 +479,26 @@ function projectDecision(
   ledger?: Ledger,
 ): Decision | null {
   if (!allowedFor(code, !!t.plan.personal)) return null;
-  const plan = interpret(question, code, t.plan, ledger);
+  // A dashboard instruction edits presentation only. Applying a generated
+  // form is a separate local gesture that rechecks the current ledger.
+  const limit = mentionsClientLimit(question);
+  if (limit && isDashboard(code)) return null;
+  let plan = isDashboard(code)
+    ? t.plan
+    : interpret(question, code, t.plan, ledger);
+  if (limit && plan?.personal && code.includes(blocks.counter)) {
+    const row = ledger && receipt(ledger.transactions, plan.personal.paymentId);
+    if (!row) return null;
+    plan = setClientLimit(plan, row, plan.personal.advance?.amount ?? 0n);
+  }
   return plan
-    ? { ...t, code, plan, generated: true, lastPrompt: question }
+    ? {
+        ...t,
+        code,
+        plan: planForLayout(plan, code),
+        generated: true,
+        lastPrompt: question,
+      }
     : null;
 }
 
@@ -446,11 +524,28 @@ const amount = z.bigint().nonnegative();
 const revision = z.number().int().nonnegative();
 const space = z.enum(["Studio", "Household", "Personal"]);
 const scenarioSchema = z.object({
+  offerBase: z
+    .object({ price: amount, date: dateSchema.optional() })
+    .optional(),
   personal: z
     .object({
       planning: planningSchema.optional(),
       spendOn: dateSchema.optional(),
       advance: z.object({ date: dateSchema, amount }).optional(),
+      limits: z
+        .array(
+          z.object({
+            paymentId: z.string().min(1).max(100),
+            currency: z.string().refine(isCurrency),
+            amount,
+          }),
+        )
+        .max(500)
+        .refine(
+          (rows) =>
+            new Set(rows.map((row) => row.paymentId)).size === rows.length,
+        )
+        .optional(),
       paymentId: z.string().optional(),
       payOn: dateSchema.optional(),
       skipped: z.array(z.string()).optional(),
@@ -703,7 +798,7 @@ export function parseStore(raw: string): Store {
           receipt(w.ledger.transactions, plan.personal.paymentId);
         if (
           !tx ||
-          advance.amount > tx.amount ||
+          advance.amount > (clientLimit(plan, tx) ?? tx.amount) ||
           advance.date >= (plan.personal?.payOn ?? tx.date)
         )
           throw Error("Invalid saved advance");
