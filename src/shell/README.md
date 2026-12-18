@@ -1,4 +1,4 @@
-# Shared What If components
+# Shared Daykeel components
 
 These components adapt the workspace shell from T3 Tools Inc. at revision 0cf50e1 under the [MIT license](../../LICENSE.shell). The [development gallery](../app/ui/gallery.tsx) is available at `/ui` while running `npm run dev`. It uses the same components and tokens as the decision workspace.
 
@@ -7,6 +7,7 @@ These components adapt the workspace shell from T3 Tools Inc. at revision 0cf50e
 | Need                                     | Import under `@/shell/components/`                                                          | Example                                                                                            |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Cash charts                              | `usage/UsageProviderChart` with [series and grid](../visuals/charts)               | [Cash timeline, actions and invoice drag](../components/timeline.tsx)                              |
+| Price preview and review                 | `OfferChart` from `usage/UsageProviderChart`, `chat/ComposerBanner`, `ui/card` | [Counteroffer and renewal review](../components/counteroffer.tsx) |
 | Chart controls                           | [ViewSwitch, DefaultLegend and useSeriesVisibility](../visuals/charts), `ui/table` | [Cash timeline](../components/timeline.tsx)                                                        |
 | Slider with a mark                       | `ui/slider`                                                                              | [Gallery invoice control](../app/ui/gallery.tsx)                                                   |
 | Commands                                 | `CommandPalette`, `ui/command`, `ui/autocomplete`                                        | [Workspace commands](../components/workspace.tsx)                                                  |

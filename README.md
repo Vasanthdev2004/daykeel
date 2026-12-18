@@ -1,8 +1,14 @@
-# What If
+# Daykeel
+
+**Cash flow, day by day.**
+
+![Daykeel sailboat and wordmark](brand/social/link-preview.png)
+
+Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork files](brand/README.md). The app keeps its previous identifiers so existing What If workspaces, pairing links and backups remain usable. Install an update on the same device or reopen the same browser origin to keep your data.
 
 Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Personal holds your own entries. Studio and Household contain separate fictional March 2027 examples.
 
-**Independent project.** What If uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
+**Independent project.** Daykeel uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
 
 ## Run locally
 
@@ -13,7 +19,89 @@ npm ci
 npm run dev
 ```
 
-Open [What If](http://127.0.0.1:3000). The composer uses the existing ChatGPT sign-in from the local Codex CLI and defaults to `gpt-6.3-astra`. Sign in under **Settings → Providers** if needed. For a production build run `npm run build` followed by `npm start`.
+Open [Daykeel](http://127.0.0.1:3000). The composer uses the existing ChatGPT sign-in from the local Codex CLI and defaults to `gpt-6.3-astra`. Sign in under **Settings → Providers** if needed. For a production build run `npm run build` followed by `npm start`.
+
+## Talk to Daykeel
+
+Choose **Finance chat** in the sidebar or **Chat** beside the open decision. **Plan** returns to the interactive decision. Use the existing provider picker to change models.
+
+For a first conversation, import the [fictional project ledger](examples/freelancer/01-project.csv) in Personal and open Chat.
+
+1. Ask “What are my largest expenses? Show a donut by category.” The selected provider can request up to three local finance checks and a chart. Try a follow-up in your own words.
+2. Ask “What do those costs do to my lowest balance?” Open **Explain results** to review an excerpt and share it once. You can include detailed rows. The preview can contain names, dates, amounts and source filenames.
+3. Ask “Add a planned bill for $75 called Hosting on 2027-04-10.” Check the account, date and new forecast. **Approve change** applies the proposal. **Reject** leaves the ledger alone. **Undo** reverses a saved change in the current session.
+
+The chat can check cash flow, income, spending, purchase budgets, payments, subscriptions, goals, balances across accounts and potential ledger issues. Ask for a specific month or search for a transaction by name. Results are snapshots. An inline chart shows the current full plan. For exchange-rate research, **Look up rate** checks a public pair and date with Frankfurter, without applying that rate.
+
+Changes are limited to adding one transaction in Personal, changing the reserve or testing a purchase, a payment delay or a skipped renewal. Local checks verify the supplied details against the user's message, including one immediately preceding clarification when needed. Use explicit English instructions, a full calendar date or today, yesterday or tomorrow, and the exact amount. The proposal expires if you change the plan, reload or leave the conversation. Daykeel cannot initiate a payment or cancel a service.
+
+**Reviews** schedules daily, weekly or monthly checks of the saved ledger for cash flow, upcoming bills and subscriptions, or possible issues. Checks run locally when the app is open and catch up when it reopens. They make no provider requests. Opening a review and choosing **Ask in chat** starts a new question.
+
+### Chat privacy
+
+By default the selected provider receives your message, date, workspace type and up to six recent questions and replies with tool choices. Calculations run on this device. Detailed results, previous model interpretations and approval receipts stay out of later prompts. Keep private data out of typed questions.
+
+**Chat permissions → Explain totals automatically** allows one extra model call after eligible questions. This sends cash flow totals, balances, the reserve and dates for the selected period. The permission ends when you leave chat, change providers or reload. Treat model interpretations as suggestions and check the source figures.
+
+Up to 24 completed turns, including local result snapshots, are saved in plain text per account and decision. **Clear conversation** removes them without changing the ledger. Chat history and local review schedules are outside workspace backups. On a paired phone, chat is temporary and uses the desktop provider. Approved ledger edits sync as usual.
+
+## Install and build
+
+Before upgrading, export a backup under **Settings → Data and privacy** and close older tabs. The browser and installed web app now share one editor per browser profile and origin. A second tab waits without loading or writing the ledger. Close the first window and choose **Try again** to open the latest saved version. Web editing requires Web Locks on localhost or HTTPS. A separate browser profile or port has its own data.
+
+All clients run the same decision engine, dashboard renderer and workspace. Data stays in the client that created it. Each application and browser origin has its own storage. To move decisions, use **Settings → Data and privacy → Backup and restore**. Restore replaces the destination workspace data. The backup contains financial details in plain text and excludes provider credentials.
+
+Run `npm ci` at the repository root before the commands below. The native projects have independent lockfiles.
+
+| Target | Prepare | Build | Result |
+| --- | --- | --- | --- |
+| Browser and installed web app | Node 24 | `npm run build` then `npm start` | Local production server |
+| Windows x64 | `npm --prefix desktop ci` on Windows | `npm run build:windows` | Portable EXE in `desktop/release/` |
+| macOS | `npm --prefix desktop ci` on a Mac | `npm run build:mac` | DMG for the build machine’s architecture in `desktop/release/` |
+| Android | `npm --prefix mobile ci`, JDK 21 and Android SDK 36 | `npm run build:android` | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
+| iOS simulator | `npm --prefix mobile ci` on a Mac with Xcode | `npm run build:ios` | `mobile/build/ios/Build/Products/Debug-iphonesimulator/App.app` |
+
+The [manual build workflow](.github/workflows/platform-builds.yml) builds each target on the corresponding OS, including separate Intel and Apple silicon jobs. It retains private build artifacts for seven days and does not publish releases. For distribution, arrange signing and notarization on macOS, an Apple developer team and provisioning for iOS, and a release keystore for Android. The debug APK and simulator bundle are development builds.
+
+### Installed web app
+
+Open the production URL on the same machine in a browser with an install command. Install **Daykeel** from the address bar or browser menu. After the first successful load, the [service worker](public/sw.js) keeps the static workspace, icons and sample CSV available offline. It excludes the signed-in landing page, model responses, account information and API routes from its cache. Reload while disconnected to open the local workspace. After restarting the server on the same port, choose **Reconnect**. Development mode leaves the worker disabled.
+
+### Desktop and mobile
+
+The [desktop app](desktop/README.md) and [phone apps](mobile/README.md) share the same workspace interface and financial engine. Each installation starts with its own data. On a standalone phone, open **Connect AI** to add your own API provider. For the desktop’s current ledger and model, pair the two apps.
+
+#### Use the desktop from your phone
+
+Update both apps before pairing. Pairing protocol 2 requires both apps to understand invoice limits. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
+
+1. Open Daykeel on your computer and check **Settings → Providers**. Select **ChatGPT · Codex** to use the computer’s existing sign-in. Keep the computer awake and both devices on one trusted private network.
+2. On the computer, open **Settings → Devices**, choose the local address that matches your phone’s network and select **Connect phone**. If Windows asks, allow the connection on the private network only.
+3. Scan the one-time QR code with the phone camera. If your camera cannot open the app, use **Copy pairing link** and paste it in the native phone app under **Settings → Devices**. Treat the link like a password. It expires after three minutes.
+4. Tap **Connect to desktop** on the phone. Check the six digits on both screens and choose **Allow** on the computer within 55 seconds. Deny any unexpected request.
+
+**Access includes every desktop workspace.** One approved phone can read and edit the desktop ledger, switch the active decision, import transactions and use the desktop’s active provider. A question sent from the phone uses that provider’s allowance and may incur charges. Credentials and provider settings stay on the computer. Model output streams to the phone. The saved decision and calculated layout sync back. Appearance, open dialogs and unfinished prompts stay local to each screen.
+
+The phone checks for updates about once a second. Wait for **Saved on desktop** before closing the app. If both devices change the same workspace snapshot, the desktop version wins. A busy desktop editor can also reject a phone edit. Review the latest version before trying again. Restore backups on the computer. Pairing keeps a working copy of the desktop ledger in memory and leaves the phone’s own ledger in place.
+
+Choose **Desktop → Disconnect** on the phone or **Settings → Devices → Stop sharing** on the computer. Pair again after closing or restarting either app, a lost connection or session expiry. A session lasts at most 24 hours and ends after ten minutes without authenticated traffic. If a phone closes unexpectedly, stop sharing on the computer before issuing another invite.
+
+Pairing uses a dedicated HTTPS listener on the selected private IPv4 address. The phone verifies the certificate fingerprint from the link. The desktop app’s own server stays on loopback behind a per-launch secret. Browser and installed web sessions cannot host or join a pairing. Guest networks that isolate devices can block pairing. No public relay or port forwarding is required.
+
+Standalone mobile keys are kept in the iOS Keychain or encrypted with an Android Keystore key. The native interface returns connection status and model responses. The web storage contains model identifiers and the ledger. A mobile export opens the device share sheet. A shared file may remain in the app cache until the next launch. For rate lookups, the native client sends the same currency pair and date parameters as the local server. Calculations, scenario edits and the CSV importer work without an AI provider.
+
+## Compose a dashboard
+
+Open **+ → Compose dashboard** in the composer or search for **Compose dashboard** with **Ctrl+K** or **⌘K**. Pick an example and edit the request, or write your own. Try this in **Studio → Camera purchase**.
+
+> Show closing balance, lowest balance and expenses in a row. Put a spending donut next to a balance area chart. Add a period filter and a form for the purchase price and invoice date.
+
+Then ask “Change only the donut to a treemap.” **View layout** shows the accepted program, including any local chart changes. To switch chart types without a model request, use the menu beside a chart title.
+
+- The model can compose sections, cards, metric rows and responsive grids. The [catalog](src/lib/dashboard-catalog.ts) pairs ten local datasets with compatible views. There are nine metrics, fourteen chart styles and a table. The table supports search for longer lists. Mixed currencies stay separate.
+- Period and status filters affect the dashboard. The verdict still checks the whole plan. The sample form supports purchase price, purchase date, invoice date and advance. Personal adds receipt selection, payment timing and skipping renewals in place of the sample invoice date.
+- The form previews changes locally. **Apply to scenario** runs the checks again and updates the current scenario. This leaves ledger entries untouched. A saved template carries the layout with anonymous references and no form values.
+- The [validator](src/lib/layout-language.ts) permits catalog keys and references only, with a limit of 32 statements and 1,800 characters. It checks nesting, reachability, workspace fields and compatible chart types. A layout can contain one shared filter bar and one scenario form. It cannot supply a financial value, run a query or define an action.
 
 ## Start a personal ledger
 
@@ -24,9 +112,22 @@ Open [What If](http://127.0.0.1:3000). The composer uses the existing ChatGPT si
 5. **Spending limit** checks a proposed purchase against every posting. **Subscriptions** finds potential monthly renewals and lets you confirm a planned charge or skip it inside one scenario. Neither action contacts a merchant. **Review** compares balances, lists protected bills and offers a separate reporting currency with a manual or fetched quote.
 6. **Pin** a decision to see its previous and updated answer after a relevant ledger edit. Switch to **Studio** or **Household** from the workspace menu to return to the original examples.
 
+### Try a client limit
+
+Use the [fictional freelancer cases](examples/freelancer/README.md) in an empty USD account with zero opening balance and reserve.
+
+1. Import [the April project](examples/freelancer/01-project.csv) and ask “What if my client pays 2 weeks late?” Try $400 early and pin the decision.
+2. Import [the renewal](examples/freelancer/02-new-renewal.csv). The previous draft disappears. Review the new minimum and try $650 early.
+3. Ask “The client can only advance $500. Explain why that does or does not work.” Or set **Client cap** in **Payment timing**. The April 12 lease leaves a $150 gap at the cap. If the renewal is required, stop here. No valid request fits.
+4. If the charge can be skipped, choose **Test without renewal**. Try $400 by April 11 with $2,000 due April 19. Trying $399.99 leaves a one-cent gap. **Restore renewal** returns the charge to the plan and hides the smaller draft. No action cancels a subscription or sends a message.
+
+The cap is in the selected payment’s currency and belongs to this decision. It follows that payment across selections, pinning, saves and reloads. Older versions cannot silently relax a newer limit. The editor tests up to eight upcoming planned subscriptions through the payment date and shows up to two individual options that work. Check cancellation terms yourself. The private conditions are shown beside the request and stay out of copied text.
+
+English follow-ups use a local parser. Check the **Client cap** field after asking. If a limit question fails or is ambiguous, the previous plan stays saved and copying pauses in this session until you review the terms. The model receives the typed question and layout references. It cannot create amounts or edit the ledger.
+
 ### Automatic exchange rates
 
-Open **Personal → Assumptions → Exchange rates**. Choose **Fetch rates** for a single lookup or turn on **Automatic rates** for this account. The switch starts off so a local CSV import stays private until you opt in. With the switch on, What If checks missing quotes and refreshes planned estimates when the account is open and a new UTC day begins. It also checks when you reopen the account or add foreign entries. It pauses during edits and layout generation.
+Open **Personal → Assumptions → Exchange rates**. Choose **Fetch rates** for a single lookup or turn on **Automatic rates** for this account. The switch starts off so a local CSV import stays private until you opt in. With the switch on, Daykeel checks missing quotes and refreshes planned estimates when the account is open and a new UTC day begins. It also checks when you reopen the account or add foreign entries. It pauses during edits and layout generation.
 
 The local [rates route](src/app/api/rates/route.ts) requests currency pairs and historical date ranges from [Frankfurter v2](https://frankfurter.dev/). It sends no amounts, descriptions, account IDs, files or credentials. Today's and future entries use the latest available observation. For earlier dates the app looks back up to seven days, never ahead. Check the observation date in the inspector. Reference rates are estimates and can differ from the bank’s rate. Coverage varies by currency and date. A lookup failure keeps existing quotes, flags unavailable entries and offers a retry. A missing conversion blocks the affected forecast.
 
@@ -79,9 +180,33 @@ Choose **Duplicate scenario**, experiment, then use **Adopt scenario** to review
 
 - Open **Decision templates** from the title menu. A saved template creates a fresh decision using the current workspace’s baseline. Its portable JSON contains a version, a workspace type, registered control names and the selected planning tab when applicable. File import checks the allowed controls and workspace type before showing the preview. Template names, questions, transaction identifiers, notes, dates and amounts stay out of the portable file.
 - **Copy summary** previews a verdict and date. Include amounts only if you want to disclose the closing and lowest balances. The app copies text locally. It does not send it.
-- **Settings → Data and privacy → Backup and restore** downloads all workspaces, including private transactions, source references, saved scenarios, local notes and templates, in a plain-text JSON file. Keep the file private. App preferences and provider credentials are excluded. Restore accepts a What If backup up to 8 MiB, subject to browser storage capacity. It requires a separate confirmation and replaces all workspaces. Automatic rate refresh is switched off on restored accounts. Use session Undo before switching workspaces or reloading to reverse the replacement.
+- **Settings → Data and privacy → Backup and restore** downloads all workspaces, including private transactions, source references, saved scenarios, local notes and templates, in a plain-text JSON file. Keep the file private. App preferences and provider credentials are excluded. Restore accepts a Daykeel or legacy What If backup up to 8 MiB, subject to browser storage capacity. It requires a separate confirmation and replaces all workspaces. Automatic rate refresh is switched off on restored accounts. Use session Undo before switching workspaces or reloading to reverse the replacement.
 
 Notes and approvals are local. This build has no remote collaboration service, user permissions or hosted sharing links.
+
+## Try a counteroffer
+
+Open **Studio → Late payment** and choose **Keep March 8 and split the invoice**. Try the €1,000 split, then enter **900** under **Client cap** and press Enter. Rent clears, but only $690 remains. The €100 difference in the advance leaves a $110 gap against the reserve.
+
+1. Select **Find a cheaper camera**. The budget keeps the invoice split and the purchase date in place. At the sample rates, the card previews a ¥163,500 camera and an $800 low on March 12. **Show timeline** jumps to the current plan, which keeps the original purchase until you choose a price.
+2. Choose **Use ¥163,500**, then **Try ¥1 more**. The March 12 balance drops from $800 to $799.99. Undo the yen. **Check a price** also lets you try a real quote. At ¥162,000 you retain $810 and the €900 request still works.
+3. **Pin** the plan and use **Add bill → Confirm renewal**. The card marks the March 9 renewal and shows the $580 low at the previous price. **Review and use ¥130,500** applies the revised limit. **Keep current price** leaves the old price in place. The draft returns only after review and only for a plan that protects the reserve. It includes the €900 and €2,100 payment terms. The purchase and account details remain private.
+
+The [visual checks](tests/decision-visual.spec.ts) run this path in both themes at four viewport sizes. They check keyboard navigation, the price and low point, chart labels, draft visibility and renewal review. Run `npm run test:e2e -- tests/decision-visual.spec.ts` to capture each step under `test-results/`.
+
+To generate the change through a model, ask “My client pays on March 19. Keep the camera date and show me an invoice split and a draft.” Try the split, then ask “They can only do €900. I can change cameras. What’s my budget?” A generated counteroffer selects a linked editor by ID. The local forecast verifies both the ceiling and the next minor unit. Editing the offer or testing a price needs no more model calls.
+
+In **Personal → Spending limit**, enter a purchase date and price. **Check payment timing** opens the same decision. Select the planned receipt and choose **Adjust purchase budget** when a minimum advance is available. The offer uses the receipt currency and the purchase uses the account currency. Only add a proposed purchase if the ledger does not already include it. The examples assume the displayed rates and exclude fees.
+
+The [counteroffer tests](tests/counter.spec.ts) cover the local workflow, keyboard controls, accessibility and a simulated incremental response. For two real model requests, set `WHAT_IF_LIVE_CODEX_MODEL=gpt-6.3-astra` and `WHAT_IF_LIVE_COUNTER=1` for the test process and run `npm run test:e2e -- tests/codex-live.spec.ts -g "live counteroffer"`. The test uses the signed-in CLI and writes validated programs and render timings to the test output folder.
+
+## Fix a shortfall directly on the chart
+
+In **Studio → Camera purchase**, drag the invoice to March 19. Select the red **Mar 12 · −$300** label or the point below it. A phone opens a sheet below the chart. A desktop opens the same controls beside the point and shows the day’s calculation in the inspector.
+
+Rent leaves the account $300 overdrawn, so protecting the $800 reserve takes $1,100. Move the advance slider or choose **Use €1,000 minimum**. At the sample exchange rate, that advance brings the balance to $800. Choose **Draft client message** for the request for €1,000 by March 11 and €2,000 on March 19. You can edit the advance again or copy the text. Nothing is sent.
+
+Selecting the point leaves the plan untouched. Each advance edit updates the current scenario locally, and a slider drag takes one undo step. A different rate or client cap changes the result. If the first shortfall comes before the advance, the panel explains why it cannot help. On a phone, swipe the handle up or tap it to expand the calculation.
 
 ## Try the sample decision
 
@@ -97,6 +222,8 @@ Press **Ctrl+K** or **⌘K** to search decisions and commands. The **+** menu in
 
 In **Cash timeline**, switch between the chart and **Daily balances**. Select a day in the table to inspect its postings. Those balances are end-of-day values. A payment earlier in the day can still cause a breach. The chart legend toggles the original plan and reserve line independently of the underlying reserve check. In **Review**, filter to changes or maximize the desktop inspector. **Esc** restores its previous width.
 
+The phone composer grows as you type and narrows the suggested questions to matching prompts. Open **+** for actions and return to the same cursor position. The system’s reduced motion setting disables rolling amounts and dashboard transitions. Long amounts keep the ledger’s formatted text at all times.
+
 ## Settings and shared UI
 
 Open **Settings** from the sidebar or press **Ctrl+,** or **⌘,**. On a small screen the header also has a settings button. Search with **/**. General controls follow-up suggestions, Enter to send and the reporting currency. Appearance controls the color scheme and decision width. The reset arrow beside a changed preference restores that setting. Restoring all defaults changes only these device preferences. The **Sample data** action has a separate confirmation for resetting a workspace.
@@ -105,7 +232,7 @@ In development, open [the component gallery](http://127.0.0.1:3000/ui) on the sa
 
 ## Layout generation and data
 
-Every question and suggestion goes to the selected model. The app validates the returned layout program before displaying it. The initial sample, calculations and direct controls such as date dragging run locally without a model call.
+In Plan, questions and suggestions go to the selected model for layout generation. The app validates the returned layout program before displaying it. The initial sample, calculations and direct controls such as date dragging run locally without a model call. Finance chat uses a [separate conversation protocol](src/lib/agent-protocol.ts) with [local read tools](src/lib/agent-queries.ts) and [approval checks](src/lib/agent-actions.ts).
 
 ### Choose a provider
 
@@ -115,7 +242,7 @@ Select the model in the composer to search available models and switch directly.
 - **Claude Code** and **OpenCode** use the installed CLIs. Choose **Sign in via terminal** on Windows or copy the displayed command. For OpenCode, choose the additional provider in the terminal. When sign-in finishes, return and select **Check status**. If multiple providers have models, choose one under **Connected provider** to narrow the list. OpenCode can retain archived sessions locally.
 - **API keys** work with OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek and xAI. Paste a key and choose a preset, enter an exact model ID or use **Load models** to contact that provider. Choose a chat model supported by your account. **Save key and use model** stores the choice. **Remove key** deletes the saved key after confirmation.
 
-The app uses installed CLIs on the server's PATH. Sign-ins are shared with your terminal. Switching accounts there also changes the account used by What If. Sign-in and generation use separate actions. Sending a question can consume credits or subscription limits.
+The app uses installed CLIs on the server's PATH. Sign-ins are shared with your terminal. Switching accounts there also changes the account used by Daykeel. Sign-in and generation use separate actions. Sending a question can consume credits or subscription limits.
 
 Settings encrypts API keys and model preferences in `~/.what-if/providers` using a random key held in an HttpOnly cookie for this browser. Clearing that cookie loses access to the encrypted file. Use the same browser and hostname when returning. Keys never enter the workspace or browser local storage. Optionally configure server defaults in `.env.local` using [.env.example](.env.example) and restart Next.js. A saved key overrides the environment for that provider. Environment keys are available when you choose their providers. `OPENAI_MODEL` sets the initial model for the OpenAI API picker. Codex stays the default even when an API key is present.
 
@@ -141,6 +268,8 @@ Workspaces, transaction details, source file names and line numbers, scenarios a
 
 ## Checks
 
+Run `npm run test:e2e -- tests/agent.spec.ts` for chat history, privacy permissions, incomplete streams, follow-ups, approvals, reviews and mobile access. Set `DAYKEEL_LIVE_AGENT=1` to include the live Codex test. It makes four provider requests with fictional data, including a second request to interpret the local cash flow totals.
+
 ```sh
 npm test
 npm run typecheck
@@ -151,6 +280,16 @@ npm run test:e2e
 ```
 
 To use installed Chrome, set `PW_CHANNEL=chrome` for the test process instead of installing Chromium. Browser tests use a local server on port 3089 and save the desktop and mobile checkpoints in `test-results/`. The default suite simulates model responses.
+
+The [dashboard checks](tests/composition.spec.ts) exercise nested rendering, filters, keyboard controls, retries, saved chart edits and axe at 390px and 1440px. The [Personal checks](tests/dashboard-personal.spec.ts) cover mixed currencies, missing rates and scenario isolation. For two real Codex requests on the fictional Studio ledger, run the [live creation and edit check](tests/composition-live.spec.ts) from PowerShell.
+
+```powershell
+$env:WHAT_IF_LIVE_DASHBOARD = "1"
+npx playwright test tests/composition-live.spec.ts
+Remove-Item Env:WHAT_IF_LIVE_DASHBOARD
+```
+
+Run `npm run test:e2e -- tests/freelancer.spec.ts tests/ledger-editor.spec.ts` for the April and May cases, failed-request recovery and tab handover. Set `DAYKEEL_LIVE_FREELANCER=1` for the test process to run both cases against the existing Codex sign-in. This makes four live requests using fictional prompts.
 
 The optional [live Codex test](tests/codex-live.spec.ts) uses the existing ChatGPT sign-in and consumes real Codex usage. Set `WHAT_IF_LIVE_CODEX_MODEL` to a model listed in the Codex picker for the test process only, then run `npm run test:e2e -- tests/codex-live.spec.ts`. By default it sends two fictional questions, captures both streams, checks that at least one renders a preview before completion, verifies both saved layouts, and checks that adjusting the split makes no more model calls.
 
@@ -168,34 +307,62 @@ For the combined [live account test](tests/accounts.spec.ts), set `WHAT_IF_LIVE_
 
 The starting package structure, TypeScript config, ignore patterns and Next.js settings were adapted from the Thesys Inc. starter at `068982d3135664386641faab7f2c31feebb1969f`. See [the starter license](LICENSE.starter).
 
+### Cash details, summaries and composer
+
+| Source | Adaptation |
+| --- | --- |
+| [Base UI drawer](https://github.com/mui/base-ui/tree/v1.9.0/docs/src/app/%28docs%29/react/components/drawer/demos/snap-points) at v1.9.0 | [Two-position sheet](src/shell/components/ui/snap-drawer.tsx) for cash details and the phone inspector |
+| [NumberFlow](https://github.com/barvian/number-flow) with `@number-flow/react` 0.6.2 | [Amount transitions](src/components/animated-amount.tsx) preserve the exact text for accessibility and use decimal strings for display |
+| [Motion Primitives](https://github.com/ibelick/motion-primitives/tree/120f64f6ca60348e251f929e9c81f11ccbe45eda/components/core) at `120f64f` | [Action menu](src/shell/components/chat/MorphingActions.tsx) and [dashboard transitions](src/components/layout-transition.tsx) keyed by statement |
+| [Prompt Kit](https://github.com/ibelick/prompt-kit/tree/5a9496635cc0e1bf7679fe2a9e35d9b36b99c08a/components/prompt-kit) at `5a94966` | [Growing composer and suggestions](src/shell/components/chat/PromptInput.tsx) |
+| [Tremor](https://github.com/tremorlabs/tremor/tree/ca4d588f47820ff3d514d37fa4ee08a4222dec11/src/components) at `ca4d588` | ProgressBar and BarList adapted for [reserve coverage](src/visuals/charts/FundingBar.tsx) and [spending](src/components/spending.tsx) |
+
+See the [interaction notices](LICENSE.interactions), [composer notices](LICENSE.composer) and [summary notices](LICENSE.summaries). The [cash detail tests](tests/cash-detail.spec.ts) exercise desktop and touch controls, exchange rates, same-day payment order, undo, draft privacy and keyboard focus.
+
 ### Layout engine and charts
 
 The app uses a local adaptation of Thesys Inc.’s `lang-core` and `react-lang` 1.3.1. See [runtime sources and changes](vendor/layout/README.md). The [preview parser](src/lib/layout-preview.ts) uses `autoClose` to detect unfinished input and `mergeStatements` to resolve references. The React renderer stays mounted as the stream completes. Developer inspection and automatic script loading are excluded.
 
 The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec487191b83cdc67dfe665b518485098eaeab`. See [the MIT notice](LICENSE.visuals). The step-after curve applies each posting on its own date, preserving ledger order within a day. The reserve line, breach marker and invoice drag handle use the same scales.
 
-| Source within `packages` | What If adaptation |
+| Source within `packages` | Daykeel adaptation |
 | --- | --- |
 | `react-ui/src/components/Charts` area series, gradients, grid, geometry and legend hooks | [Cash charts](src/visuals/charts) |
+| `libraries/dashboard/src/components/structure/{Dashboard,Section,Row,Card}`, `filters/FilterBar`, `metrics/Kpis` | [Registered layout components, shared filters and metrics](src/components/dashboard.tsx) |
+| `libraries/intelligent-ui/src/components/{Form,Field}` | [Scenario form](src/components/dashboard-form.tsx) with [locally validated changes](src/lib/dashboard-form.ts) |
+| `libraries/dashboard/src/components` composition charts, comparison bars, Dumbbell, Funnel, Scatter, Table, legend, textures and states | [Dashboard charts and tables](src/visuals/dashboard) |
+| `react-ui/src/components/Charts` area, crosshair, calendar heatmap, pie, radial and radar parts and polar geometry | [Trends](src/visuals/dashboard/Trend.tsx), [heatmap](src/visuals/dashboard/Heatmap.tsx) and [spending shares](src/visuals/dashboard/Composition.tsx) |
 | `react-headless/src/stream/adapters` | [Line reader](src/lib/sseLines.ts) and [response handler](src/lib/generate.ts) |
 | `react-ui` follow-up item and `libraries/intelligent-ui` slider marks | [Suggestions](src/visuals/FollowUpItem.tsx) and [invoice controls](src/shell/components/ui/slider.tsx) |
 | `libraries/dashboard` metrics, segmented controls and delta badges | [Decision controls](src/components/personal.tsx), [subscription totals](src/components/subscriptions.tsx) and [CSV review](src/components/csv-import.tsx) |
-| `libraries/dashboard` ranked lists and range calendar | [Spending trends](src/components/spending.tsx) and [renewal calendar](src/visuals/charts/RenewalCalendar.tsx) |
+| `libraries/dashboard` shared ranked lists, SortToggle, DeltaBadge and range calendar | [Spending trends](src/components/spending.tsx) and [renewal calendar](src/visuals/charts/RenewalCalendar.tsx) |
+| `libraries/dashboard/src/components/comparison/Dumbbell` and `shared/DeltaBadge` | [Balance comparison](src/visuals/charts/BalanceComparison.tsx) for the planning editor and review panel. The closing balance and low point share a scale. |
+| `libraries/dashboard/src/components/metrics/Kpis/{Kpis,CompactKpi}.tsx`, `tables/Table` and `shared/ViewSwitch` | [Compact totals](src/visuals/charts/Kpis.tsx), [transaction lists](src/components/transactions.tsx) and [CSV preview](src/components/csv-import.tsx) |
+| `libraries/dashboard/src/components/metrics/{Goal,Stat,Kpis}` and `shared/Sparkline` | [Offer, target gap and projected balances](src/components/counteroffer.tsx), [compact forecast](src/shell/components/usage/UsageProviderChart.tsx) and [interactive goal track](src/shell/components/ui/slider.tsx) |
 | `libraries/dashboard` status timeline and view switch | [Version timeline](src/components/history.tsx) and [planning controls](src/components/planning.tsx) |
+
+### Platform adaptations
+
+The [device settings](src/components/devices.tsx) and [invitation reader](src/lib/companion.ts) adapt `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`, `ui/qr-code.tsx` and `apps/mobile/src/features/connection/pairing.ts` at `0cf50e1`. The QR code is generated locally with `qrcode.react`. The desktop and phone use a private pairing protocol specific to Daykeel.
+
+The install metadata and desktop window adapt T3 Tools Inc. revision `0cf50e1`, including `apps/web/index.html`, `apps/web/public/manifest.webmanifest`, `apps/desktop/src/window/{DesktopWindow,RemoteRequestHeaders}.ts` and `apps/mobile/src/components/ui/{SecretTextInput,SecretRevealButton}.tsx`. See the [shell license](LICENSE.shell), [desktop launcher](desktop/main.cjs) and [provider controls](src/shell/components/settings/ProviderAuthenticationSection.tsx). Mobile uses the same Thesys dashboard, charts and stream parser described above. The [device transport](src/lib/device.ts) forwards streamed bytes to that parser and validates the result before a decision can be saved.
 
 ### Workspace shell
 
 The web shell adapts work from T3 Tools Inc. at `0cf50e1d02a3db09b082ab58bdf5799eaae2e98e`. See [the MIT notice](LICENSE.shell). [Shared components](src/shell) use the original paths relative to `apps/web/src` where applicable.
 
-| Source | What If adaptation |
+| Source | Daykeel adaptation |
 | --- | --- |
-| `components/chat/{TimelinePendingApprovalRow,TimelineSystemDivider}.tsx`, `components/SavedViewsMenu.tsx` | [Approval and history](src/components/history.tsx), [templates and backup dialogs](src/components/library.tsx) |
+| `components/chat/{TimelinePendingApprovalRow,TimelineSystemDivider}.tsx`, `components/usage/UsageShareBar.tsx`, `components/SavedViewsMenu.tsx` and `components/settings/ThemeImportDialog.tsx` | [Approval and history](src/components/history.tsx), [templates and backup dialogs](src/components/library.tsx) with a shared JSON drop target |
+| `components/settings/{ThemeWireframe,ThemeSettings,KeybindingsSettings}.tsx` and `settingsSectionNavigation.ts` | [Theme previews](src/shell/components/settings/ThemeWireframe.tsx), [shortcuts](src/components/settings.tsx) and [section navigation](src/shell/components/settings/settingsSectionNavigation.ts) |
+| `components/usage/{UsagePage,UsagePriceOverrides}.tsx`, `components/settings/SettingsGroup.tsx` and `components/ui/table.tsx` | [Account and statement comparisons](src/components/accounts.tsx), [transfer editor](src/components/transfers.tsx), [compact totals](src/visuals/charts/Kpis.tsx) and [ledger](src/components/personal.tsx) |
 | `components/usage/{UsageShareBar,UsagePage}.tsx`, `components/settings/settingsLayout.tsx`, `components/ui/table.tsx` | [Spending analysis](src/components/spending.tsx), [scheduled renewals](src/components/subscriptions.tsx) and [planning comparisons](src/components/planning.tsx) |
 | `components/AppSidebarLayout.tsx`, `components/threadSidebarWidth.ts`, `components/ui/sidebar.tsx`, `components/ui/sidebarState.ts` | Offcanvas provider, rail, drag collapse and edge restore, browser storage, keyboard toggle |
 | `components/Sidebar.tsx`, `components/sidebar/SidebarChrome.tsx`, `components/sidebar/SidebarThreadRow.tsx`, `components/ThreadHoverCard.tsx` | [Decision rows](src/shell/components/sidebar/SidebarDecisionRow.tsx) with previews, pin controls, keyboard and context menus |
 | `components/WorkspaceBreadcrumb.tsx`, `components/chat/ChatHeader.tsx`, `components/chat/TimelineUserMessageRow.tsx`, `MessageCopyButton.tsx`, `PanelLayoutControls.tsx` | Title actions, question editing and copying, panel toggle and maximize controls |
 | `components/chat/ComposerSurface.tsx`, `ComposerControl.tsx`, `CompactComposerControlsMenu.tsx`, `ChatComposer.tsx`, `ComposerControlsBar.tsx`, `ComposerPrimaryActions.tsx`, `ComposerBanner.tsx` | Composer surfaces, question input, generation status, send, stop and retry |
 | `components/chat/TimelineWorkGroupRows.tsx`, `TimelineWorkGroupRows.logic.ts`, `index.css`, `components/DiffPanelShell.tsx` | [Live activity row](src/shell/components/chat/LiveActivityRow.tsx), elapsed time, reduced-motion styling and pending chart skeleton |
+| `components/SavedViewsMenu.tsx`, `chat/{ProposedPlanCard,ComposerPendingApprovalActions}.tsx`, `ui/{dialog,menu,textarea,table,button}` and `usage/UsageProviderChart.tsx` | [Dashboard composer](src/components/compose-dashboard.tsx), [layout and chart menus](src/components/dashboard.tsx), [form actions](src/components/dashboard-form.tsx) and [chart interactions](src/visuals/dashboard) |
 | `components/CommandPalette.tsx`, `components/ui/{command,autocomplete}.tsx` | [Searchable commands](src/shell/components/CommandPalette.tsx) for decisions, tools, settings and workspaces |
 | `components/chat/{ProviderModelPicker,ModelPickerContent,ModelListRow,ProviderInstanceIcon}.tsx`, `components/Icons.tsx`, `components/ui/combobox.tsx` | [Model picker](src/shell/components/chat/ProviderModelPicker.tsx), provider marks and keyboard selection |
 | `components/DiffPanel.tsx`, `components/DiffPanelShell.tsx`, `components/RightPanelSheet.tsx`, `components/preview/RightPanelResizeHandle.tsx` | Account comparison and inspector with desktop resizing and mobile overlay |
@@ -211,6 +378,6 @@ The web shell adapts work from T3 Tools Inc. at `0cf50e1d02a3db09b082ab58bdf5799
 | `apps/server/src/provider/{CodexCliAuth,ClaudeAuth}.ts` | [Codex login](src/server/codex-login.ts) uses a short-lived app server. [Local CLI support](src/server/cli.ts) uses the installed tools for status, terminal login and layout generation |
 | `components/ui` | [Shared controls](src/shell/components/ui) including menu, select, tooltip, popover, preview card, switch, toggle, input groups, alert dialog, badges, tables and empty states. Adapted files carry their source path and revision |
 
-What If supplies the financial engine, scenario controls and record bindings. The web shell omits desktop window controls, the embedded terminal and Git integrations.
+Daykeel supplies the financial engine, scenario controls and record bindings. The web shell omits desktop window controls, the embedded terminal and Git integrations.
 
 Inter is bundled through Fontsource under the SIL Open Font License. Icons come from Lucide. See [package notices](public/licenses).
