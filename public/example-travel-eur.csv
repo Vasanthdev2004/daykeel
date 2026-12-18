@@ -1,0 +1,3 @@
+Date,Description,Amount,Currency,Type,Status
+2025-03-11,Transfer from checking,360.00,EUR,transfer,settled
+2025-03-18,Transit card,-10.00,EUR,expense,settled

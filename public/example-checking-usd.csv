@@ -1,0 +1,6 @@
+Date,Description,Amount,Currency,Type,Status
+2025-03-01,Salary,1500.00,USD,income,settled
+2025-03-05,Apartment rent,-450.00,USD,bill,settled
+2025-03-10,Transfer to travel account,-400.00,USD,transfer,settled
+2025-03-17,Groceries,-56.75,USD,expense,settled
+2025-03-24,Rail pass,-35.00,EUR,expense,planned
