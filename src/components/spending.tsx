@@ -1,0 +1,549 @@
+/* Monthly bars adapted from Thesys packages/libraries/dashboard/src/components/
+ * shared/RankedList/RankedList.tsx @ ddaec48. T3 Tools Inc. usage/UsageShareBar,
+ * settings and dialogs @ 0cf50e1. MIT, see LICENSE.visuals and LICENSE.shell. */
+"use client";
+import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { formatAmount } from "@/lib/currencies";
+import {
+  merchantKey,
+  spendingReport,
+  type CategoryRule,
+  type SpendingFilter,
+} from "@/lib/spending";
+import { dateLabel, dayNumber, type Transaction } from "@/lib/transactions";
+import { UsageShareBar } from "@/shell/components/usage/UsageShareBar";
+import { SettingsSection } from "@/shell/components/settings/settingsLayout";
+import { Button } from "@/shell/components/ui/button";
+import { ChoiceSelect } from "@/shell/components/ui/choices";
+import { Card } from "@/shell/components/ui/card";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPopup,
+  DialogTitle,
+} from "@/shell/components/ui/dialog";
+import { Input } from "@/shell/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shell/components/ui/table";
+import { useWork } from "./context";
+import { Metric } from "./personal";
+
+type Report = ReturnType<typeof spendingReport>;
+type RuleDraft = CategoryRule & { original?: CategoryRule };
+
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const monthName = (month: string) =>
+  monthFormat.format(new Date(month + "-01"));
+const countText = (count: number) =>
+  count + (count === 1 ? " charge" : " charges");
+const money = (amount: bigint | null, currency: string) =>
+  amount === null ? "Rate needed" : formatAmount(amount, currency);
+function native(amount: bigint, currency: string) {
+  const text = formatAmount(amount, currency);
+  return text.includes(currency) ? text : text + " " + currency;
+}
+
+function MonthlyTrend({
+  report,
+  select,
+}: {
+  report: Report;
+  select: (month?: string) => void;
+}) {
+  const {
+    l: { accountCurrency },
+  } = useWork();
+  const max = Math.max(
+    0,
+    ...report.months.flatMap((item) =>
+      item.total === null ? [] : [Number(item.total)],
+    ),
+  );
+  return (
+    <section className="decision-dashboard-rank-panel space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">Monthly spending</h3>
+        {report.month && (
+          <Button size="compact" variant="outline" onClick={() => select()}>
+            All months
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Select a month to see its breakdown. Changes compare consecutive months
+        with recorded charges.
+      </p>
+      <ol className="decision-dashboard-rank max-h-64 overflow-auto">
+        {report.months.map(({ month, total, delta }) => {
+          return (
+            <li key={month} className="decision-dashboard-rank-row">
+              <Button
+                className="w-full flex-col items-stretch gap-1.5 px-2 py-2 text-xs sm:text-xs aria-pressed:bg-muted"
+                size="multiline"
+                variant="ghost"
+                aria-pressed={month === report.month}
+                onClick={() =>
+                  select(month === report.month ? undefined : month)
+                }
+              >
+                <span className="decision-dashboard-rank-top flex flex-wrap items-baseline justify-between gap-x-3 tabular-nums">
+                  <span>{monthName(month)}</span>
+                  <span className="flex flex-wrap justify-end gap-x-3 wrap-anywhere">
+                    {delta !== null && (
+                      <span className="font-normal text-muted-foreground">
+                        <span className="sr-only">Change </span>
+                        {delta === 0n
+                          ? "Unchanged"
+                          : (delta > 0n ? "+" : "") +
+                            formatAmount(delta, accountCurrency)}
+                      </span>
+                    )}
+                    <span>{money(total, accountCurrency)}</span>
+                  </span>
+                </span>
+                {total !== null && (
+                  <span className="decision-dashboard-rank-track h-1.5 rounded-full bg-foreground/10">
+                    <span
+                      className="decision-dashboard-rank-fill block h-full rounded-full bg-(--gold)"
+                      style={{
+                        width: (max ? (Number(total) / max) * 100 : 0) + "%",
+                      }}
+                    />
+                  </span>
+                )}
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function RuleEditor({
+  draft,
+  matches,
+  close,
+}: {
+  draft: RuleDraft;
+  matches: Report["matches"];
+  close: () => void;
+}) {
+  const { l, setLedger, accountName, notify } = useWork();
+  const rules = l.categoryRules ?? [];
+  const [merchant, setMerchant] = useState(draft.merchant);
+  const [category, setCategory] = useState(draft.category);
+  const key = merchantKey(merchant);
+  const duplicate = rules.some(
+    (rule) => rule !== draft.original && merchantKey(rule.merchant) === key,
+  );
+  const full = !draft.original && rules.length >= 100;
+  const valid = !!key && !!category.trim() && !duplicate && !full;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogPopup className="max-w-md overflow-y-auto">
+        <DialogHeader className="pr-12">
+          <DialogTitle>
+            {draft.original ? "Edit category rule" : "Add category rule"}
+          </DialogTitle>
+          <DialogDescription>
+            Match the full merchant name in {accountName}, ignoring
+            capitalization and extra spaces. This also applies to future
+            charges.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!valid) return;
+            const next = {
+              merchant: merchant.trim(),
+              category: category.trim(),
+            };
+            setLedger({
+              categoryRules: draft.original
+                ? rules.map((rule) => (rule === draft.original ? next : rule))
+                : [...rules, next],
+            });
+            notify("Category rule saved.");
+            close();
+          }}
+        >
+          <div className="grid gap-3 px-6 pb-5 text-sm">
+            <label className="grid gap-1.5">
+              Merchant name
+              <Input
+                required
+                maxLength={80}
+                value={merchant}
+                placeholder="Merchant as shown on the statement"
+                onChange={(event) => setMerchant(event.target.value)}
+                aria-invalid={duplicate}
+              />
+            </label>
+            <label className="grid gap-1.5">
+              Category
+              <Input
+                required
+                maxLength={40}
+                value={category}
+                placeholder="Groceries"
+                onChange={(event) => setCategory(event.target.value)}
+              />
+            </label>
+            <p role="status" className="text-xs text-muted-foreground">
+              {full
+                ? "You’ve reached the limit of 100 rules for this account."
+                : duplicate
+                  ? "A rule already exists for this merchant. Edit the saved rule instead."
+                  : "Matches " +
+                    countText(matches.get(key) ?? 0) +
+                    " in this account."}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost-muted" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!valid}>
+              Save rule
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function MerchantRows({
+  report,
+  edit,
+}: {
+  report: Report;
+  edit: (draft: RuleDraft) => void;
+}) {
+  const { l, manage } = useWork();
+  const [open, setOpen] = useState("");
+  const source = (entry: Transaction) => (
+    <Button
+      key={entry.id}
+      size="multiline"
+      variant="ghost-muted"
+      onClick={() => manage(entry.id)}
+      className="w-full justify-between gap-2 px-1 text-left text-xs sm:text-xs"
+    >
+      <span>
+        {dateLabel(dayNumber(entry.date), true)} · {entry.status}
+      </span>
+      <span className="text-right wrap-anywhere">
+        {native(-entry.amount, entry.currency)}
+      </span>
+      <Pencil aria-hidden className="size-3" />
+    </Button>
+  );
+  return (
+    <div className="[&>[data-slot=table-container]]:max-h-80">
+      <Table
+        aria-label="Spending by merchant"
+        className="table-fixed tabular-nums"
+      >
+        <TableHeader className="sticky top-0 z-1 bg-card">
+          <TableRow>
+            <TableHead scope="col">Merchant</TableHead>
+            <TableHead
+              scope="col"
+              className="hidden text-right @min-[28rem]:table-cell"
+            >
+              Original amount
+            </TableHead>
+            <TableHead
+              scope="col"
+              className="w-[40%] text-right @min-[28rem]:w-[26%]"
+            >
+              {l.accountCurrency}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {report.merchants.map((item) => {
+            const original = l.categoryRules?.find(
+              (rule) => merchantKey(rule.merchant) === item.key,
+            );
+            const amounts = item.native.map(({ amount, currency }) => (
+              <div key={currency}>{native(amount, currency)}</div>
+            ));
+            return [
+              <TableRow key={item.key}>
+                <TableCell className="whitespace-normal wrap-anywhere">
+                  <button
+                    type="button"
+                    aria-expanded={open === item.key}
+                    className="cursor-pointer text-left text-sm font-medium hover:underline focus-visible:outline-ring"
+                    onClick={() => setOpen(open === item.key ? "" : item.key)}
+                  >
+                    {item.label}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      · {countText(item.entries.length)}
+                    </span>
+                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      aria-label={item.category + " · Categorize " + item.label}
+                      onClick={() =>
+                        edit(
+                          original
+                            ? { ...original, original }
+                            : { merchant: item.label, category: "" },
+                        )
+                      }
+                      className="cursor-pointer py-1 text-left text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+                    >
+                      {item.category}
+                    </button>
+                  </div>
+                </TableCell>
+                <TableCell className="hidden text-right whitespace-normal wrap-anywhere @min-[28rem]:table-cell">
+                  {amounts}
+                </TableCell>
+                <TableCell className="text-right font-medium whitespace-normal wrap-anywhere">
+                  {money(item.total, l.accountCurrency)}
+                  <div className="font-normal text-muted-foreground @min-[28rem]:hidden">
+                    {amounts}
+                  </div>
+                </TableCell>
+              </TableRow>,
+              open === item.key && (
+                <TableRow key={"entries-" + item.key}>
+                  <TableCell
+                    colSpan={3}
+                    className="bg-muted/40 whitespace-normal"
+                  >
+                    {item.entries.map(source)}
+                  </TableCell>
+                </TableRow>
+              ),
+            ];
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function AccountSpending() {
+  const { l, p, manage, setLedger, notify } = useWork();
+  const rules = l.categoryRules ?? [];
+  const [filter, setFilter] = useState<SpendingFilter>({});
+  const [draft, setDraft] = useState<RuleDraft>();
+  const report = spendingReport(l, { ...filter, skipped: p.personal?.skipped });
+  const format = (total: bigint | null) => money(total, l.accountCurrency);
+  return (
+    <Card
+      title="Spending analysis"
+      badge={l.accountCurrency}
+      className="@container"
+      actions={
+        <Button size="compact" variant="outline" onClick={() => manage("list")}>
+          Transactions
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <ChoiceSelect
+            compact
+            label="Spending type"
+            value={filter.kind ?? "all"}
+            onChange={(kind) =>
+              setFilter({ ...filter, kind, month: undefined })
+            }
+            items={[
+              { value: "all", label: "All charges" },
+              { value: "subscription", label: "Subscriptions" },
+              { value: "bill", label: "Bills" },
+              { value: "expense", label: "Other expenses" },
+            ]}
+          />
+          <ChoiceSelect
+            compact
+            label="Spending status"
+            value={filter.status ?? "all"}
+            onChange={(status) =>
+              setFilter({ ...filter, status, month: undefined })
+            }
+            items={[
+              { value: "all", label: "All statuses" },
+              { value: "settled", label: "Settled" },
+              { value: "planned", label: "Planned" },
+            ]}
+          />
+        </div>
+        {report.rows.length > 0 ? (
+          <>
+            <dl
+              aria-live="polite"
+              className="decision-dashboard-kv grid grid-cols-2 gap-3 @min-[25rem]:grid-cols-3"
+            >
+              <Metric
+                label={report.month ? monthName(report.month) : "All months"}
+                value={format(report.total)}
+              />
+              <Metric label="Settled" value={format(report.settled)} />
+              <Metric label="Planned" value={format(report.planned)} />
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              {countText(report.rows.length)} · Excludes transfers, skipped
+              renewals and hypothetical purchases.
+            </p>
+            <MonthlyTrend
+              report={report}
+              select={(month) => setFilter({ ...filter, month })}
+            />
+            <UsageShareBar
+              label="Spending by category"
+              segments={report.categories}
+              format={format}
+            />
+            <div>
+              <h3 className="text-sm font-medium">Original currencies</h3>
+              <dl className="mt-2 max-h-40 space-y-1 overflow-auto text-xs tabular-nums">
+                {report.currencies.map((item) => (
+                  <div
+                    key={item.currency}
+                    className="flex flex-wrap items-baseline justify-between gap-x-2 wrap-anywhere"
+                  >
+                    <dt className="text-muted-foreground">
+                      {native(item.amount, item.currency)}
+                    </dt>
+                    <dd>
+                      {format(item.total)} · {l.accountCurrency}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div>
+              <h3 className="text-sm font-medium">Spending by merchant</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Select a merchant to inspect charges or a category to change its
+                rule.
+              </p>
+              <MerchantRows report={report} edit={setDraft} />
+            </div>
+          </>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {report.matches.size
+              ? "No charges match this selection."
+              : "Add an expense or import a statement to see spending trends."}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {report.matches.size ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  onClick={() => setFilter({})}
+                >
+                  Clear filters
+                </Button>
+              ) : (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  onClick={() => manage("import")}
+                >
+                  Import statement
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        <SettingsSection
+          compact
+          variant={rules.length ? "grouped" : "plain"}
+          title="Category rules"
+          description="Rules apply to existing and future charges in this account. Source transactions stay unchanged."
+          headerAction={
+            <Button
+              size="compact"
+              variant="outline"
+              onClick={() => setDraft({ merchant: "", category: "" })}
+            >
+              <Plus />
+              Add rule
+            </Button>
+          }
+        >
+          <div className="max-h-60 divide-y overflow-auto">
+            {rules.map((rule) => {
+              const key = merchantKey(rule.merchant);
+              return (
+                <div key={key} className="flex items-center gap-2 px-3 py-2">
+                  <div className="min-w-0 grow text-sm wrap-anywhere">
+                    <div>
+                      {rule.merchant} → {rule.category}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {countText(report.matches.get(key) ?? 0)}
+                    </div>
+                  </div>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    aria-label={"Edit rule for " + rule.merchant}
+                    onClick={() => setDraft({ ...rule, original: rule })}
+                  >
+                    <Pencil />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-destructive"
+                    aria-label={"Delete rule for " + rule.merchant}
+                    onClick={() => {
+                      setLedger({
+                        categoryRules: rules.filter((item) => item !== rule),
+                      });
+                      notify("Category rule removed.");
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </SettingsSection>
+        {draft && (
+          <RuleEditor
+            draft={draft}
+            matches={report.matches}
+            close={() => setDraft(undefined)}
+          />
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export function SpendingInsights() {
+  const { l } = useWork();
+  return <AccountSpending key={l.accountId ?? "primary"} />;
+}
