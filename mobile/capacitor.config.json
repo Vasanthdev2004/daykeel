@@ -1,0 +1,23 @@
+{
+  "appId": "app.whatif.studio",
+  "appName": "Daykeel",
+  "webDir": "www",
+  "backgroundColor": "#171717",
+  "loggingBehavior": "none",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "errorPath": "unavailable.html",
+    "cleartext": false
+  },
+  "android": {
+    "minWebViewVersion": 112,
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "webContentsDebuggingEnabled": false,
+    "contentInset": "never"
+  }
+}

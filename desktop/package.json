@@ -1,0 +1,67 @@
+{
+  "name": "what-if-desktop",
+  "productName": "Daykeel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Daykeel cash flow planner with a local financial ledger",
+  "author": "Daykeel",
+  "main": "main.cjs",
+  "scripts": {
+    "prepareWeb": "node stage.cjs",
+    "start": "npm run prepareWeb && node launch.cjs",
+    "package:win": "npm run prepareWeb && npm run package:win:staged",
+    "package:win:staged": "electron-builder --win portable --x64 --publish never",
+    "package:mac": "npm run prepareWeb && electron-builder --mac dmg --publish never",
+    "smoke": "npm run prepareWeb && npm run smoke:staged",
+    "smoke:staged": "electron-builder --config verify.cjs --dir --publish never && node smoke.cjs",
+    "test": "npm run prepareWeb && node --test guard.test.cjs pairing.test.cjs && node smoke.cjs --dev",
+    "test:pairing": "node --test pairing.test.cjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "3.4.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.whatif.studio",
+    "productName": "Daykeel",
+    "copyright": "Copyright © 2026 Daykeel",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "companion.cjs",
+      "pairing-bridge.cjs"
+    ],
+    "afterPack": "./pack.cjs",
+    "compression": "normal",
+    "npmRebuild": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "win": {
+      "icon": "stage/public/icons/icon-512.png",
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Daykeel-Windows-${arch}.exe"
+    },
+    "mac": {
+      "icon": "stage/public/icons/icon-512.png",
+      "target": "dmg",
+      "category": "public.app-category.finance",
+      "artifactName": "Daykeel-macOS-${arch}.${ext}",
+      "hardenedRuntime": true
+    }
+  },
+  "dependencies": {
+    "selfsigned": "5.5.0"
+  }
+}
