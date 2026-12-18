@@ -11,6 +11,7 @@ import { codexSignedIn, streamCliLayout } from "../../../server/cli";
 import { isCli, providerIds } from "../../../lib/providers";
 import { z } from "zod";
 import { allowedFor, prompt, validate } from "../../../lib/layout-language";
+import { maxLayoutLength } from "../../../lib/dashboard-catalog";
 
 const input = z
   .object({
@@ -21,7 +22,8 @@ const input = z
       })
       .optional(),
     question: z.string().min(1).max(500),
-    previous: z.string().max(1800).optional(),
+    dashboardOnly: z.literal(true).optional(),
+    previous: z.string().max(maxLayoutLength).optional(),
     account: z.literal("personal").optional(),
     dates: z
       .object({
@@ -41,12 +43,13 @@ export async function POST(request: Request) {
     if (!request.headers.get("content-type")?.startsWith("application/json"))
       return new Response(null, { status: 415 });
     const data = input.safeParse(await request.json().catch(() => null));
-    if (
-      !data.success ||
-      (data.data.previous !== undefined && !validate(data.data.previous))
-    )
-      return new Response(null, { status: 400 });
-    const { previous, question, dates, selection } = data.data;
+    if (!data.success) return new Response(null, { status: 400 });
+    const { question, dates, selection, dashboardOnly } = data.data;
+    const previous =
+      data.data.previous === undefined
+        ? undefined
+        : validate(data.data.previous);
+    if (previous === null) return new Response(null, { status: 400 });
     if (
       selection &&
       (selection.model !== model || selection.provider !== provider)
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
     const personal = !!data.data.account;
     if (personal === !!dates || (previous && !allowedFor(previous, personal)))
       return new Response(null, { status: 400 });
-    const system = prompt(previous, personal);
+    const system = prompt(previous, personal, dashboardOnly);
     const user = JSON.stringify({ question, dates });
     if (isCli(provider)) {
       const signal = AbortSignal.any([

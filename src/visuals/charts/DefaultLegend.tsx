@@ -14,15 +14,31 @@ export function DefaultLegend({
   onItemClick: (key: string) => void;
 }) {
   return (
-    <div className="decision-chart-legend flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <div className="decision-chart-legend flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @max-[440px]:gap-x-2">
       {items.map((item) => {
         const isHidden = hiddenSeries.has(item.key);
+        const dash =
+          item.key === "Original"
+            ? "5 4"
+            : item.key === "Reserve"
+              ? "4 4"
+              : undefined;
         const content = (
           <>
-            <span
-              className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: item.color }}
-            />
+            <svg
+              aria-hidden
+              width="16"
+              height="8"
+              className="shrink-0"
+              opacity={isHidden ? 0.4 : 1}
+            >
+              <path
+                d="M0 4H16"
+                stroke={item.color}
+                strokeWidth={dash ? 1.5 : 2}
+                strokeDasharray={dash}
+              />
+            </svg>
             {item.label}
           </>
         );
@@ -38,7 +54,7 @@ export function DefaultLegend({
             key={item.key}
             tone="muted"
             aria-pressed={!isHidden}
-            className="decision-chart-legend-item min-h-6 gap-1.5 rounded-sm font-normal aria-[pressed=false]:line-through aria-[pressed=false]:opacity-60"
+            className="decision-chart-legend-item min-h-6 gap-1.5 rounded-sm font-normal aria-[pressed=false]:line-through"
             title={
               (isHidden ? "Show " : "Hide ") + item.key.toLowerCase() + " line"
             }

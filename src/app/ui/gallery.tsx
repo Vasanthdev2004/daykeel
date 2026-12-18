@@ -101,7 +101,7 @@ export function ComponentGallery() {
       <main className="mx-auto max-w-3xl space-y-7 px-4 py-8 sm:px-8">
         <header className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-lg font-semibold">What If components</h1>
+            <h1 className="text-lg font-semibold">Daykeel components</h1>
             <p className="text-sm text-muted-foreground">
               Shared controls, charts and decision cards
             </p>

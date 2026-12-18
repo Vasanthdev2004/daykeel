@@ -1,4 +1,6 @@
 import { sseLineIterator } from "./sseLines";
+import { post } from "./transport";
+import { maxLayoutLength, previousLayout } from "./dashboard-catalog";
 import type { Selection } from "./providers";
 import type { Decision } from "./tools";
 
@@ -10,21 +12,40 @@ export async function generate(
   signal: AbortSignal,
   selection?: Selection,
   onProgress?: (partial: string) => void,
+  dashboardOnly = false,
 ) {
   const { purchase, invoice, locked } = t.plan;
-  const response = await fetch("/api/generate", {
+  const response = await post("/api/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-What-If": "1" },
     body: JSON.stringify({
       selection,
       question,
+      dashboardOnly: dashboardOnly || undefined,
       ...(t.plan.personal
         ? { account: "personal" }
         : { dates: { purchase, invoice, locked } }),
-      previous: t.generated ? t.code : undefined,
+      previous: previousLayout(t),
     }),
     signal,
   });
+  return readGeneration(
+    response,
+    signal,
+    selection,
+    onProgress,
+    maxLayoutLength,
+  );
+}
+
+export async function readGeneration(
+  response: Response,
+  signal: AbortSignal,
+  selection: Selection | undefined,
+  onProgress: ((partial: string) => void) | undefined,
+  limit: number,
+  agent = false,
+) {
   function fail(status: number): never {
     const messages: Record<number, string> = {
       400: "The provider rejected the request. Check the model in Settings.",
@@ -35,7 +56,9 @@ export async function generate(
       403: "Access denied. Check your provider and model permissions.",
       404: "That model wasn’t found. Choose another in Settings → Providers.",
       409: "The active provider changed in another tab. Reload before sending.",
-      422: "The model returned an invalid layout. Your previous view is safe.",
+      422: agent
+        ? "The agent returned an invalid response. No changes were made."
+        : "The model returned an invalid layout. Your previous view is safe.",
       429: "The provider reached a usage limit. Try again later.",
     };
     throw new GenerationError(
@@ -60,7 +83,7 @@ export async function generate(
     if (choice?.finish_reason && choice.finish_reason !== "stop") fail(502);
     const content = choice?.delta?.content;
     if (content == null || content === "") continue;
-    if (typeof content !== "string" || output.length + content.length > 1800)
+    if (typeof content !== "string" || output.length + content.length > limit)
       fail(422);
     output += content;
     onProgress?.(output);

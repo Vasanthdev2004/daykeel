@@ -1,4 +1,5 @@
 import { validate } from "../lib/layout-language";
+import { maxLayoutLength } from "../lib/dashboard-catalog";
 
 type Produce = (
   signal: AbortSignal,
@@ -11,6 +12,21 @@ export function streamLayout(
   signal: AbortSignal,
   previous: string | undefined,
   produce: Produce,
+) {
+  return validatedStream(
+    signal,
+    produce,
+    maxLayoutLength,
+    (output) => !!validate(output, previous),
+  );
+}
+
+export type TextStream = (signal: AbortSignal, produce: Produce) => Response;
+export function validatedStream(
+  signal: AbortSignal,
+  produce: Produce,
+  limit: number,
+  accept: (text: string) => boolean,
 ) {
   const cancel = new AbortController();
   const active = AbortSignal.any([signal, cancel.signal]);
@@ -26,16 +42,16 @@ export function streamLayout(
         await produce(active, (content) => {
           active.throwIfAborted();
           if (!content) return;
-          if (output.length + content.length > 1800) {
+          if (output.length + content.length > limit) {
             invalid = true;
-            throw Error("Oversized layout");
+            throw Error("Oversized response");
           }
           output += content;
           send(JSON.stringify({ choices: [{ delta: { content } }] }));
         });
         active.throwIfAborted();
-        invalid = !validate(output, previous);
-        if (invalid) throw Error("Invalid layout");
+        invalid = !accept(output);
+        if (invalid) throw Error("Invalid response");
         send("[DONE]");
       } catch {
         if (!cancel.signal.aborted)

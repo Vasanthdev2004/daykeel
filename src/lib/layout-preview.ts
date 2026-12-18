@@ -1,5 +1,6 @@
 import { autoClose } from "../../vendor/layout/core";
-import { blocks, inspectLayout, program, validate } from "./layout-language";
+import { isDashboard, maxLayoutLength } from "./dashboard-catalog";
+import { blocks, inspectLayout, validate } from "./layout-language";
 
 const assignments = Object.entries(blocks).map(
   ([key, call]) => key + "=" + call,
@@ -15,7 +16,7 @@ export function previewLayout(
   partial: string,
   previous?: string,
 ): string | null {
-  if (!partial || partial.length > 1800) return null;
+  if (!partial || partial.length > maxLayoutLength) return null;
   let code = partial.trimStart();
   const fence = /^```(?:[a-z][a-z0-9_-]{0,31})?[ \t]*\r?\n/i;
   if (fence.test(code)) {
@@ -32,6 +33,9 @@ export function previewLayout(
       (!tail.includes("(") && !tail.endsWith("=null")))
   ) {
     if (
+      !isDashboard(code) &&
+      !code.match(/\bboard\b/) &&
+      !(previous && isDashboard(previous)) &&
       !assignments.some((line) => line.startsWith(tail)) &&
       !(previous && deletions.some((line) => line.startsWith(tail)))
     )
@@ -39,15 +43,12 @@ export function previewLayout(
     code = code.slice(0, start);
   }
 
-  if (!/^\s*root\s*=/m.test(code) || (previous && !validate(previous)))
+  if (
+    (!/^\s*root\s*=/m.test(code) && !(previous && isDashboard(previous))) ||
+    (previous && !validate(previous))
+  )
     return null;
   const layout = inspectLayout(code, previous);
   if (!layout?.resolved.includes("verdict")) return null;
-  const present = layout.resolved;
-  // A client request must never appear before its corresponding split editor.
-  return program(
-    present.includes("split")
-      ? present
-      : present.filter((key) => key !== "draft"),
-  );
+  return layout.code;
 }

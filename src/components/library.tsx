@@ -1,10 +1,13 @@
 "use client";
 
-/* Saved-view form adapted from apps/web/src/components/SavedViewsMenu.tsx
+/* Adapted from apps/web/src/components/SavedViewsMenu.tsx and settings/ThemeImportDialog.tsx
  * @ 0cf50e1. MIT, see LICENSE.shell. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Download,
+  Upload,
+  FileJson,
+  LoaderCircle,
   Copy,
   Trash2,
   BookmarkPlus,
@@ -24,7 +27,14 @@ import { Label } from "@/shell/components/ui/label";
 import { Switch } from "@/shell/components/ui/switch";
 import { SettingsGroup } from "@/shell/components/settings/SettingsGroup";
 import { useWork } from "./context";
-import { parseTemplate, templateText, type Template } from "../lib/history";
+import {
+  parseTemplate,
+  templateText,
+  templateLimit,
+  type Template,
+} from "../lib/history";
+import { chartLabels, seriesLabels } from "../lib/dashboard-catalog";
+import type { Dataset } from "../lib/dashboard-data";
 import {
   backupText,
   readBackup,
@@ -33,6 +43,7 @@ import {
   startFromTemplate,
 } from "../lib/library";
 import { accounts } from "../lib/accounts";
+import { deviceShare } from "@/lib/transport";
 import { inspectLayout, type Block } from "../lib/layout-language";
 import { type Store } from "../lib/tools";
 
@@ -43,6 +54,7 @@ const names: Record<Block, string> = {
   options: "Options",
   split: "Split",
   price: "Price",
+  counter: "Counteroffer",
   proof: "Proof",
   draft: "Draft",
   ledger: "Ledger",
@@ -56,8 +68,26 @@ const names: Record<Block, string> = {
   history: "History",
 };
 function controls(code: string, focus?: Template["focus"]) {
-  return inspectLayout(code)
-    ?.names.filter((k) => k !== "change")
+  const parsed = inspectLayout(code);
+  if (parsed?.widgets.size) {
+    const labels = [...parsed.widgets.values()].map(({ name, values }) =>
+      name === "Chart"
+        ? seriesLabels[values[0] as Dataset] +
+          " (" +
+          chartLabels[values[1] as keyof typeof chartLabels] +
+          ")"
+        : name === "Form"
+          ? "Scenario form"
+          : name === "Metric"
+            ? "Metrics"
+            : name === "FilterBar"
+              ? "Filters"
+              : null,
+    );
+    return ["Dashboard", ...new Set(labels.filter(Boolean))].join(" · ");
+  }
+  return parsed?.names
+    .filter((k) => k !== "change")
     .map((k) =>
       k === "planner" && focus
         ? {
@@ -72,6 +102,13 @@ function controls(code: string, focus?: Template["focus"]) {
     .join(" · ");
 }
 function download(text: string, file: string) {
+  const native = deviceShare(file, text);
+  if (native) {
+    void native.catch(() =>
+      window.alert("The export was cancelled or could not be shared."),
+    );
+    return;
+  }
   const url = URL.createObjectURL(
     new Blob([text], { type: "application/json" }),
   );
@@ -105,8 +142,8 @@ export function LibraryDialog({
           </DialogTitle>
           <DialogDescription>
             {backup
-              ? "A backup contains all accounts, statements, decisions, templates and notes in plain text. Store it privately. Provider credentials and device preferences are excluded."
-              : "Reuse these controls with a fresh plan. The exported template contains only the workspace type and layout."}
+              ? "Save all workspaces or restore a previous backup."
+              : "Start fresh with the same controls. Exports include only the workspace type and layout."}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 text-sm">
@@ -114,6 +151,92 @@ export function LibraryDialog({
         </div>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function JsonFilePicker({
+  id,
+  label,
+  reading,
+  onFile,
+}: {
+  id: string;
+  label: string;
+  reading: boolean;
+  onFile: (file: File) => Promise<void>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <div
+      className={
+        "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-3 transition-colors " +
+        (over ? "border-ring bg-accent/20" : "border-border/80 bg-muted/20")
+      }
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (reading || !event.dataTransfer.types.includes("Files")) return;
+        event.dataTransfer.dropEffect = "copy";
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        setOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        const file = event.dataTransfer.files[0];
+        if (file && !reading) void onFile(file);
+      }}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <FileJson
+          aria-hidden
+          className="hidden size-4 shrink-0 text-icon-muted sm:block"
+        />
+        <div>
+          <Label className="text-sm font-medium" htmlFor={id}>
+            {label}
+          </Label>
+          <p id={id + "-hint"} className="text-xs text-muted-foreground">
+            Drop a JSON file here
+          </p>
+        </div>
+      </div>
+      <input
+        id={id}
+        hidden
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        disabled={reading}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void onFile(file);
+        }}
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        aria-describedby={id + "-hint"}
+        disabled={reading}
+        onClick={() => input.current?.click()}
+      >
+        {reading ? (
+          <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <Upload />
+        )}
+        {reading ? "Reading…" : "Choose file"}
+      </Button>
+    </div>
   );
 }
 
@@ -125,27 +248,32 @@ function Backup({ onCommit, onClose }: Props) {
   const list = candidate ? accounts(candidate) : [];
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => download(backupText(book), "what-if-backup.json")}
-      >
-        <Download />
-        Export workspace backup
-      </Button>
+      <SettingsGroup>
+        <div className="space-y-1 px-3 py-2.5">
+          <h3 className="font-medium">Keep your backup private</h3>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            The JSON file includes accounts, statements, decisions, templates
+            and notes in plain text. It excludes provider credentials and device
+            preferences.
+          </p>
+        </div>
+        <div className="flex justify-end px-3 py-2.5">
+          <Button
+            variant={candidate ? "outline" : "default"}
+            size="sm"
+            onClick={() => download(backupText(book), "daykeel-backup.json")}
+          >
+            <Download />
+            Export workspace backup
+          </Button>
+        </div>
+      </SettingsGroup>
       <div className="space-y-2">
-        <Label htmlFor="backup-file">Restore from a backup</Label>
-        <Input
-          nativeInput
+        <JsonFilePicker
           id="backup-file"
-          type="file"
-          accept=".json,application/json"
-          disabled={reading}
-          onChange={async (e) => {
-            const input = e.currentTarget,
-              file = input.files?.[0];
-            if (!file) return;
-            input.value = "";
+          label="Restore from a backup"
+          reading={reading}
+          onFile={async (file) => {
             setCandidate(null);
             setError("");
             setReading(true);
@@ -156,7 +284,7 @@ function Backup({ onCommit, onClose }: Props) {
               setCandidate(next);
             } catch {
               setError(
-                "Choose a valid What If backup under 8 MB. No data was changed.",
+                "Choose a valid Daykeel backup under 8 MB. No data was changed.",
               );
             } finally {
               setReading(false);
@@ -164,7 +292,7 @@ function Backup({ onCommit, onClose }: Props) {
           }}
         />
         {error && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className="text-sm text-destructive-foreground">
             {error}
           </p>
         )}
@@ -191,7 +319,7 @@ function Backup({ onCommit, onClose }: Props) {
               session.
             </p>
           </div>
-          <div className="flex justify-end gap-2 p-3">
+          <div className="flex flex-wrap justify-end gap-2 p-3">
             <Button
               variant="outline"
               size="sm"
@@ -268,13 +396,14 @@ function Templates({ onCommit, onClose }: Props) {
         }}
       >
         <div className="flex flex-col gap-2">
-          <Label htmlFor="template-name">
+          <Label htmlFor="template-name" className="text-sm font-medium">
             {imported ? "Imported layout" : "Current layout"}
           </Label>
           <p className="text-xs text-muted-foreground">
             {code && controls(code, focus)}
           </p>
           <Input
+            size="sm"
             id="template-name"
             aria-label="Template name"
             placeholder="Template name"
@@ -283,15 +412,7 @@ function Templates({ onCommit, onClose }: Props) {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="submit"
-            size="sm"
-            disabled={reading || !code || !name.trim() || all.length >= 30}
-          >
-            <BookmarkPlus />
-            Save template
-          </Button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end max-[355px]:grid-cols-1">
           <Button
             variant="outline"
             size="sm"
@@ -301,7 +422,7 @@ function Templates({ onCommit, onClose }: Props) {
               code &&
               download(
                 templateText(code, personal, focus)!,
-                "what-if-template.json",
+                "daykeel-template.json",
               )
             }
           >
@@ -311,7 +432,7 @@ function Templates({ onCommit, onClose }: Props) {
           {imported && (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => {
                 setImported(null);
@@ -321,32 +442,34 @@ function Templates({ onCommit, onClose }: Props) {
               Cancel import
             </Button>
           )}
+          <Button
+            type="submit"
+            size="sm"
+            className="last:odd:col-span-full disabled:border-border/60 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none"
+            disabled={reading || !code || !name.trim() || all.length >= 30}
+          >
+            <BookmarkPlus />
+            Save template
+          </Button>
         </div>
         {all.length >= 30 && (
           <p>Remove a saved template to make room for another.</p>
         )}
       </form>
       <div className="space-y-2">
-        <Label htmlFor="template-file">
-          Import {personal ? "a Personal" : "a sample"} template
-        </Label>
-        <Input
-          nativeInput
+        <JsonFilePicker
           id="template-file"
-          type="file"
-          accept=".json,application/json"
-          disabled={reading}
-          onChange={async (e) => {
-            const input = e.currentTarget,
-              file = input.files?.[0];
-            if (!file) return;
-            input.value = "";
+          label={
+            personal ? "Import a Personal template" : "Import a sample template"
+          }
+          reading={reading}
+          onFile={async (file) => {
             setName("");
             setMessage("");
             setReading(true);
             try {
               const next =
-                file.size <= 2048
+                file.size <= templateLimit
                   ? parseTemplate(await file.text(), personal)
                   : null;
               setImported(next);
@@ -372,16 +495,16 @@ function Templates({ onCommit, onClose }: Props) {
       {!!list.length && (
         <SettingsGroup>
           {list.map((x, i) => (
-            <div className="flex items-center gap-1 px-2 py-1" key={i}>
+            <div className="flex items-center gap-1 px-1.5 py-1 pr-3" key={i}>
               <Button
                 variant="ghost"
                 size="multiline"
-                className="min-w-0 flex-1 justify-start text-left"
+                className="min-w-0 flex-1 justify-start p-1.5 text-left"
                 onClick={() => startTemplate(x)}
               >
                 <span className="min-w-0">
                   <span className="block truncate">{x.name}</span>
-                  <span className="text-xs font-normal text-muted-foreground">
+                  <span className="block truncate text-xs font-normal text-muted-foreground">
                     {controls(x.code, x.focus)}
                   </span>
                 </span>
@@ -392,7 +515,7 @@ function Templates({ onCommit, onClose }: Props) {
                 onClick={() =>
                   download(
                     templateText(x.code, x.personal, x.focus)!,
-                    "what-if-template.json",
+                    "daykeel-template.json",
                   )
                 }
               >
@@ -410,10 +533,10 @@ function Templates({ onCommit, onClose }: Props) {
           ))}
         </SettingsGroup>
       )}
-      <div className="space-y-2 border-t border-border/60 pt-4">
+      <div className="space-y-3 border-t border-border/60 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-medium">Share a summary</h3>
-          <Label>
+          <Label className="text-sm font-normal text-muted-foreground">
             Include amounts
             <Switch
               checked={amounts}
@@ -422,9 +545,12 @@ function Templates({ onCommit, onClose }: Props) {
             />
           </Label>
         </div>
-        <p className="text-xs text-muted-foreground">{summary}</p>
+        <p className="rounded-xl border border-border/60 bg-card/40 px-3 py-2.5 text-sm leading-relaxed tabular-nums select-text">
+          {summary}
+        </p>
         <Button
           variant="outline"
+          className="ml-auto flex"
           size="sm"
           onClick={async () => {
             try {

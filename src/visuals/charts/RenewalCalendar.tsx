@@ -67,11 +67,9 @@ export function RenewalCalendar({
     onPick(next);
   };
   return (
-    <div className="decision-dashboard-cal min-w-0">
-      <div className="decision-dashboard-cal-head mb-1 flex items-center gap-2">
-        <span className="decision-dashboard-cal-title grow text-sm font-medium">
-          {title}
-        </span>
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center gap-2">
+        <span className="grow text-sm font-medium">{title}</span>
         <Button
           size="icon-sm"
           variant="ghost-muted"
@@ -92,7 +90,7 @@ export function RenewalCalendar({
         </Button>
       </div>
       <div
-        className="decision-dashboard-cal-grid grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums"
+        className="grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums"
         role="group"
         aria-label={title}
         ref={grid}
@@ -112,7 +110,7 @@ export function RenewalCalendar({
             <button
               type="button"
               key={day}
-              className="decision-dashboard-cal-day relative h-8 cursor-pointer rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring data-due:bg-foreground/10 data-due:font-semibold data-due:text-foreground data-today:ring-1 data-today:ring-inset data-today:ring-ring aria-pressed:bg-primary! aria-pressed:text-primary-foreground!"
+              className="relative h-8 cursor-pointer rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-due:bg-info/10 data-due:font-medium data-due:text-info-foreground data-today:ring-1 data-today:ring-inset data-today:ring-ring aria-pressed:bg-primary! aria-pressed:text-primary-foreground! pointer-coarse:h-9"
               data-day={day}
               data-today={day === today ? "" : undefined}
               data-due={n ? "" : undefined}
@@ -130,8 +128,12 @@ export function RenewalCalendar({
               {n > 0 && (
                 <span
                   aria-hidden
-                  className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current"
-                />
+                  className="absolute bottom-1 left-1/2 flex -translate-x-1/2 gap-0.5"
+                >
+                  {Array.from({ length: Math.min(3, n) }, (_, i) => (
+                    <span key={i} className="size-1 rounded-full bg-current" />
+                  ))}
+                </span>
               )}
             </button>
           );
