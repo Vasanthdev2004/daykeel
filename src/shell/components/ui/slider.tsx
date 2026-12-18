@@ -1,4 +1,5 @@
-/* Adapted from Thesys packages/libraries/intelligent-ui/src/components/Slider @ ddaec48
+/* Adapted from Thesys packages/libraries/intelligent-ui/src/components/Slider
+ * and packages/libraries/dashboard/src/components/metrics/Goal @ ddaec48
  * and apps/web/src/index.css (.settings-slider) @ 0cf50e1.
  * MIT, see LICENSE.visuals and LICENSE.shell. */
 "use client";
@@ -16,6 +17,7 @@ export function Slider({
   max,
   step = 1,
   marker,
+  goal = false,
   format,
   onChange,
   onDragStart,
@@ -27,6 +29,7 @@ export function Slider({
   max: number;
   step?: number;
   marker?: SliderMark;
+  goal?: boolean;
   format: (value: number) => string;
   onChange: (value: number) => void;
   onDragStart?: () => void;
@@ -41,6 +44,9 @@ export function Slider({
   const offset = (at: number) => `calc(0.5rem + (100% - 1rem) * ${at})`;
   const target =
     marker && marker.value >= min && marker.value <= upper ? marker : null;
+  // The dashboard goal uses a second texture between the value and its
+  // target. Use the same thumb inset for both ends of that interval.
+  const gap = goal && target && value < target.value;
   const marks: SliderMark[] = [];
   if (!target || position(target.value) > 0.15)
     marks.push({ value: min, label: format(min) });
@@ -78,13 +84,35 @@ export function Slider({
         >
           <SliderPrimitive.Indicator className="h-full rounded-full bg-primary forced-colors:bg-[Highlight]" />
         </SliderPrimitive.Track>
+        {goal && target && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-2 h-1.5"
+          >
+            {gap && (
+              <span
+                className="absolute inset-y-0"
+                style={{
+                  left: position(value) * 100 + "%",
+                  width: (position(target.value) - position(value)) * 100 + "%",
+                  background:
+                    "repeating-linear-gradient(-55deg, transparent 0 2px, var(--red) 2px 4px)",
+                }}
+              />
+            )}
+            <span
+              className="absolute -inset-y-[3px] -ml-px w-0.5 rounded-sm bg-foreground"
+              style={{ left: position(target.value) * 100 + "%" }}
+            />
+          </span>
+        )}
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           aria-label={label}
           aria-valuetext={format(value)}
           className="size-4 rounded-full border-2 border-primary bg-background shadow-xs transition-[scale,box-shadow] duration-120 group-hover/slider:scale-[1.08] group-hover/slider:shadow-sm group-active/slider:scale-[0.94] has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background forced-colors:border-[ButtonText]"
         />
-        {target && (
+        {target && !goal && (
           <span
             aria-hidden
             className="pointer-events-none absolute bottom-1 h-1.5 w-px bg-muted-foreground"
@@ -92,25 +120,29 @@ export function Slider({
           />
         )}
       </SliderPrimitive.Control>
-      <div
-        data-slot="slider-marks"
-        className="relative -mt-0.5 h-4.5 text-[11px]/4.5 tabular-nums text-muted-foreground"
-        aria-hidden
-      >
-        {marks.map((mark) => {
-          const at = position(mark.value);
-          return (
-            <span
-              key={mark.value}
-              className="absolute top-0 -translate-x-1/2 whitespace-nowrap data-[edge=start]:-translate-x-2 data-[edge=end]:translate-x-[calc(-100%+0.5rem)]"
-              data-edge={at <= 0.04 ? "start" : at >= 0.96 ? "end" : undefined}
-              style={{ left: offset(at) }}
-            >
-              {mark.label}
-            </span>
-          );
-        })}
-      </div>
+      {!goal && (
+        <div
+          data-slot="slider-marks"
+          className="relative -mt-0.5 h-4.5 text-[11px]/4.5 tabular-nums text-muted-foreground"
+          aria-hidden
+        >
+          {marks.map((mark) => {
+            const at = position(mark.value);
+            return (
+              <span
+                key={mark.value}
+                className="absolute top-0 -translate-x-1/2 whitespace-nowrap data-[edge=start]:-translate-x-2 data-[edge=end]:translate-x-[calc(-100%+0.5rem)]"
+                data-edge={
+                  at <= 0.04 ? "start" : at >= 0.96 ? "end" : undefined
+                }
+                style={{ left: offset(at) }}
+              >
+                {mark.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
     </SliderPrimitive.Root>
   );
 }
