@@ -234,6 +234,13 @@ export function allowedFor(code: string, personal: boolean) {
   );
 }
 
+// The layout model returns this alone when the message is conversation, not a
+// request about the plan. The app then hands the question to finance chat.
+export const chatHandoff = "CHAT";
+export function isChatHandoff(output: string) {
+  return output.trim() === chatHandoff;
+}
+
 export function prompt(
   previous?: string,
   personal = false,
@@ -241,6 +248,13 @@ export function prompt(
 ) {
   return [
     "Compose a valid decision layout for Daykeel using the grammar below. Return only the program. Never include code fences, amounts, text or other calls.",
+    ...(dashboardOnly
+      ? []
+      : [
+          "Exception: if the message is a greeting, thanks, small talk, a question about you or the app, or a general money concept that is not about this plan, its dates, payments, purchases or ledger, return exactly " +
+            chatHandoff +
+            " and nothing else. The app answers it in chat. Any question about this plan or the user's own figures still gets a layout.",
+        ]),
     "For standard decisions use only a root and these fixed lines, exactly as written:",
     ...Object.entries(blocks)
       .filter(

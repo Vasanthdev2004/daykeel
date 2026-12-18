@@ -1,4 +1,4 @@
-import { validate } from "../lib/layout-language";
+import { isChatHandoff, validate } from "../lib/layout-language";
 import { maxLayoutLength } from "../lib/dashboard-catalog";
 
 type Produce = (
@@ -17,7 +17,7 @@ export function streamLayout(
     signal,
     produce,
     maxLayoutLength,
-    (output) => !!validate(output, previous),
+    (output) => isChatHandoff(output) || !!validate(output, previous),
   );
 }
 

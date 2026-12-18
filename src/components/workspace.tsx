@@ -106,6 +106,7 @@ import {
   validate,
   allowedFor,
   blocks,
+  isChatHandoff,
   type View,
 } from "../lib/layout-language";
 import { forecast } from "../lib/forecast";
@@ -673,6 +674,7 @@ function WorkspaceView({
     notify("");
     setGenerationError(null);
     const controller = new AbortController();
+    let chatting = inChat;
     request.current = controller;
     try {
       setGeneration({ received: false, preview: null });
@@ -710,6 +712,17 @@ function WorkspaceView({
         dashboardOnly,
       );
       if (request.current !== controller || controller.signal.aborted) return;
+      // Greetings and general questions get a reply in chat, not a layout.
+      // The plan, its question and its saved answer stay as they were.
+      if (isChatHandoff(response)) {
+        setGeneration({ received: false, preview: null });
+        chatting = true;
+        chat.open();
+        await chat.ask(q, controller.signal);
+        if (request.current === controller && !controller.signal.aborted)
+          setQuestion((current) => (current.trim() === q ? "" : current));
+        return;
+      }
       const next = ask(t, q, response, l);
       if (dashboardOnly && next && !isDashboard(next.code)) {
         throw new GenerationError(
@@ -744,7 +757,7 @@ function WorkspaceView({
           message:
             e instanceof GenerationError
               ? e.message
-              : inChat
+              : chatting
                 ? "Couldn’t finish the reply. Your conversation and plan are unchanged."
                 : "Couldn’t generate a layout. Your previous view is safe.",
         });
