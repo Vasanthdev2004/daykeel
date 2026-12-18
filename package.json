@@ -1,5 +1,5 @@
 {
-  "name": "what-if",
+  "name": "daykeel",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -7,7 +7,15 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
-    "build": "next build",
+    "build": "npm run build:offline && next build",
+    "icons": "node scripts/icons.mjs",
+    "build:offline": "node scripts/build-client.mjs offline",
+    "build:desktop": "node scripts/build-desktop.mjs",
+    "build:mobile": "node scripts/build-client.mjs mobile",
+    "build:windows": "npm run build:desktop && npm --prefix desktop run package:win",
+    "build:mac": "npm run build:desktop && npm --prefix desktop run package:mac",
+    "build:android": "npm run build:mobile && npm --prefix mobile run build:android",
+    "build:ios": "npm run build:mobile && npm --prefix mobile run build:ios",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -18,11 +26,14 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/inter": "^5.3.2",
+    "@number-flow/react": "0.6.2",
     "class-variance-authority": "^0.7.1",
     "d3-scale": "^4.0.3",
     "d3-shape": "^3.2.1",
     "lucide-react": "^0.562.0",
+    "motion": "15.0.3",
     "next": "16.5.3",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "^3.7.3",
@@ -43,6 +54,7 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^5",
+    "vite": "8.4.4",
     "vitest": "^4.1.11"
   }
 }

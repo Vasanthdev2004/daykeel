@@ -19,6 +19,7 @@
       }
     ],
     "paths": {
+      "@runtime": ["./platform/offline.ts"],
       "@/*": ["./src/*"]
     }
   },
@@ -30,5 +31,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "mobile", "desktop", "build", "public/offline"]
 }
