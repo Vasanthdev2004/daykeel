@@ -34,6 +34,7 @@ import { PromptInputTextarea, PromptSuggestions } from "./PromptInput";
 import { Kbd } from "../ui/kbd";
 import { useRef } from "react";
 import { providers, type ProviderState } from "@/lib/providers";
+import { useActiveModelLabel } from "@/shell/hooks/useCliCatalogs";
 import { voiceProvider } from "@/lib/voice";
 import {
   useVoiceInput,
@@ -118,6 +119,7 @@ export function ChatComposer({
   const { book, chooseAccount, openAccounts } = useWork();
   const lastStop = useRef(0);
   const narrow = useMediaQuery({ max: 500 });
+  const modelLabel = useActiveModelLabel(providerState);
   const compact =
     narrow && !value && !waiting && providerState.platform !== "offline";
   const voiceSupported = useVoiceSupport();
@@ -207,7 +209,7 @@ export function ChatComposer({
                 <ComposerBanner.Content className="wrap-anywhere">
                   {waiting ? (
                     <LiveActivityRow
-                      model={providerState.active.model}
+                      model={modelLabel}
                       progress={streamProgress}
                     />
                   ) : typeof message === "string" ? (
@@ -392,7 +394,7 @@ export function ChatComposer({
                     </span>
                     <span className="hidden max-w-32 truncate @min-[480px]/composer-surface:inline">
                       {" "}
-                      · {providerState.active.model}
+                      · {modelLabel}
                     </span>
                   </Button>
                 ) : providerState.platform === "offline" ? (
@@ -421,6 +423,7 @@ export function ChatComposer({
                     state={providerState}
                     onChange={onProviderChange}
                     onProviders={onProviders}
+                    compact={compact}
                   />
                 )}
               </div>

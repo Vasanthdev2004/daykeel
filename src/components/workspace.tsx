@@ -100,6 +100,7 @@ import {
 } from "../lib/tools";
 import { MotionConfig, motion } from "motion/react";
 import { type ProviderState } from "@/lib/providers";
+import { useActiveModelLabel } from "@/shell/hooks/useCliCatalogs";
 import { generate, GenerationError } from "../lib/generate";
 import {
   layout,
@@ -190,6 +191,7 @@ function WorkspaceView({
   saving?: boolean;
 }) {
   const [providerState, setProviders] = useState(initialProviders);
+  const modelLabel = useActiveModelLabel(providerState);
   const [sharing, setSharing] = useState(false);
   const devices =
     providerState.platform === "mobile" ||
@@ -354,8 +356,15 @@ function WorkspaceView({
     setGenerationError(null);
   }
   function changeProvider(next: ProviderState) {
-    cancel();
-    chat.access(false);
+    // A refreshed model list keeps the selection and any running request.
+    const { active } = providerState;
+    if (
+      next.active.provider !== active.provider ||
+      next.active.model !== active.model
+    ) {
+      cancel();
+      chat.access(false);
+    }
     setProviders(next);
   }
   // All panes share the proposed plan. Actions still target the saved decision.
@@ -1347,7 +1356,7 @@ function WorkspaceView({
                   <FinanceChat
                     chat={chat}
                     paired={!!remote}
-                    model={providerState.active.model}
+                    model={modelLabel}
                     review={(request) => setReviews(request ?? true)}
                     explain={(excerpt) => {
                       if (chat.latest)

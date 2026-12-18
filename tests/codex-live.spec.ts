@@ -23,7 +23,8 @@ async function liveStudio(page: Page) {
     page.getByRole("button", { name, exact: true });
   const select = async (name: string, value: string) => {
     await page.getByRole("combobox", { name, exact: true }).click();
-    await page.getByRole("option", { name: value, exact: true }).click();
+    // Each model option shows its name above the exact ID.
+    await page.getByRole("option", { name: value }).click();
   };
   await page.goto("/");
   await page
@@ -44,9 +45,10 @@ async function liveStudio(page: Page) {
     ).toBeVisible({ timeout: 15000 });
   }
   await page.keyboard.press("Escape");
+  // The trigger shows the model's name. Its tooltip keeps the exact ID.
   await expect(
     page.getByRole("button", { name: /^Choose provider and model · .+/ }),
-  ).toContainText(model!);
+  ).toHaveAttribute("title", new RegExp(model!.replaceAll(".", "\\.")));
 
   const streams = await captureStreams(page);
   const committed = () =>

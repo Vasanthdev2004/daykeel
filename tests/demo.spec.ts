@@ -59,7 +59,7 @@ test("the full March decision, renewal, persistence and isolation", async ({
   await expect(page.getByText("Live layouts")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Choose provider and model" }),
-  ).toContainText("gpt-6.3-astra");
+  ).toContainText("GPT-6.3-Astra");
   await capture(page, "01-original");
   const slider = page.getByRole("slider", { name: "Invoice date" });
   const rect = (await slider.boundingBox())!,

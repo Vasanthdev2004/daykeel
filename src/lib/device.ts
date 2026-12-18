@@ -143,11 +143,14 @@ export async function connectDevice(
           } else {
             if (!key && !keys[id]) return error("Enter an API key first.", 401);
             if (action === "models") {
+              // The native bridge ignores the URL, so a second page would
+              // send the key again for the same first page.
               const options = await listModels(
                 id,
                 "",
                 signal,
                 upstream(plugin, { action, provider: id, key }),
+                1,
               );
               return options?.length
                 ? Response.json({ models: options })

@@ -2,7 +2,7 @@
    and ProviderModelsSection.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { ProviderModelIcon } from "../chat/ProviderModelIcon";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyRound, TerminalSquare, RefreshCw } from "lucide-react";
 import {
   apiIds,
@@ -10,10 +10,13 @@ import {
   isCli,
   providers,
   validModel,
+  type ModelInfo,
   type Provider,
   type ProviderState,
   type CliStatus,
 } from "@/lib/providers";
+import { modelName, presetModel } from "@/lib/model-catalog";
+import { useActiveModelLabel } from "@/shell/hooks/useCliCatalogs";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
@@ -44,6 +47,7 @@ const choices = (mobile: boolean) =>
 
 export function ProviderSettingsPanel({ state, onChange }: Props) {
   const active = state.active;
+  const activeLabel = useActiveModelLabel(state);
   const mobile = state.platform === "mobile";
   const [id, select] = useState<Provider>(active.provider);
   const [busy, setBusy] = useState(false);
@@ -80,7 +84,9 @@ export function ProviderSettingsPanel({ state, onChange }: Props) {
               className="mt-0.5 text-xs text-muted-foreground wrap-anywhere"
               role="status"
             >
-              {active.model}
+              {activeLabel === active.model
+                ? active.model
+                : `${activeLabel} · ${active.model}`}
             </div>
           </div>
           <Badge variant="secondary" className="text-xs">
@@ -160,7 +166,22 @@ function ConnectionEditor({
 }: Props & { id: Provider; busy: boolean; setBusy: (v: boolean) => void }) {
   const [key, setKey] = useState("");
   const [connected, setConnected] = useState(false);
-  const [models, setModels] = useState(providers[id].models);
+  // A model list can arrive after Settings closes or after another change.
+  const mounted = useRef(false);
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [catalog, setCatalog] = useState<ModelInfo[]>(
+    (isCli(id) ? undefined : state.catalogs?.[id]) ?? providers[id].presets,
+  );
+  const models = catalog.map((m) => m.id);
   const [connections, setConnections] = useState<
     NonNullable<CliStatus["connections"]>
   >([]);
@@ -185,18 +206,22 @@ function ConnectionEditor({
   const available = integration
     ? models.filter((m) => m.startsWith(integration + "/"))
     : models;
+  const label = (value: string) =>
+    modelName(catalog.find((m) => m.id === value) ?? presetModel(id, value));
   const items = Array.from(
     new Set([
       ...available,
       ...(selected && selected !== custom ? [selected] : []),
     ]),
   )
+    .map((value) => ({ label: label(value), value }))
     .filter(
-      (value) =>
-        value === selected ||
-        value.toLowerCase().includes(filter.toLowerCase()),
-    )
-    .map((value) => ({ label: value, value }));
+      (item) =>
+        item.value === selected ||
+        (item.label + " " + item.value)
+          .toLowerCase()
+          .includes(filter.toLowerCase()),
+    );
   if (id !== "opencode")
     items.push({ label: "Custom model ID…", value: custom });
   function status(info: CliStatus) {
@@ -204,7 +229,12 @@ function ConnectionEditor({
     setConnections(info.connections ?? []);
     setFilter("");
     if (info.models.length || id === "opencode") {
-      setModels(info.models);
+      const reported = new Set(info.models);
+      setCatalog(
+        info.catalog?.length
+          ? info.catalog.filter((m) => reported.has(m.id))
+          : info.models.map((m) => presetModel(id, m)),
+      );
       pick((current) =>
         current &&
         (info.models.includes(current) ||
@@ -215,36 +245,73 @@ function ConnectionEditor({
       );
     }
   }
+  // Loads the provider's list with the saved or entered key. The server
+  // caches it with the saved key, so the composer picker can show it.
+  async function load(withKey: boolean) {
+    const response = await providerRequest({
+      provider: id,
+      action: "models",
+      ...(withKey && key.trim() ? { key: key.trim() } : {}),
+    });
+    const result: {
+      models: string[];
+      catalog?: ModelInfo[];
+      state?: ProviderState;
+    } = await response.json();
+    // The server keeps the list either way. A closed panel leaves the
+    // composer's newer state alone.
+    if (!mounted.current) return result.models;
+    setCatalog(result.catalog ?? result.models.map((m) => ({ id: m })));
+    setFilter("");
+    // Loading a list changes only the cached lists, so a selection made
+    // while it loaded stays in place.
+    if (result.state)
+      onChange({ ...latest.current, catalogs: result.state.catalogs });
+    return result.models;
+  }
   async function submit(action: "models" | "select" | "remove") {
     setBusy(true);
     notify("");
     report("");
     try {
+      if (action === "models") {
+        const loaded = await load(true);
+        if (!loaded.includes(selected)) pick(loaded[0]);
+        notify(
+          "Loaded " +
+            loaded.length +
+            " models. Select a chat model to continue.",
+        );
+        return;
+      }
       const response = await providerRequest({
         provider: id,
         action,
         ...(action === "select" ? { model } : {}),
         ...(key.trim() && action !== "remove" ? { key: key.trim() } : {}),
       });
-      const result = await response.json();
-      if (action === "models") {
-        setModels(result.models);
-        if (!result.models.includes(selected)) pick(result.models[0]);
-        setFilter("");
-        notify(
-          "Loaded " +
-            result.models.length +
-            " models. Select a chat model to continue.",
-        );
-      } else {
-        setKey("");
-        onChange(result);
-        notify(
-          action === "remove"
-            ? "Saved key removed."
-            : "Using " + providers[id].name + " for new questions.",
-        );
-      }
+      const result: ProviderState = await response.json();
+      const savedKey = action === "select" && !!key.trim();
+      setKey("");
+      onChange(result);
+      let loaded = 0;
+      // A newly saved key loads its model list once, unless the list
+      // was already loaded with it. Phones keep keys in native storage.
+      if (
+        savedKey &&
+        !isCli(id) &&
+        !result.catalogs?.[id] &&
+        state.platform !== "mobile"
+      )
+        loaded = (await load(false).catch(() => [])).length;
+      notify(
+        action === "remove"
+          ? "Saved key removed."
+          : "Using " +
+              providers[id].name +
+              " for new questions." +
+              (loaded ? ` Loaded ${loaded} models.` : ""),
+      );
     } catch (e) {
       report(e instanceof Error ? e.message : "Couldn’t save this connection.");
     } finally {
@@ -408,7 +475,14 @@ function ConnectionEditor({
                 >
                   {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
-                      <span className="block truncate">{item.label}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{item.label}</span>
+                        {item.value !== custom && item.label !== item.value && (
+                          <span className="truncate text-xs text-muted-foreground">
+                            {item.value}
+                          </span>
+                        )}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectPopup>

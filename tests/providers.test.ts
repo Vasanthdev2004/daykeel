@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { POST as settings } from "../src/app/api/providers/route";
 import { POST as generate } from "../src/app/api/generate/route";
 import {
+  cookieName,
   loadProfile,
   saveProfile,
   readToken,
@@ -247,9 +248,205 @@ test("loading provider models never saves the pending key or echoes an upstream 
   vi.stubGlobal("fetch", mock);
   const action = { action: "models", provider: "openrouter", key: secret };
   const res = await settings(request(action));
-  expect(await res.json()).toEqual({ models: ["model-1"] });
+  expect(await res.json()).toEqual({
+    models: ["model-1"],
+    catalog: [{ id: "model-1" }],
+  });
   expect(res.headers.has("set-cookie")).toBe(false);
   expect(await (await settings(request(action))).text()).not.toContain(secret);
+});
+
+test("a key's model list is fetched once, cached with that key and never fetched by a selection", async () => {
+  const listed = (names: [string, string][]) =>
+    Response.json({
+      data: names.map(([id, display_name], i) => ({
+        id,
+        display_name,
+        created_at: `2026-1${2 - i}-01T00:00:00Z`,
+      })),
+    });
+  const fetcher = vi
+    .fn<(url: string, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(
+      listed([
+        ["claude-opus-5-5", "Claude Opus 5.5"],
+        ["claude-haiku-5-5", "Claude Haiku 5.5"],
+      ]),
+    )
+    .mockResolvedValueOnce(listed([["claude-fable-5-2", "Claude Fable 5.2"]]));
+  vi.stubGlobal("fetch", fetcher);
+  const opus = { provider: "anthropic", model: "claude-opus-5-5" };
+  // Saving a key alone never asks the provider for its list.
+  const saved = await change({ action: "select", key: secret, ...opus });
+  expect(saved.catalogs).toBeUndefined();
+  expect(fetcher).not.toHaveBeenCalled();
+  // Settings loads the list once with the saved key and caches it.
+  const loaded = await change({ action: "models", provider: "anthropic" });
+  expect(loaded.models).toEqual(["claude-opus-5-5", "claude-haiku-5-5"]);
+  const cached = [
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+  ];
+  expect(loaded.state.catalogs).toEqual({ anthropic: cached });
+  expect(fetcher.mock.calls[0][0]).toBe(
+    "https://api.anthropic.com/v1/models?limit=1000",
+  );
+  expect(fetcher.mock.calls[0][1].headers).toHaveProperty("x-api-key", secret);
+  // Later page loads and selections read the cache.
+  const profile = await loadProfile(readToken(request({})));
+  expect(publicState(profile, true).catalogs).toEqual({ anthropic: cached });
+  expect(publicState(profile, false).catalogs).toBeUndefined();
+  const haiku = await change({
+    action: "select",
+    provider: "anthropic",
+    model: "claude-haiku-5-5",
+  });
+  expect(haiku.catalogs).toEqual({ anthropic: cached });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  // A list loaded with an unsaved key waits until that key is saved.
+  const other = "unit-test-key-two";
+  const pending = await settings(
+    request({ action: "models", provider: "anthropic", key: other }),
+  );
+  expect(pending.headers.has("set-cookie")).toBe(false);
+  expect(await pending.json()).not.toHaveProperty("state");
+  expect(
+    (await loadProfile(readToken(request({})))).catalogs?.anthropic?.models,
+  ).toEqual(cached);
+  const switched = await change({
+    action: "select",
+    provider: "anthropic",
+    key: other,
+    model: "claude-fable-5-2",
+  });
+  expect(switched.catalogs).toEqual({
+    anthropic: [{ id: "claude-fable-5-2", name: "Claude Fable 5.2" }],
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  // A key saved without loading its list hides the previous key's list.
+  const third = await change({
+    action: "select",
+    provider: "anthropic",
+    key: "unit-test-key-three",
+    model: "claude-fable-5-2",
+  });
+  expect(third.catalogs).toBeUndefined();
+  const removed = await change({ action: "remove", provider: "anthropic" });
+  expect(removed.catalogs).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  const file = await readdir(join(folder, "providers"));
+  for (const name of file)
+    expect(
+      (await readFile(join(folder, "providers", name))).includes(other),
+    ).toBe(false);
+});
+
+test("a slow model list never undoes a selection, key or removal saved while it loaded", async () => {
+  let release = () => {};
+  const fetcher = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        release = () =>
+          resolve(Response.json({ data: [{ id: "gpt-6-luna" }] }));
+      }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const saved = () => loadProfile(readToken(request({})));
+  await change({
+    action: "select",
+    provider: "openai",
+    model: "gpt-6.2-sol",
+    key: secret,
+  });
+  async function whileLoading(during: () => Promise<unknown>) {
+    const calls = fetcher.mock.calls.length;
+    const slow = settings(request({ action: "models", provider: "openai" }));
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(calls + 1));
+    await during();
+    release();
+    const res = await slow;
+    expect(res.status).toBe(200);
+    return res.json();
+  }
+  // A model chosen while the list loads stays chosen.
+  const picked = await whileLoading(() =>
+    change({ action: "select", provider: "openai", model: "gpt-6-luna" }),
+  );
+  expect(picked.state.active).toEqual({
+    provider: "openai",
+    model: "gpt-6-luna",
+  });
+  expect(picked.state.catalogs).toEqual({ openai: [{ id: "gpt-6-luna" }] });
+  expect((await saved()).active.model).toBe("gpt-6-luna");
+  // A key replaced while the list loads stays replaced. The old key's list
+  // is not shown for the new key.
+  const replaced = await whileLoading(() =>
+    change({
+      action: "select",
+      provider: "openai",
+      model: "gpt-6-luna",
+      key: "unit-test-key-two",
+    }),
+  );
+  expect(replaced).not.toHaveProperty("state");
+  expect((await saved()).keys.openai).toBe("unit-test-key-two");
+  expect(publicState(await saved(), true).catalogs).toBeUndefined();
+  // A key removed while the list loads stays removed.
+  const removed = await whileLoading(() =>
+    change({ action: "remove", provider: "openai" }),
+  );
+  expect(removed).not.toHaveProperty("state");
+  const after = await saved();
+  expect(after.keys).toEqual({});
+  expect(after.active.provider).toBe("codex");
+  expect(JSON.stringify(removed)).not.toContain(secret);
+});
+
+test("profiles saved before model lists keep their aliases and selections", async () => {
+  const legacy = {
+    keys: { openai: secret },
+    models: { claude: "opus", openai: "gpt-4.1-mini" },
+    active: { provider: "claude", model: "opus" },
+  };
+  const token = await saveProfile(legacy as Parameters<typeof saveProfile>[0]);
+  const loaded = await loadProfile(token);
+  expect(loaded).toEqual(legacy);
+  const state = publicState(loaded, true);
+  expect(state.active).toEqual({ provider: "claude", model: "opus" });
+  expect(state.models).toEqual(legacy.models);
+  expect(state).not.toHaveProperty("catalogs");
+  // A damaged cache entry is ignored rather than shown.
+  const damaged = {
+    ...legacy,
+    catalogs: { openai: { key: "x", at: 0, models: [{ id: "--bad" }] } },
+  };
+  expect(
+    publicState(damaged as Parameters<typeof publicState>[0], true),
+  ).not.toHaveProperty("catalogs");
+  const status = vi.spyOn(cli, "cliStatus").mockResolvedValue({
+    installed: true,
+    connected: true,
+    models: ["claude-opus-5-5", "claude-sonnet-5-5"],
+  });
+  cookie = cookieName + "=" + token;
+  // Older aliases still pass the strict ID check and stay selectable.
+  const alias = await change({
+    action: "select",
+    provider: "claude",
+    model: "sonnet",
+  });
+  expect(alias.active).toEqual({ provider: "claude", model: "sonnet" });
+  expect(status).toHaveBeenCalledWith("claude");
+  expect(cliArgs("claude", "claude-opus-5-5")).toEqual(
+    expect.arrayContaining(["--model", "claude-opus-5-5"]),
+  );
+  expect(
+    (
+      await settings(
+        request({ action: "select", provider: "claude", model: "opus;rm" }),
+      )
+    ).status,
+  ).toBe(400);
 });
 
 test("CLI login is explicit and only a validated program completes the stream", async () => {

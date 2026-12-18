@@ -1,15 +1,24 @@
 import { spawn } from "node:child_process";
 import { cliEventReader } from "./provider-events";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import {
   type CliId,
   type CliStatus,
+  type ModelInfo,
   validModel,
   providers,
 } from "../lib/providers";
+import {
+  cleanName,
+  cleanText,
+  familyOf,
+  variantBase,
+  vendorOf,
+} from "../lib/model-catalog";
+import { freshCatalog } from "../lib/voice";
 
 const windows = process.platform === "win32";
 const scripts: Record<CliId, string[]> = {
@@ -145,12 +154,259 @@ export async function codexSignedIn(signal: AbortSignal) {
   );
 }
 
+type CodexModel = {
+  slug?: unknown;
+  display_name?: unknown;
+  description?: unknown;
+  visibility?: unknown;
+  priority?: unknown;
+  upgrade?: { model?: unknown } | null;
+};
+/** Listed models from `codex debug models`, in Codex's own priority order. */
+export function codexCatalog(output: string): ModelInfo[] {
+  const models: CodexModel[] = JSON.parse(output).models;
+  const rank = (m: CodexModel) =>
+    typeof m.priority === "number" ? m.priority : Infinity;
+  return models
+    .filter(
+      (m): m is CodexModel & { slug: string } =>
+        m?.visibility === "list" &&
+        typeof m.slug === "string" &&
+        validModel(m.slug),
+    )
+    .map((m, index) => ({ m, index }))
+    .sort((a, b) => rank(a.m) - rank(b.m) || a.index - b.index)
+    .map(({ m }) => {
+      const name = cleanName(m.display_name);
+      const description = cleanText(m.description);
+      // Codex still lists older models it offers an upgrade from.
+      const legacy =
+        /^legacy\b/i.test(description ?? "") ||
+        typeof m.upgrade?.model === "string";
+      return {
+        id: m.slug,
+        ...(name ? { name } : {}),
+        ...(description ? { description } : {}),
+        vendor: "openai",
+        ...(legacy ? { legacy: true } : {}),
+      };
+    });
+}
+
+type ClaudeModel = {
+  value?: unknown;
+  resolvedModel?: unknown;
+  displayName?: unknown;
+  description?: unknown;
+  overflow?: unknown;
+};
+// Claude Code has no list command. Its stream-json `initialize` control
+// request returns the same picker list as `/model` without sending a prompt.
+const claudeProbe = JSON.stringify({
+  type: "control_request",
+  request_id: "daykeel-models",
+  request: { subtype: "initialize" },
+});
+/** Reads only the model list. The reply also holds account details. */
+export function claudeCatalog(output: string): ModelInfo[] {
+  for (const line of output.split(/\r?\n/)) {
+    if (!line.startsWith("{")) continue;
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const list: unknown = event?.response?.response?.models;
+    if (event?.type !== "control_response" || !Array.isArray(list)) continue;
+    const models: ModelInfo[] = [];
+    for (const m of list as ClaudeModel[]) {
+      if (typeof m?.value !== "string" || m.value === "default") continue;
+      // Family aliases such as `opus` follow the newest release. List the
+      // release ID they resolve to and keep the alias for saved choices.
+      const alias = /^[a-z]+$/.test(m.value);
+      const resolved =
+        alias &&
+        typeof m.resolvedModel === "string" &&
+        validModel(m.resolvedModel)
+          ? m.resolvedModel
+          : m.value;
+      if (!validModel(resolved) || models.some((x) => x.id === resolved))
+        continue;
+      const name = cleanName(m.displayName);
+      const description = cleanText(m.description);
+      models.push({
+        id: resolved,
+        ...(name ? { name } : {}),
+        ...(description ? { description } : {}),
+        vendor: "anthropic",
+        ...(alias && resolved !== m.value ? { aliases: [m.value] } : {}),
+        ...(m.overflow === true ? { legacy: true } : {}),
+      });
+    }
+    return models;
+  }
+  return [];
+}
+let claudeModels: { bin: string; at: number; models: ModelInfo[] } | undefined;
+// Listing starts the CLI, which contacts Anthropic with the user's sign-in.
+// Keep one list per day so opening the picker rarely triggers that.
+const claudeListTtl = 24 * 60 * 60 * 1000;
+async function claudeList(bin: string, signal: AbortSignal) {
+  if (claudeModels?.bin === bin && freshCatalog(claudeModels.at, claudeListTtl))
+    return claudeModels.models;
+  try {
+    const result = await run(
+      bin,
+      [
+        "--print",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--no-chrome",
+        "--disable-slash-commands",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+      ],
+      signal,
+      claudeProbe + "\n",
+    );
+    const models = result.code === 0 ? claudeCatalog(result.out) : [];
+    if (models.length) claudeModels = { bin, at: Date.now(), models };
+    return models;
+  } catch {
+    return [];
+  }
+}
+
+type ModelsDev = Record<
+  string,
+  {
+    name?: unknown;
+    models?: Record<
+      string,
+      {
+        name?: unknown;
+        family?: unknown;
+        release_date?: unknown;
+        status?: unknown;
+      }
+    >;
+  }
+>;
+let modelsDev: { path: string; mtime: number; data: ModelsDev } | undefined;
+// OpenCode keeps the models.dev catalog it lists from in its cache folder.
+// Reading it adds names and release dates without another request.
+async function openCodeNames(wanted: Set<string>) {
+  const path = join(
+    process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+    "opencode",
+    "models.json",
+  );
+  try {
+    const { mtimeMs, size } = await stat(path);
+    if (size > 64_000_000) return undefined;
+    if (modelsDev?.path !== path || modelsDev.mtime !== mtimeMs) {
+      const all: ModelsDev = JSON.parse(await readFile(path, "utf8"));
+      const data: ModelsDev = {};
+      for (const [id, entry] of Object.entries(all ?? {}))
+        if (wanted.has(id) && entry && typeof entry === "object")
+          data[id] = { name: entry.name, models: entry.models };
+      modelsDev = { path, mtime: mtimeMs, data };
+    }
+    return modelsDev.data;
+  } catch {
+    return undefined;
+  }
+}
+
+/** OpenCode models grouped by connection, newest first within each. */
+export function openCodeCatalog(
+  lines: string[],
+  connections: Map<string, string>,
+  names?: ModelsDev,
+): ModelInfo[] {
+  const ids = new Set(lines);
+  const rows = lines.map((id, index) => {
+    const slash = id.indexOf("/");
+    const connection = id.slice(0, slash);
+    const model = id.slice(slash + 1);
+    const meta = names?.[connection]?.models?.[model];
+    const name = cleanName(meta?.name);
+    const family = typeof meta?.family === "string" ? meta.family : "";
+    const date = Date.parse(String(meta?.release_date ?? ""));
+    const vendor = vendorOf(model, family, name);
+    const info: ModelInfo = {
+      id,
+      ...(name && name !== model ? { name } : {}),
+      ...(vendor ? { vendor } : {}),
+      group: connections.get(connection) ?? connection,
+      ...(meta?.status === "deprecated" ? { legacy: true } : {}),
+    };
+    return {
+      info,
+      connection,
+      families: [family, familyOf(model)].filter(Boolean),
+      at: Number.isNaN(date) ? undefined : date,
+      index,
+    };
+  });
+  const byId = new Map(rows.map((row) => [row.info.id, row]));
+  // Newest release per connection and family, from the cached catalog.
+  const newest = new Map<string, number>();
+  for (const row of rows)
+    for (const family of row.families)
+      if (row.at !== undefined && !row.info.legacy) {
+        const key = row.connection + "\n" + family;
+        newest.set(key, Math.max(newest.get(key) ?? -Infinity, row.at));
+      }
+  // A model newer than OpenCode's cache has no date. It leads its family
+  // when the cache knows that family, and otherwise follows the dated models.
+  function released(row: (typeof rows)[number]) {
+    if (row.at !== undefined) return row.at;
+    const family = familyOf(row.info.id);
+    const known = family && newest.get(row.connection + "\n" + family);
+    return known ? known + 1 : -Infinity;
+  }
+  // Variants such as `:free` and dated snapshots sit right after their base.
+  function lineage(row: (typeof rows)[number]) {
+    const path = [row];
+    for (let id; (id = variantBase(path[0].info.id, ids));)
+      path.unshift(byId.get(id)!);
+    return path;
+  }
+  const order = [...new Set(rows.map((row) => row.connection))];
+  return rows
+    .map((row) => {
+      const path = lineage(row);
+      return { row, at: released(path[0]), path: path.map((r) => r.index) };
+    })
+    .sort((a, b) => {
+      const byRelease =
+        order.indexOf(a.row.connection) - order.indexOf(b.row.connection) ||
+        Number(!!a.row.info.legacy) - Number(!!b.row.info.legacy) ||
+        b.at - a.at;
+      if (byRelease) return byRelease;
+      for (let i = 0; i < Math.min(a.path.length, b.path.length); i++)
+        if (a.path[i] !== b.path[i]) return a.path[i] - b.path[i];
+      return a.path.length - b.path.length;
+    })
+    .map(({ row }) => row.info);
+}
+
 export async function cliStatus(id: CliId): Promise<CliStatus> {
   const bin = executable(id);
   const info: CliStatus = {
     installed: !!bin,
     connected: false,
     models: providers[id].models,
+    catalog: providers[id].presets,
   };
   if (!bin) return info;
   const signal = AbortSignal.timeout(12000);
@@ -158,21 +414,27 @@ export async function cliStatus(id: CliId): Promise<CliStatus> {
   if (id === "codex") {
     info.connected = await codexSignedIn(signal);
     try {
-      const catalog = await call("debug", "models", "--bundled");
-      const models = JSON.parse(catalog.out)
-        .models.filter(
-          (m: { visibility: string; slug: string }) =>
-            m.visibility === "list" && validModel(m.slug),
-        )
-        .map((m: { slug: string }) => m.slug);
-      if (models.length) info.models = models;
+      const catalog = codexCatalog(
+        (await call("debug", "models", "--bundled")).out,
+      );
+      if (catalog.length) {
+        info.catalog = catalog;
+        info.models = catalog.map((m) => m.id);
+      }
     } catch {
       /* Older releases do not expose the bundled catalog. */
     }
   } else if (id === "claude") {
-    const status = await call("auth", "status");
+    const [status, catalog] = await Promise.all([
+      call("auth", "status"),
+      claudeList(bin, signal),
+    ]);
     info.connected =
       status.code === 0 && JSON.parse(status.out).loggedIn === true;
+    if (catalog.length) {
+      info.catalog = catalog;
+      info.models = catalog.map((m) => m.id);
+    }
   } else {
     const status = await call(
       "--standalone",
@@ -197,14 +459,19 @@ export async function cliStatus(id: CliId): Promise<CliStatus> {
             validModel(line) &&
             ids.has(line.split("/")[0]),
         );
-      info.models = [...new Set(models)];
       const available = new Set(models.map((m) => m.split("/")[0]));
       info.connections = accounts
         .filter((a) => available.has(a.id))
         .map(({ id, name }) => ({
           value: id,
-          label: typeof name === "string" && name.length <= 60 ? name : id,
+          label: cleanText(name, 60) ?? id,
         }));
+      info.catalog = openCodeCatalog(
+        [...new Set(models)],
+        new Map(info.connections.map((c) => [c.value, c.label])),
+        await openCodeNames(available),
+      );
+      info.models = info.catalog.map((m) => m.id);
     }
   }
   return info;

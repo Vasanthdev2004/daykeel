@@ -25,6 +25,32 @@ test("API provider overrides persist, and removing an active key restores Codex"
   await input.fill(secret);
   await choose(page, "Model", "Custom model ID…");
   await page.getByLabel("Custom model ID").fill("example/model-v1");
+  // Saving a key loads its model list once. The list is mocked here, so the
+  // test key never reaches a provider.
+  let selected: Promise<object> | undefined;
+  page.on("response", (r) => {
+    if (
+      r.url().endsWith("/api/providers") &&
+      r.request().postDataJSON()?.action === "select"
+    )
+      selected = r.json();
+  });
+  const catalog = [
+    { id: "example/model-v2", name: "Example Model V2" },
+    { id: "example/model-v3" },
+  ];
+  await page.route("**/api/providers", async (route) => {
+    const data = route.request().postDataJSON();
+    if (data.action !== "models") return route.continue();
+    expect(data).toEqual({ provider: "openai", action: "models" });
+    await route.fulfill({
+      json: {
+        models: catalog.map((m) => m.id),
+        catalog,
+        state: { ...(await selected), catalogs: { openai: catalog } },
+      },
+    });
+  });
   const response = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api/providers") &&
@@ -36,8 +62,37 @@ test("API provider overrides persist, and removing an active key restores Codex"
   expect(await saved.text()).not.toContain(secret);
   await expect(input).toHaveValue("");
   await expect(
+    page.getByText("Using OpenAI for new questions. Loaded 2 models."),
+  ).toBeVisible();
+  await expect(
     page.getByText("example/model-v1", { exact: true }).first(),
   ).toBeVisible();
+  // The cached list reaches the composer picker without another request.
+  await page.keyboard.press("Escape");
+  const opened: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.origin !== "http://127.0.0.1:3089") opened.push(r.url());
+    else if (url.pathname === "/api/providers")
+      opened.push("providers " + r.postDataJSON()?.action);
+  });
+  await page
+    .getByRole("button", { name: /^Choose provider and model · .+/ })
+    .click();
+  const openai = page.getByRole("group", { name: "OpenAI", exact: true });
+  await expect(
+    openai.getByRole("option", { name: /Example Model V2/ }),
+  ).toBeVisible();
+  await expect(
+    openai.getByRole("option", { name: /example\/model-v1/ }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(openai.getByRole("option")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  expect(opened).toEqual([
+    "providers status",
+    "providers status",
+    "providers status",
+  ]);
   await page.reload();
   await expect(
     page.getByRole("button", { name: /^Choose provider and model · .+/ }),
@@ -69,7 +124,7 @@ test("API provider overrides persist, and removing an active key restores Codex"
   await page.reload();
   await expect(
     page.getByRole("button", { name: /^Choose provider and model · .+/ }),
-  ).toContainText("gpt-6.3-astra");
+  ).toContainText("GPT-6.3-Astra");
   await page
     .getByRole("button", { name: /^Choose provider and model · .+/ })
     .click();

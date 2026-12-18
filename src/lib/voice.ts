@@ -20,9 +20,9 @@ export const maxTranscript = 2000;
 export const voiceTimeout = 45000;
 
 // Speech model catalogs are cached briefly. A clock moved back expires them.
-export function freshCatalog(at: number) {
+export function freshCatalog(at: number, ttl = 10 * 60 * 1000) {
   const age = Date.now() - at;
-  return age >= 0 && age < 10 * 60 * 1000;
+  return age >= 0 && age < ttl;
 }
 
 export const voiceTypes = [

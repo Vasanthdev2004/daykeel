@@ -249,8 +249,8 @@ test("providers without transcription explain why the mic is off", async ({
     name: /^Choose provider and model/,
   });
   await picker.click();
-  await page.getByRole("option", { name: /sonnet/ }).click();
-  await expect(picker).toContainText("sonnet");
+  await page.getByRole("option", { name: /^Sonnet 5\.5/ }).click();
+  await expect(picker).toContainText("Sonnet 5.5");
   const mic = button(page, "Start voice input");
   await expect(mic).toHaveAttribute("aria-disabled", "true");
   await mic.hover();

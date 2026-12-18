@@ -1,4 +1,5 @@
-import { type ApiId, validModel } from "../lib/providers";
+import { type ApiId, type ModelInfo, validModel } from "../lib/providers";
+import { cleanName } from "../lib/model-catalog";
 import { claudeText } from "./provider-events";
 import { sseLineIterator } from "../lib/sseLines";
 import { streamLayout } from "./layout-stream";
@@ -18,32 +19,112 @@ function auth(id: ApiId, key: string): Record<string, string> {
     : { Authorization: "Bearer " + key };
 }
 
+type Listed = {
+  id?: unknown;
+  name?: unknown;
+  display_name?: unknown;
+  displayName?: unknown;
+  created?: unknown;
+  created_at?: unknown;
+  active?: unknown;
+  capabilities?: { completion_chat?: unknown };
+  architecture?: { output_modalities?: unknown };
+};
+const notChat =
+  /(embed|moderation|audio|\bimage|imagine|imagen|tts|transcri|whisper|realtime|dall-e|sora|veo|lyria|rerank|guard)/i;
+// Keep models that answer in text. The lists also hold speech, image,
+// embedding and safety models that cannot write a layout.
+function chatModel(item: Listed): item is Listed & { id: string } {
+  if (typeof item?.id !== "string" || !validModel(item.id)) return false;
+  if (notChat.test(item.id) || item.active === false) return false;
+  if (item.capabilities?.completion_chat === false) return false;
+  const output = item.architecture?.output_modalities;
+  return (
+    !Array.isArray(output) ||
+    (output.includes("text") &&
+      !output.some((kind) => kind === "audio" || kind === "video"))
+  );
+}
+function released(item: Listed) {
+  if (typeof item.created === "number") return item.created * 1000;
+  const date = Date.parse(String(item.created_at ?? ""));
+  return Number.isNaN(date) ? 0 : date;
+}
+
+/** Chat models for a key, newest first, with the provider's own names. */
+export async function listCatalog(
+  id: ApiId,
+  key: string,
+  signal: AbortSignal,
+  request: typeof fetch = fetch,
+  // The phone bridges always fetch the first page, whatever the URL says.
+  pages = 5,
+): Promise<ModelInfo[] | null> {
+  const items: Listed[] = [];
+  const seen = new Set<unknown>();
+  // Anthropic pages its list. Other providers return one page.
+  let url =
+    endpoints[id] + "/models" + (id === "anthropic" ? "?limit=1000" : "");
+  for (let page = 0; url && page < pages; page++) {
+    const result = await request(url, {
+      headers: auth(id, key),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    });
+    if (!result.ok) return null;
+    const body = await result.json();
+    if (!Array.isArray(body?.data)) return null;
+    const fresh = body.data.filter((item: Listed) => !seen.has(item?.id));
+    for (const item of fresh) seen.add(item?.id);
+    items.push(...fresh);
+    const last = body.last_id;
+    // Stop when a page adds nothing, as a client that ignores the URL would.
+    url =
+      id === "anthropic" &&
+      body.has_more === true &&
+      fresh.length &&
+      typeof last === "string" &&
+      validModel(last)
+        ? `${endpoints.anthropic}/models?limit=1000&after_id=${encodeURIComponent(last)}`
+        : "";
+  }
+  const ids = new Set<string>();
+  return items
+    .filter(chatModel)
+    .map((item) => {
+      // Gemini's OpenAI-compatible list prefixes IDs with "models/". Chat and
+      // the bundled list use the bare ID.
+      const id = item.id.replace(/^models\//, "");
+      const name = cleanName(
+        item.display_name ?? item.displayName ?? item.name,
+      );
+      return {
+        info: { id, ...(name && name !== id ? { name } : {}) } as ModelInfo,
+        at: released(item),
+      };
+    })
+    .filter(
+      ({ info }) =>
+        validModel(info.id) && !ids.has(info.id) && ids.add(info.id),
+    )
+    .sort(
+      (a, b) =>
+        b.at - a.at ||
+        (a.info.name ?? a.info.id).localeCompare(b.info.name ?? b.info.id),
+    )
+    .map(({ info }) => info);
+}
+
 export async function listModels(
   id: ApiId,
   key: string,
   signal: AbortSignal,
   request: typeof fetch = fetch,
+  pages?: number,
 ) {
-  const result = await request(endpoints[id] + "/models", {
-    headers: auth(id, key),
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-  });
-  if (!result.ok) return null;
-  const { data } = await result.json();
-  if (!Array.isArray(data)) return null;
-  return data
-    .map((item) => item?.id)
-    .filter(
-      (id): id is string =>
-        typeof id === "string" &&
-        validModel(id) &&
-        !/(embedding|moderation|audio|image-|tts-|transcribe|whisper|realtime|dall-e)/i.test(
-          id,
-        ),
-    )
-    .sort();
+  const catalog = await listCatalog(id, key, signal, request, pages);
+  return catalog && catalog.map((model) => model.id);
 }
 
 export async function apiLayout(
