@@ -1,0 +1,101 @@
+import { dayNumber, firstDate } from "./transactions";
+import { forecast } from "./forecast";
+import { spaces, type Ledger } from "./ledger";
+import { settle } from "./money";
+import { advanceDay, type Scenario } from "./scenarios";
+
+export function solve(ledger: Ledger, plan: Scenario) {
+  if (ledger.space === "Personal") return { reason: "timing" as const };
+  const check = (early: bigint) => forecast(ledger, { ...plan, early });
+  const base = check(0n);
+  if (base.blocked) return { reason: "missing" as const };
+  if (!base.breach) return { reason: "safe" as const };
+  if (plan.invoice <= advanceDay || base.breach.day <= advanceDay)
+    return { reason: "timing" as const };
+  const total = spaces[ledger.space].income;
+  const cap = plan.cap ?? total;
+  const invoice = base.series.findIndex((p) => p.id === "invoice");
+  const deficit = base.series
+    .slice(0, invoice)
+    .reduce(
+      (gap, p) =>
+        ledger.reserve - p.balance > gap ? ledger.reserve - p.balance : gap,
+      0n,
+    );
+  if (!deficit) return { reason: "timing" as const };
+  // Only the pre-invoice test is monotone. The two rounded settlements
+  // can change their combined value by a cent as the split moves.
+  const cash = (n: bigint) => settle(n, "EUR", ledger.rates)!;
+  let low = 0n,
+    high = cap;
+  if (cash(high) < deficit)
+    return {
+      reason: cap < total ? ("cap" as const) : ("insufficient" as const),
+    };
+  while (low < high) {
+    const mid = (low + high) / 2n;
+    if (cash(mid) >= deficit) high = mid;
+    else low = mid + 1n;
+  }
+  const postGap = base.series
+    .slice(invoice)
+    .reduce(
+      (gap, p) =>
+        ledger.reserve - p.balance > gap ? ledger.reserve - p.balance : gap,
+      -1n,
+    );
+  if (postGap > 1n) return { reason: "insufficient" as const };
+  const needed = cash(total) + postGap;
+  // Rare rounding boundary: verify candidates in rising order. The fixture
+  // limits the whole invoice to 300,000 cents.
+  while (low <= cap && cash(low) + cash(total - low) < needed) low++;
+  if (low <= cap) {
+    const result = check(low);
+    if (!result.blocked && !result.breach) {
+      const less = check(low - 1n);
+      if (!less.blocked && less.breach)
+        return {
+          reason: "split" as const,
+          early: low,
+          remainder: total - low,
+          result,
+          less,
+          proof: less.breach,
+        };
+    }
+  }
+  return { reason: "insufficient" as const };
+}
+
+export function maximumPrice(ledger: Ledger, plan: Scenario) {
+  const f = forecast(ledger, { ...plan, early: 0n, price: 0n });
+  if (f.blocked || f.breach) return null;
+  if (ledger.space === "Personal") {
+    const day = dayNumber(
+      plan.personal?.spendOn ?? firstDate(ledger.transactions),
+    );
+    // Settled rows on the date precede a proposed debit, pending credits follow.
+    let remaining = f.series[0].balance;
+    for (const row of f.series) {
+      if (row.day < day || (row.day === day && row.status === "settled"))
+        remaining = row.balance;
+      else if (row.balance < remaining) remaining = row.balance;
+    }
+    return remaining - ledger.reserve;
+  }
+  const room =
+    f.series
+      .slice(f.series.findIndex((p) => p.id === "purchase"))
+      .reduce((min, p) => (p.balance < min ? p.balance : min), f.final) -
+    ledger.reserve;
+  const fits = (price: bigint) => settle(price, "JPY", ledger.rates)! <= room;
+  let low = 0n,
+    high = 1n;
+  while (fits(high)) high *= 2n;
+  while (low + 1n < high) {
+    const mid = (low + high) / 2n;
+    if (fits(mid)) low = mid;
+    else high = mid;
+  }
+  return low;
+}
