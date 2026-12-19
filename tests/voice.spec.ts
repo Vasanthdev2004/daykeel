@@ -249,6 +249,11 @@ test("providers without transcription explain why the mic is off", async ({
     name: /^Choose provider and model/,
   });
   await picker.click();
+  // Each provider has its own tab in the picker's rail.
+  await page
+    .getByRole("toolbar", { name: "Providers" })
+    .getByRole("button", { name: /^Claude Code/ })
+    .click();
   await page.getByRole("option", { name: /^Sonnet 5\.5/ }).click();
   await expect(picker).toContainText("Sonnet 5.5");
   const mic = button(page, "Start voice input");
