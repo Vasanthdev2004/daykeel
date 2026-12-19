@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { isCli, providers, type Selection } from "@/lib/providers";
+import { holdOutcome } from "@/lib/push-to-talk";
 import {
   maxTranscript,
   maxVoiceBytes,
@@ -18,16 +19,25 @@ import {
 
 export type VoiceIssue =
   Exclude<VoiceFailure, "too-short"> | "permission" | "microphone";
+// `key` marks a recording that holding Space started; `brief` marks a notice
+// that clears itself.
 export type VoiceState =
   | { phase: "idle"; added?: boolean }
-  | { phase: "starting" }
-  | { phase: "recording"; since: number; first: boolean }
+  | { phase: "starting"; key?: boolean }
+  | { phase: "recording"; since: number; first: boolean; key?: boolean }
   | { phase: "transcribing" }
-  | { phase: "error"; error: VoiceIssue };
+  | { phase: "error"; error: VoiceIssue; brief?: boolean };
 type Session = {
   chunks: Blob[];
   controller: AbortController;
   discard?: boolean;
+  since?: number;
+  // Released Space: a clip too short to hold speech ends without a notice.
+  quiet?: boolean;
+  // Released before the microphone opened.
+  early?: boolean;
+  // The provider whose first-use notice this recording showed.
+  notice?: string;
   stream?: MediaStream;
   recorder?: MediaRecorder;
   context?: AudioContext;
@@ -44,6 +54,7 @@ const longest = 60_000;
 // The server gives up at 45 s; this only covers a request that never returns.
 const patience = 60_000;
 const noticeKey = "what-if.voice-notice.v1";
+const briefly = 6000;
 const failures = Object.keys(voiceStatus) as VoiceFailure[];
 
 function supported() {
@@ -87,15 +98,22 @@ export function voiceMessage(error: VoiceIssue, selection: Selection) {
 }
 
 // Each provider is a different recipient, so each gets its own first notice.
+// It counts as read only once audio goes there, so a clip discarded unsent,
+// such as a Space held too briefly, shows it again next time.
 function firstUse(provider: string) {
-  const key = noticeKey + ":" + provider;
   try {
-    if (localStorage.getItem(key)) return false;
-    localStorage.setItem(key, "1");
+    return !localStorage.getItem(noticeKey + ":" + provider);
   } catch {
     // Without storage the note shows every time, which errs toward disclosure.
+    return true;
   }
-  return true;
+}
+function noticeRead(provider: string) {
+  try {
+    localStorage.setItem(noticeKey + ":" + provider, "1");
+  } catch {
+    // As above, the note keeps showing.
+  }
 }
 
 // The same test as the workspace's shortcut guard.
@@ -136,11 +154,13 @@ async function transcribe(
   audio: Blob,
   selection: Selection,
   signal: AbortSignal,
+  sending: () => void,
 ): Promise<{ text: string } | { error: VoiceIssue }> {
   if (!voiceProvider(selection.provider)) return { error: "unsupported" };
   if (!voiceType(audio.type)) return { error: "format" };
   if (audio.size < minVoiceBytes) return { error: "no-speech" };
   if (audio.size > maxVoiceBytes) return { error: "too-large" };
+  sending();
   const response = await fetch("/api/transcribe", {
     method: "POST",
     headers: {
@@ -209,20 +229,25 @@ export function useVoiceInput(
   async function finish(s: Session) {
     release(s);
     if (s.discard || session.current !== s) return;
+    const type = s.recorder?.mimeType || formats[0];
+    const audio = new Blob(s.chunks, { type });
+    if (s.quiet && audio.size < minVoiceBytes) {
+      session.current = null;
+      setState({ phase: "idle" });
+      return;
+    }
     // A recorder also stops on its own when the microphone disconnects.
     setState({ phase: "transcribing" });
-    const type = s.recorder?.mimeType || formats[0];
     const timer = window.setTimeout(
       () => s.controller.abort("timeout"),
       patience,
     );
     let result: { text: string } | { error: VoiceIssue };
+    const to = latest.current.selection;
     try {
-      result = await transcribe(
-        new Blob(s.chunks, { type }),
-        latest.current.selection,
-        s.controller.signal,
-      );
+      result = await transcribe(audio, to, s.controller.signal, () => {
+        if (s.notice === to.provider) noticeRead(to.provider);
+      });
     } catch {
       result = {
         error: s.controller.signal.reason === "timeout" ? "timeout" : "failed",
@@ -240,17 +265,24 @@ export function useVoiceInput(
     latest.current.onText(result.text);
   }
 
-  async function start() {
+  async function begin(key: boolean) {
     if (session.current) return;
     const s: Session = { chunks: [], controller: new AbortController() };
     session.current = s;
-    setState({ phase: "starting" });
+    setState({ phase: "starting", key });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
       s.stream = stream;
       if (session.current !== s || s.discard) return release(s);
+      // Space came up while the microphone opened, so nothing was said yet.
+      if (s.early) {
+        release(s);
+        session.current = null;
+        setState({ phase: "idle" });
+        return;
+      }
       const mimeType = formats.find((f) => MediaRecorder.isTypeSupported(f));
       const recorder = new MediaRecorder(
         stream,
@@ -264,11 +296,11 @@ export function useVoiceInput(
       recorder.start();
       meter(s, stream);
       s.limit = window.setTimeout(stop, longest);
-      setState({
-        phase: "recording",
-        since: Date.now(),
-        first: firstUse(latest.current.selection.provider),
-      });
+      s.since = Date.now();
+      const { provider } = latest.current.selection;
+      const first = firstUse(provider);
+      if (first) s.notice = provider;
+      setState({ phase: "recording", since: s.since, first, key });
     } catch (e) {
       release(s);
       if (session.current !== s || s.discard) return;
@@ -283,11 +315,31 @@ export function useVoiceInput(
     }
   }
 
+  const start = () => begin(false);
+  const hold = () => begin(true);
+
   function stop() {
     const recorder = session.current?.recorder;
     if (recorder?.state !== "recording") return;
     setState({ phase: "transcribing" });
     recorder.stop();
+  }
+
+  // Releasing Space transcribes, except a hold too short to carry speech,
+  // which ends without sending audio or showing an error.
+  function letGo() {
+    const s = session.current;
+    const recorder = s?.recorder;
+    if (!s || (recorder && recorder.state !== "recording")) return;
+    s.quiet = true;
+    if (!recorder) s.early = true;
+    else if (holdOutcome(Date.now() - (s.since ?? 0)) === "discard") cancel();
+    else stop();
+  }
+
+  // Explains why voice can't start, then clears unless the reader is in it.
+  function explain(error: VoiceIssue) {
+    if (!session.current) setState({ phase: "error", error, brief: true });
   }
 
   function cancel() {
@@ -302,6 +354,16 @@ export function useVoiceInput(
       listeners.current.delete(listen);
     };
   }
+
+  useEffect(() => {
+    if (state.phase !== "error" || !state.brief) return;
+    const shown = state;
+    const timer = window.setTimeout(() => {
+      if (!document.activeElement?.closest("[data-voice-notice]"))
+        setState((now) => (now === shown ? { phase: "idle" } : now));
+    }, briefly);
+    return () => window.clearTimeout(timer);
+  }, [state]);
 
   // Capture runs before the editor's Enter-to-send and the workspace's Escape.
   // An open dialog keeps its own keys. A failure notice takes Escape only from
@@ -330,5 +392,5 @@ export function useVoiceInput(
     return () => window.removeEventListener("keydown", key, true);
   });
 
-  return { state, start, stop, cancel, subscribe };
+  return { state, start, hold, stop, letGo, cancel, explain, subscribe };
 }

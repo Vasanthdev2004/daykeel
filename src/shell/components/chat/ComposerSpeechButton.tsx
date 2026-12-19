@@ -41,6 +41,7 @@ export function StopGlyph() {
 export function ComposerSpeechButton({
   state,
   unavailable,
+  holdToTalk,
   compact,
   className,
   onStart,
@@ -49,6 +50,8 @@ export function ComposerSpeechButton({
   state: VoiceState;
   /** Why voice can't run with the selected provider; the mic stays focusable to explain. */
   unavailable?: string;
+  /** Holding Space also records. */
+  holdToTalk?: boolean;
   compact?: boolean;
   className?: string;
   onStart(): void;
@@ -111,6 +114,11 @@ export function ComposerSpeechButton({
             <div>Stop and transcribe (Enter)</div>
             <div>Esc discards the recording</div>
           </>
+        ) : idle && holdToTalk ? (
+          <>
+            <div>Voice input</div>
+            <div>Or hold Space to talk</div>
+          </>
         ) : idle ? (
           "Voice input"
         ) : (
@@ -140,7 +148,12 @@ function Elapsed({ since }: { since: number }) {
   );
 }
 
-function announcement(state: VoiceState, message: string, note: string) {
+function announcement(
+  state: VoiceState,
+  message: string,
+  note: string,
+  release: string,
+) {
   switch (state.phase) {
     case "idle":
       return state.added ? "Transcript added to your message." : "";
@@ -148,7 +161,9 @@ function announcement(state: VoiceState, message: string, note: string) {
       return "Starting microphone…";
     case "recording":
       return (
-        "Recording. Press Enter to transcribe or Escape to discard." +
+        (state.key
+          ? `Recording. ${release}, or press Escape to discard.`
+          : "Recording. Press Enter to transcribe or Escape to discard.") +
         (state.first ? " " + note : "")
       );
     case "transcribing":
@@ -168,6 +183,7 @@ export function ComposerSpeechNotice({
   message,
   provider,
   settings,
+  release,
   subscribe,
   onRetry,
   onSettings,
@@ -178,6 +194,8 @@ export function ComposerSpeechNotice({
   provider: string;
   /** The error is fixed in provider settings rather than by recording again. */
   settings: boolean;
+  /** What letting go of Space does, shown while a held Space records. */
+  release: string;
   subscribe: (listen: (level: number) => void) => () => void;
   onRetry(): void;
   onSettings(): void;
@@ -193,6 +211,15 @@ export function ComposerSpeechNotice({
           hint="Discard recording (Esc)"
           onClick={onCancel}
         />
+        {/* The waveform narrows first so the instruction stays whole. */}
+        {state.key && (
+          <span
+            data-voice-release=""
+            className="shrink-0 text-sm whitespace-nowrap text-muted-foreground"
+          >
+            {release}
+          </span>
+        )}
         <VoiceWaveform subscribe={subscribe} />
         <Elapsed since={state.since} />
       </VoiceInputPill>
@@ -211,7 +238,7 @@ export function ComposerSpeechNotice({
     ) : state.phase === "error" ? (
       <VoiceInputErrorPill
         message={message}
-        quiet={state.error === "no-speech"}
+        quiet={state.error === "no-speech" || state.brief}
         action={
           settings
             ? "Providers"
@@ -226,7 +253,7 @@ export function ComposerSpeechNotice({
   return (
     <>
       <span className="sr-only" aria-live="polite">
-        {announcement(state, message, note)}
+        {announcement(state, message, note, release)}
       </span>
       {content && (
         <div

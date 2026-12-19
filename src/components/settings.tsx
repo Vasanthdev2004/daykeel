@@ -127,6 +127,22 @@ export function Settings({
                 />
               ),
             },
+            {
+              title: "Hold Space to talk",
+              inline: true,
+              onReset: reset("holdToTalk"),
+              resetLabel: "Reset hold space to talk",
+              description:
+                "Hold Space to record and let go to transcribe. Works in an empty composer or when no text field or button has focus.",
+              control: (
+                <Switch
+                  className="relative after:absolute after:-inset-2.5"
+                  aria-label="Hold Space to talk"
+                  checked={p.holdToTalk}
+                  onCheckedChange={(holdToTalk) => change({ holdToTalk })}
+                />
+              ),
+            },
           ],
         },
         {

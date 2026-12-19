@@ -41,6 +41,7 @@ import {
   useVoiceSupport,
   voiceMessage,
 } from "@/components/use-voice-input";
+import { layerOpen, usePushToTalk } from "@/components/use-push-to-talk";
 import {
   ComposerSpeechButton,
   ComposerSpeechNotice,
@@ -116,12 +117,17 @@ export function ChatComposer({
   voiceAutoSend: boolean;
 }) {
   // The post-interrupt guard prevents a second click from immediately resubmitting.
-  const { book, chooseAccount, openAccounts } = useWork();
+  const { book, chooseAccount, openAccounts, preferences } = useWork();
   const lastStop = useRef(0);
   const narrow = useMediaQuery({ max: 500 });
   const modelLabel = useActiveModelLabel(providerState);
+  // Spaces alone keep it compact, so the one a held Space types before
+  // push-to-talk takes over doesn't resize the composer.
   const compact =
-    narrow && !value && !waiting && providerState.platform !== "offline";
+    narrow &&
+    /^ *$/.test(value) &&
+    !waiting &&
+    providerState.platform !== "offline";
   const voiceSupported = useVoiceSupport();
   const voiceShown =
     voiceSupported &&
@@ -129,6 +135,19 @@ export function ChatComposer({
     providerState.platform !== "linked" &&
     providerState.platform !== "offline";
   const voice = useVoiceInput(providerState.active, inputRef, insert, waiting);
+  const unavailable = voiceProvider(providerState.active.provider)
+    ? undefined
+    : "Voice needs Codex or an OpenAI, Groq, Mistral, xAI, OpenRouter or Gemini key";
+  // Phones and touch-only tablets keep Space for typing.
+  const keyboard = useMediaQuery("(any-pointer: fine)");
+  const holdToTalk = voiceShown && keyboard && preferences.holdToTalk;
+  usePushToTalk({
+    enabled: holdToTalk,
+    unavailable: !!unavailable,
+    field: inputRef,
+    voice,
+    restore: change,
+  });
   const listening =
     voice.state.phase !== "idle" && voice.state.phase !== "error";
   const voiceError = voice.state.phase === "error" ? voice.state.error : null;
@@ -142,6 +161,9 @@ export function ChatComposer({
       : current + (/\s$/.test(current) ? "" : " ") + text;
     const next = joined.slice(0, maxQuestion);
     change(next);
+    // A dialog, menu or picker opened meanwhile keeps focus, and the
+    // transcript waits in the draft rather than sending unseen behind it.
+    if (layerOpen()) return;
     requestAnimationFrame(() => {
       field?.focus({ preventScroll: true });
       field?.setSelectionRange(next.length, next.length);
@@ -158,10 +180,19 @@ export function ChatComposer({
           <ComposerSpeechNotice
             state={voice.state}
             message={
-              voiceError ? voiceMessage(voiceError, providerState.active) : ""
+              voiceError === "unsupported" && unavailable
+                ? unavailable
+                : voiceError
+                  ? voiceMessage(voiceError, providerState.active)
+                  : ""
             }
             provider={providers[providerState.active.provider].name}
             settings={voiceError === "signin" || voiceError === "unsupported"}
+            release={
+              voiceAutoSend
+                ? "Release Space to send"
+                : "Release Space to transcribe"
+            }
             subscribe={voice.subscribe}
             onRetry={voice.start}
             onSettings={() => {
@@ -432,11 +463,8 @@ export function ChatComposer({
                   state={voice.state}
                   compact={compact}
                   className="ms-auto"
-                  unavailable={
-                    voiceProvider(providerState.active.provider)
-                      ? undefined
-                      : "Voice needs Codex or an OpenAI, Groq, Mistral, xAI, OpenRouter or Gemini key"
-                  }
+                  unavailable={unavailable}
+                  holdToTalk={holdToTalk}
                   onStart={voice.start}
                   onStop={voice.stop}
                 />

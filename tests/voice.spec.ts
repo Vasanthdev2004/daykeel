@@ -265,4 +265,18 @@ test("providers without transcription explain why the mic is off", async ({
   await mic.click({ force: true });
   await expect(button(page, "Stop and transcribe")).toHaveCount(0);
   expect(requests).toHaveLength(0);
+
+  // Holding Space explains the same thing for a moment instead of failing silently.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.keyboard.down("Space");
+  await expect(notice(page)).toContainText(
+    "Voice needs Codex or an OpenAI, Groq, Mistral, xAI, OpenRouter or Gemini key",
+  );
+  await page.keyboard.up("Space");
+  await expect(button(page, "Stop and transcribe")).toHaveCount(0);
+  await expect(notice(page)).toHaveCount(0, { timeout: 10_000 });
+  expect(requests).toHaveLength(0);
 });

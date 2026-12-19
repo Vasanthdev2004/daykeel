@@ -60,6 +60,8 @@ Up to 24 completed turns, including local result snapshots, are saved in plain t
 
 Select the microphone button in the composer and speak. Select the button again to stop, or press **Escape** to cancel. The transcript appears in the composer. Check names, dates and amounts before you send, since a misheard figure changes the answer. To send the transcript right away, turn on **Send after speaking** in **Settings**.
 
+With a keyboard, you can also hold **Space** to talk and release it to transcribe. This works in an empty composer or when no text field or button has focus, and a quick tap still types a space. To turn it off, use **Hold Space to talk** in **Settings**.
+
 The selected provider transcribes the recording. **ChatGPT · Codex** works with the default `gpt-6.3-astra` model. If the selected Codex model doesn't accept audio, Daykeel uses another model from your account that does. API keys for OpenAI, Groq, Mistral, xAI, OpenRouter and Google Gemini also work. With OpenRouter, select one of its transcription models by exact ID. Daykeel never picks one for you. Claude Code, OpenCode, Anthropic and DeepSeek can't transcribe audio. Each transcription is a provider request and can use credits or subscription limits.
 
 Audio goes only to the selected provider for transcription, and that provider's data policy applies. Any temporary copy on this computer is deleted as soon as the request ends. Recordings are never saved in workspaces or backups. A transcript you send is handled like a typed question.

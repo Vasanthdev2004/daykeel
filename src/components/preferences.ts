@@ -9,6 +9,7 @@ const preferencesSchema = z.object({
   suggestions: z.boolean().catch(true),
   enterToSend: z.boolean().catch(true),
   voiceAutoSend: z.boolean().catch(false),
+  holdToTalk: z.boolean().catch(true),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 export const defaults = preferencesSchema.parse({});
