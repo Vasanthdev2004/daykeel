@@ -1,0 +1,12 @@
+[
+  {
+    "check": "button-styles",
+    "target": "(one screen)",
+    "reason": "The second and third looks are inside the Ask Daykeel answer, a drawn copy of the app: its outline suggestion chips and its white Approve change button are the app's own controls as it ships them. The page itself uses one primary button."
+  },
+  {
+    "check": "contrast",
+    "target": "ul.rows.dk-provs > li:nth-of-type(7) > span.rows__name",
+    "reason": "At this 390px scroll stop the DeepSeek row sits under the fixed phone action bar: the ground read under the hidden text is the bar's blue button, not the band. The crop shows the row covered; uncovered, the row is navy ink on the light band."
+  }
+]

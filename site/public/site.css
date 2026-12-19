@@ -1,0 +1,553 @@
+/* Daykeel landing page: only what sits inside a visual and the kit lacks (starter.html), the panels'
+   heights per card group, and Daykeel's own interface rebuilt in HTML. The app is black and white
+   (Tailwind neutral greys, its chart blue and amber, its green reserve line), so every .dk piece
+   carries those colours on itself. Nothing here sets a .btn's transform or transition. */
+
+/* ---------------------------------------------------------------- the client's logo in the bar and footer */
+.nav__logo .dk-logo { display: block; height: 24px; width: auto; }
+.closing__links .nav__logo .dk-logo { height: 28px; }
+
+/* ---------------------------------------------------------------- Daykeel's interface tokens */
+.dk {
+  --dk-bg: var(--k-2); --dk-raise: var(--k-3); --dk-line: var(--k-5); --dk-line-2: var(--k-6);
+  --dk-ink: var(--k-ink); --dk-muted: var(--k-muted); --dk-dim: var(--k-dim);
+  --dk-blue: #2f6cf6; --dk-amber: #e7b56f; --dk-green: #34d399; --dk-red: #f87171;
+  /* the kit's fragments read these: a dark fragment surface, as the app's own cards */
+  --fx-bg: var(--dk-bg); --fx-surface: var(--k-0); --fx-ink: var(--dk-ink); --fx-muted: var(--dk-muted);
+  --fx-accent: var(--dk-ink); --fx-accent-ink: var(--k-0);
+  font: 400 13px/1.45 var(--font-text); color: var(--dk-ink); text-align: left; letter-spacing: -0.003em;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+.dk p, .dk ul, .dk dl, .dk dd { margin: 0; padding: 0; max-width: none; }
+.dk li { list-style: none; }
+.dk b { font-weight: 560; }
+.dk .dk-muted { color: var(--dk-muted); }
+.dk .dk-spacer { flex: 1; }
+.dk-g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* chips and buttons as the app draws them (outline pills; the primary one white) */
+.dk-chipbtn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--dk-line-2); background: var(--dk-raise); color: var(--dk-ink); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.dk-chipbtn--plain { background: transparent; }
+.dk-q { justify-self: end; max-width: 80%; padding: 6px 12px; border-radius: 14px; background: var(--k-5); color: var(--dk-ink); font-size: 13px; }
+.dk-q--small { font-size: 12px; padding: 4px 10px; }
+.dk-caption { color: var(--k-soft); font-size: 13px; line-height: 1.45; }
+
+/* chart cards (charts.tsx) */
+.dk-card { border: 1px solid var(--dk-line); border-radius: 10px; background: var(--dk-bg); padding: 10px 12px; min-width: 0; }
+.dk-card__head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.dk-card__head b { font-weight: 560; }
+.dk-sel { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; height: 20px; padding: 0 6px; border-radius: 6px;
+  border: 1px solid var(--dk-line); color: var(--dk-muted); font-size: 11px; }
+.dk-sel .dk-g { width: 11px; height: 11px; }
+.dk-chart { display: grid; gap: 6px; }
+.dk-donut { position: relative; width: 132px; margin: 2px auto 0; }
+.dk-donut svg { display: block; width: 100%; height: auto; }
+.dk-donut__total { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; line-height: 1.1; }
+.dk-donut__total b { font-size: 15px; font-weight: 600; }
+.dk-donut__total span { font-size: 10px; color: var(--dk-muted); }
+.dk-legend { display: grid; gap: 2px; font-size: 11px; }
+.dk-legend__row { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; color: var(--k-soft); }
+.dk-legend__row::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.dk-legend__row { grid-template-columns: 8px auto 1fr auto; }
+.dk-legend__row i { font-style: normal; color: var(--dk-dim); }
+.dk-legend__row b { font-weight: 500; }
+.dk-big { display: flex; align-items: baseline; gap: 6px; }
+.dk-big b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.dk-big span { display: inline-flex; align-items: center; gap: 2px; color: var(--dk-muted); font-size: 11px; }
+.dk-big .dk-g { width: 11px; height: 11px; }
+.dk-area { position: relative; height: 54px; margin-left: 34px; }
+.dk-area svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dk-area__y { position: absolute; left: -34px; font-size: 10px; color: var(--dk-dim); line-height: 1; }
+.dk-area__y--top { top: 0; }
+.dk-area__y--low { bottom: 0; }
+.dk-axis { display: flex; justify-content: space-between; margin-left: 34px; font-size: 10px; color: var(--dk-dim); }
+.dk-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--dk-muted); }
+.dk-reserve { display: inline-flex; align-items: center; gap: 4px; }
+.dk-reserve::before { content: ""; width: 10px; border-top: 1.5px dashed #22c55e; }
+
+/* ---------------------------------------------------------------- 1 hero: the app window */
+.dk-win { display: grid; grid-template-columns: 188px minmax(0, 1fr); background: var(--k-0); border: 1px solid var(--k-4); border-radius: 10px;
+  overflow: hidden; box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 30px 60px -30px rgb(8 27 57 / .55), 0 12px 24px -12px rgb(8 27 57 / .35); min-height: 360px; }
+.dk-win__side { border-right: 1px solid var(--k-4); padding: 12px 10px; display: grid; align-content: start; gap: 2px; background: var(--k-1); }
+.dk-win__brand { padding: 2px 6px 12px; }
+.dk-win__brand img { display: block; height: 18px; width: auto; }
+.dk-nav { display: grid; gap: 1px; }
+.dk-nav li { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; color: var(--k-soft); font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.dk-nav li.is-on { background: var(--k-4); color: var(--dk-ink); }
+.dk-nav__label { padding: 14px 8px 4px; font-size: 11px; color: var(--dk-dim); }
+.dk-nav--list li { height: auto; min-height: 28px; padding-block: 4px; }
+.dk-nav--list li.is-open { background: var(--k-4); color: var(--dk-ink); padding-left: 30px; }
+.dk-nav--list li:not(.dk-nav__ws):not(.is-open) { padding-left: 30px; display: grid; grid-template-columns: 8px 1fr auto; column-gap: 8px; padding-left: 16px; padding-right: 8px; }
+.dk-nav--list small { grid-column: 3; grid-row: 1; justify-self: end; color: var(--dk-dim); font-size: 11px; line-height: 1.2; }
+.dk-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-amber); align-self: center; }
+.dk-win__main { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.dk-win__bar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--k-4); font-size: 12.5px; }
+.dk-crumb { display: inline-flex; align-items: center; gap: 6px; color: var(--dk-muted); white-space: nowrap; }
+.dk-crumb i { font-style: normal; color: var(--dk-dim); }
+.dk-crumb b { color: var(--dk-ink); font-weight: 500; }
+.dk-barbtn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--dk-line); color: var(--k-soft); font-size: 12px; }
+.dk-thread { display: grid; align-content: start; gap: 8px; padding: 12px 18px; }
+.dk-tool { color: var(--dk-dim); font-size: 11.5px; }
+.dk-tool b { color: var(--dk-muted); font-weight: 500; }
+.dk-ans { display: grid; gap: 8px; }
+.dk-charts { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 8px; }
+.dk-next { display: flex; gap: 8px; }
+/* the hero's donut card reads across: the gauge beside its legend, so both charts stand in 112px */
+.hero__window .dk-charts .dk-chart:first-child { grid-template-columns: 120px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 12px; align-items: center; }
+.hero__window .dk-charts .dk-chart:first-child .dk-card__head { grid-column: 1 / -1; }
+.hero__window .dk-charts .dk-chart:first-child { grid-template-columns: 104px minmax(0, 1fr); }
+.hero__window .dk-donut { width: 104px; margin: 0; }
+.hero__window .dk-area { height: 34px; }
+.hero__window .dk-axis { display: none; }
+.hero__window .dk-chart { gap: 4px; padding: 8px 10px; }
+.hero__window .dk-big b { font-size: 15px; }
+.hero__window .dk-q { padding: 5px 11px; }
+.hero__window .dk-thread { gap: 7px; padding: 10px 16px; }
+/* the window's own pause disc: a focus ring that reads on the black window */
+.dk .loop-pause:focus-visible, .hero__window > .loop-pause:focus-visible { outline: 2px solid var(--p-ink); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- 2 answers: the live answer */
+#answers .frame--split { --ratio: 100%; background: #f1f4f9; }
+@media (min-width: 1024px) and (max-width: 1279px) { #answers .frame--split { --ratio: 128%; } }
+@media (min-width: 640px) and (max-width: 1023px) { #answers .frame--split { --ratio: 78%; } }
+@media (max-width: 639px) { #answers .frame--split { --ratio: 168%; } }
+#answers .stage { --fade-h: 40px; }
+.stage > .dk-ask-slot { --w: 480px; --ay: 40px; --ay-sm: 16px; width: min(480px, calc(100% - 48px)); }
+@media (max-width: 639px) { .stage > .dk-ask-slot { width: auto; } }
+.dk-ask { background: var(--dk-bg); border: 1px solid var(--k-4); border-radius: 12px; overflow: hidden; min-height: 100%;
+  box-shadow: 0 30px 60px -30px rgb(8 27 57 / .5), 0 10px 20px -10px rgb(8 27 57 / .3); }
+.dk-ask__head { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--k-4); font-size: 12px; }
+.dk-ask__head > .dk-muted { margin-right: auto; }
+.dk-ask__tab { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; color: var(--dk-muted); }
+.dk-ask__tab.is-on { background: var(--k-4); color: var(--dk-ink); }
+.dk-ask__body { display: grid; gap: 12px; padding: 14px 16px 24px; }
+.dk-plan { border: 1px solid var(--dk-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.dk-plan__title { font-size: 11.5px; color: var(--dk-muted); }
+.dk-plan__row, .dk-prop__figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dk-prop__figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dk-plan__row dt, .dk-prop__figs dt { font-size: 11px; color: var(--dk-muted); }
+.dk-plan__row dd, .dk-prop__figs dd { display: flex; align-items: baseline; gap: 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--dk-ink); }
+.dk-plan__row dd small, .dk-prop__figs dd small { font-size: 11px; font-weight: 400; color: var(--dk-muted); letter-spacing: 0; }
+.dk-plan__row .is-short dd, .dk-prop__figs .is-short dd { color: var(--dk-red); }
+.dk-prop__figs .is-ok dd { color: var(--dk-green); }
+.dk-plan__row dd, .dk-prop__figs dd { transition: color 500ms cubic-bezier(.22,1,.36,1); }
+.dk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dk-prop { border: 1px solid var(--dk-line-2); border-radius: 12px; background: var(--dk-raise); padding: 12px 14px; display: grid; gap: 8px; }
+.dk-prop__kind { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dk-muted); }
+.dk-prop__kind b { color: var(--dk-ink); font-weight: 500; }
+.dk-prop__what { font-size: 13px; color: var(--k-soft); }
+.dk-prop__scope { font-size: 11.5px; color: var(--dk-muted); }
+.dk-prop__acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.dk-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--dk-line-2);
+  background: transparent; color: var(--dk-ink); font: 500 12.5px/1 var(--font-text); cursor: pointer; }
+.dk-btn--primary { background: var(--dk-ink); color: var(--k-0); border-color: var(--dk-ink); }
+.dk-btn:hover { background: var(--k-4); }
+.dk-btn--primary:hover { background: var(--k-soft); }
+.dk-btn:focus-visible { outline: 2px solid var(--dk-blue); outline-offset: 2px; }
+
+/* Prompt Kit's PromptSuggestion on the app's tokens (components/prompt-kit) */
+.pk-suggestion { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--dk-line-2); background: transparent; color: var(--dk-ink); font: 500 12.5px/1 var(--font-text); cursor: pointer; white-space: nowrap; }
+.pk-suggestion:hover { background: var(--k-4); }
+.pk-suggestion[aria-pressed="true"] { background: var(--k-4); border-color: var(--k-7); }
+.pk-suggestion:focus-visible { outline: 2px solid var(--dk-blue); outline-offset: 2px; }
+.pk-suggestion--still { cursor: default; color: var(--k-soft); }
+.pk-suggestion--still:hover { background: transparent; }
+.pk-suggestion--hl .pk-suggestion__rest { color: var(--dk-muted); }
+.pk-suggestion__match { color: var(--dk-ink); }
+/* NumberFlow's digits take the figure's colour and keep its baseline */
+number-flow-react { --number-flow-char-height: 1em; }
+
+/* the words beside a split frame */
+.dk-split-text { display: grid; gap: var(--s-5); align-content: start; }
+.dk-split-text > h2 { margin: 0; }
+.dk-facts { display: grid; gap: var(--s-2); }
+.dk-facts > p { margin: 0; }
+
+/* ---------------------------------------------------------------- 3 statement */
+.dk-statement__in { display: grid; gap: var(--s-6); }
+.dk-statement__in > p { max-width: 52ch; color: var(--ink); }
+.hero--centred .hero__lead { color: var(--ink); }
+
+/* ---------------------------------------------------------------- 4 plans: the bento */
+#plans .panel { --p-h: 336px; }
+#plans .grid > .dk-bento { grid-column: 1 / -1; }
+@media (min-width: 1280px) {
+  #plans .grid > .dk-bento:first-child { grid-column: auto / span 8; }
+  #plans .grid > .dk-bento:nth-child(2) { grid-column: auto / span 4; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { #plans .panel { --p-h: 300px; } }
+@media (max-width: 639px) { #plans .panel { --p-h: 220px; } }
+.stage > .dk-fit-wide { --fit-max: 560px; --ax: 32px; --ay: 40px; --ay-sm: 16px; }
+.stage > .dk-fit-small { --fit-max: 320px; --ax: max(20px, calc(50% - 160px)); --ay: 40px; --ay-sm: 16px; }
+.stage > .dk-fit-small > .dk, .stage > .dk-fit-wide > .dk { width: 100%; max-width: var(--fit-max); margin-inline: auto; }
+
+.dk-pane, .dk-short { background: var(--dk-bg); border: 1px solid var(--k-4); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px;
+  box-shadow: 0 24px 48px -24px rgb(8 27 57 / .45), 0 8px 16px -8px rgb(8 27 57 / .25); }
+.dk-pane__head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.dk-pane__rows { display: grid; }
+.dk-pane__rows li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 8px 0; border-top: 1px solid var(--dk-line); }
+.dk-pane__rows li > span { color: var(--dk-muted); font-size: 12px; }
+.dk-pane__rows li > b { font-size: 16px; font-weight: 600; text-align: right; }
+.dk-pane__rows li > small { grid-column: 1 / -1; color: var(--k-soft); font-size: 12px; }
+.dk-pane__rows--sched li { grid-template-columns: 1fr auto auto; align-items: center; }
+.dk-pane__rows--sched li > span:first-child { color: var(--k-soft); }
+.dk-pane__rows--sched .dk-sel { margin: 0; }
+.dk-switch { position: relative; width: 26px; height: 16px; border-radius: 999px; background: var(--k-6); }
+.dk-switch.is-on { background: var(--dk-ink); }
+.dk-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--k-0); }
+.dk-switch.is-on::after { left: 12px; }
+
+/* the wide card's loop: the Late payment line, its -$300 day, the advance slider and the fixed line */
+.dk-short__plot { position: relative; height: 138px; }
+.dk-short__plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dk-ln-zero { stroke: var(--k-6); stroke-width: 1; fill: none; }
+.dk-ln-reserve { stroke: #22c55e; stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
+.dk-ln-late { stroke: var(--dk-blue); stroke-width: 1.8; fill: none; }
+.dk-ln-fixed { stroke: var(--dk-blue); stroke-width: 1.8; fill: none; }
+.dk-short__pt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; border: 2px solid var(--dk-bg); }
+.dk-short__pt--late { background: var(--dk-red); }
+.dk-short__pt--fixed { background: var(--dk-green); }
+.dk-short__label { position: absolute; margin: -30px 0 0 10px; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.dk-short__label--late { background: color-mix(in oklab, var(--dk-red) 18%, var(--dk-bg)); color: var(--dk-red); margin-top: 6px; }
+.dk-short__label--fixed { background: color-mix(in oklab, var(--dk-green) 16%, var(--dk-bg)); color: var(--dk-green); }
+.dk-short__reserve { position: absolute; right: 0; margin-top: -16px; font-size: 10.5px; color: #22c55e; }
+.dk-short__x { position: absolute; bottom: 2px; font-size: 10px; color: var(--dk-dim); line-height: 1; }
+
+.dk-slider { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding-top: 6px; border-top: 1px solid var(--dk-line); }
+.dk-slider__top { display: flex; justify-content: space-between; font-size: 12px; color: var(--k-soft); grid-column: 1; }
+.dk-slider__val { position: relative; display: inline-grid; font-weight: 600; color: var(--dk-ink); }
+.dk-slider__val > span { grid-area: 1 / 1; text-align: right; }
+.dk-slider__track { position: relative; grid-column: 1; height: 4px; border-radius: 99px; background: var(--k-6); }
+.dk-slider__fill { position: absolute; inset: 0; border-radius: inherit; background: var(--dk-ink); transform-origin: left center; transform: scaleX(1); }
+.dk-slider__rail { position: absolute; inset: 0 14px 0 0; display: block; transform: translateX(100%); }
+.dk-slider__thumb { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--dk-ink); box-shadow: 0 0 0 3px var(--k-2); }
+.dk-slider__min { grid-column: 2; grid-row: 1 / span 2; }
+/* rest state (no animation, a phone, reduced motion): the fixed plan */
+.dk-sw-a { opacity: 0; }
+.dk-sw-b { opacity: 1; }
+/* one cycle of 4 s: the late line holds, the thumb glides to EUR 1,000, the line and its label turn, the
+   fixed plan holds (from 0.56 to 0.9), then a dim rewrite back to the late plan; --m-still is the fixed plan */
+[data-m-loop] { --m-cycle: 4s; --m-still: 0.72; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-m-loop] .dk-sw-a { animation: dk-sw-a var(--m-cycle) linear infinite; }
+  [data-m-loop] .dk-sw-b { animation: dk-sw-b var(--m-cycle) linear infinite; }
+  [data-m-loop] .dk-slider__rail { animation: dk-thumb var(--m-cycle) cubic-bezier(.4,0,.2,1) infinite; }
+  [data-m-loop] .dk-slider__fill { animation: dk-fill var(--m-cycle) cubic-bezier(.4,0,.2,1) infinite; }
+  [data-m-loop] .dk-short { animation: dk-dim var(--m-cycle) linear infinite; }
+}
+@keyframes dk-sw-a { 0%, 44% { opacity: 1; } 48%, 94% { opacity: 0; } 97%, 100% { opacity: 1; } }
+@keyframes dk-sw-b { 0%, 48% { opacity: 0; } 52%, 92% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@keyframes dk-thumb { 0%, 12% { transform: translateX(0); } 42%, 92% { transform: translateX(100%); } 96%, 100% { transform: translateX(0); } }
+@keyframes dk-fill { 0%, 12% { transform: scaleX(0.02); } 42%, 92% { transform: scaleX(1); } 96%, 100% { transform: scaleX(0.02); } }
+@keyframes dk-dim { 0%, 90% { opacity: 1; } 94% { opacity: .55; } 98%, 100% { opacity: 1; } }
+
+/* the voice pill */
+.dk-voice { display: grid; gap: 10px; }
+.dk-voice__pill { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--dk-bg);
+  border: 1px solid var(--k-4); box-shadow: 0 20px 40px -20px rgb(8 27 57 / .45); font-size: 12.5px; }
+.dk-voice__pill > span:nth-child(2) { white-space: nowrap; }
+.dk-voice__bars { display: inline-flex; align-items: center; gap: 2px; height: 16px; margin-left: auto; }
+.dk-voice__bars i { width: 3px; border-radius: 2px; background: var(--dk-ink); }
+.dk-voice__composer { height: 92px; padding: 12px 14px; border-radius: 14px; background: var(--dk-bg); border: 1px solid var(--k-4); font-size: 12.5px;
+  box-shadow: 0 20px 40px -20px rgb(8 27 57 / .45); }
+
+/* ---------------------------------------------------------------- 5 layouts */
+#layouts .panel { --p-h: 300px; }
+@media (max-width: 639px) { #layouts .panel { --p-h: 200px; } }
+#layouts .card > .step-num { margin-bottom: var(--s-4); }
+#layouts .ui-code__pre { font-size: 11.5px; line-height: 19px; }
+.dk-metrics ul { display: grid; padding: 4px 12px 12px; }
+.dk-metrics li { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-top: 1px solid var(--u-line); }
+.dk-metrics li:first-child { border-top: 0; }
+.dk-metrics li > span { color: var(--u-muted); font-size: 12px; }
+.dk-metrics li > b { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; text-align: right; grid-row: span 2; align-self: center; }
+.dk-metrics li > small { color: var(--u-ink); font-size: 12px; }
+.dk-metrics .ui-head { display: flex; align-items: center; gap: 8px; padding: 12px; }
+
+/* ---------------------------------------------------------------- 7 questions */
+#questions .faq > .faq__item { padding-block: var(--s-4); }
+#questions .faq > .faq__item:first-child { padding-top: 0; }
+
+/* ---------------------------------------------------------------- 6 privacy */
+.dk-rows > li > p { color: var(--ink); }
+#privacy .frame--split { --ratio: 70%; }
+@media (min-width: 640px) and (max-width: 1023px) { #privacy .frame--split { --ratio: 70%; } }
+.dk-frag.ui { --fx-bg: var(--k-2); --fx-surface: var(--k-0); --fx-ink: var(--k-ink); --fx-muted: var(--k-muted); --fx-accent: var(--k-ink); --fx-accent-ink: var(--k-0); }
+.dk-frag__note { margin: 4px 14px 0; padding-top: 12px; border-top: 1px solid var(--u-line); color: var(--u-muted); font-size: 12px; line-height: 1.5; }
+.dk-frag__chip { display: inline-flex; align-items: center; height: 24px; margin: 10px 14px 16px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--u-line-2); font-size: 11.5px; color: var(--u-ink); }
+
+/* ---------------------------------------------------------------- 8 models: two lists of providers with their real marks */
+.dk-models .t-label { margin: 0 0 var(--s-4); }
+.dk-provs { padding: 0; margin: 0; }
+.dk-provs > li { list-style: none; align-items: center; padding-block: var(--s-3); }
+.dk-provs > li:first-child { padding-top: 0; }
+.dk-provs .rows__name { font-size: var(--t-lead, 18px); }
+.dk-prov { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-4); }
+.dk-prov__what { color: var(--ink); font-size: var(--t-small, 15px); }
+.dk-provs .ic-tile--wide { width: 64px; }
+@media (max-width: 1023px) { .dk-models > .span-6 + .span-6 { margin-top: var(--s-6); } }
+
+/* ---------------------------------------------------------------- menu cards in the Product panel */
+.menu-card .panel { --p-h: 168px; }
+.dk-mini { display: grid; gap: 10px; width: 330px; padding: 12px 14px; border-radius: 12px; background: var(--dk-bg); border: 1px solid var(--k-4); }
+.dk-mini__row { display: flex; gap: 6px; }
+.dk-mini__title { font-size: 12px; color: var(--dk-muted); }
+.dk-mini__chart { width: 100%; height: 70px; overflow: visible; }
+.dk-mini__low { justify-self: start; padding: 2px 7px; border-radius: 6px; background: color-mix(in oklab, var(--dk-red) 18%, var(--dk-bg)); color: var(--dk-red); font-size: 11.5px; font-weight: 600; }
+.dk-mini__field { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dk-line-2); color: var(--k-soft); font-size: 12px; }
+.dk-mini__code { font: 400 12px/1.4 var(--font-mono); color: var(--dk-muted); }
+
+/* ---------------------------------------------------------------- tablet and phone */
+/* a tablet stacks the two splits: each takes two screens */
+@media (min-width: 640px) and (max-width: 1023px) { #answers, #privacy { --h: 2; } }
+@media (max-width: 1023px) {
+  .dk-win { grid-template-columns: 160px minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  #answers, #privacy { --hm: 2; }
+  #plans { --hm: 3; }
+  #layouts { --hm: 2; }
+  #models { --hm: 2; }
+  #questions { --hm: 2; }
+  .dk-win { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .dk-win__side, .dk-tool, .dk-barbtn { display: none; }
+  .dk-thread { padding: 10px 12px; gap: 6px; }
+  .dk-caption { font-size: 12px; }
+  .dk-charts { grid-template-columns: minmax(0, 1fr); }
+  .hero__window .dk-charts .dk-chart:last-child { display: none; }
+  .dk-ask__body { padding: 12px; }
+  .dk-plan__row dd, .dk-prop__figs dd { font-size: 15px; }
+}
+
+/* ---------------------------------------------------------------- the screen grid at tablet and phone widths
+   A band or mist ground sets its own minimum height (--g-screen); here it is the section's own screens, so the
+   section keeps one or two whole screens at every width. */
+#layouts, #models { --g-screen: calc(var(--h, 1) * 100svh); }
+@media (max-width: 639px) { #layouts, #models { --g-screen: calc(var(--hm, var(--h, 1)) * 100lvh); } }
+
+/* the statement: the moment's host takes the screen and holds the line in its middle */
+.dk-statement > .wrap > .dk-statement__in { flex: 1 1 auto; align-content: center; }
+
+/* tablet: the two splits stay side by side on one screen, the hero window drops its sidebar */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #answers, #privacy { --h: 1; }
+  #answers .grid--top > .dk-split-text, #privacy .grid--top > .dk-split-text { grid-column: 1 / span 6; }
+  #answers .grid--top > .frame--split, #privacy .grid--top > .frame--split { grid-column: 7 / span 6; }
+  #answers .frame--split { --ratio: 172%; }
+  #privacy .frame--split { --ratio: 150%; }
+  .hero__window .dk-win { grid-template-columns: minmax(0, 1fr); }
+  .hero__window .dk-win__side { display: none; }
+  #plans .panel { --p-h: 240px; }
+  #plans .grid > .dk-bento, #plans .grid > .span-4 { grid-column: auto / span 6; }
+  #plans .grid > .span-4:last-child { grid-column: 1 / -1; }
+  #layouts { --h: 2; }
+}
+
+/* phone */
+@media (max-width: 639px) {
+  #plans { --hm: 2; }
+  #plans .panel { --p-h: 176px; }
+  .dk-short__plot { height: 84px; }
+  .dk-short .dk-card__head { display: none; }
+  #layouts .ui-code__pre { font-size: 10px; line-height: 16px; }
+  #layouts .ui-code__ln { padding: 0 10px 0 32px; }
+  #layouts .ui-code__ln::before { width: 22px; }
+  footer.closing { --hm: 1; }
+  .closing__cta .btn--xl { white-space: normal; text-align: center; }
+}
+.dk-short__reserve { background: var(--dk-bg); padding: 0 4px; border-radius: 4px; }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .dk-models > .span-6 { grid-column: auto / span 6; }
+  .dk-models > .span-6 + .span-6 { margin-top: 0; }
+  #privacy .frame--split { --ratio: 170%; }
+}
+@media (max-width: 639px) {
+  #plans .grid > .dk-desk { display: none; }
+  #answers .frame--split { --ratio: 190%; }
+  #privacy .frame--split { --ratio: 150%; }
+  #questions .faq > .faq__item { padding-block: 60px; }
+  footer.closing > .wrap { row-gap: var(--s-5); }
+  .closing__cta { gap: var(--s-5); }
+  .closing__links { gap: var(--s-5); }
+  .closing__links .grid > .span-4 { display: none; }
+}
+
+/* below 1024: each split's frame runs down to the screen's foot, so the section is filled to its padding */
+@media (max-width: 1023px) {
+  #answers .wrap > .grid, #privacy .wrap > .grid { flex: 1 1 auto; min-height: 0; }
+  #answers .frame--split, #privacy .frame--split { align-self: stretch; }
+  .dk-ask__head > .dk-muted { display: none; }
+  .dk-ask__head { justify-content: flex-start; }
+}
+.dk-ask__tab { white-space: nowrap; }
+@media (max-width: 639px) {
+  #answers .wrap > .grid, #privacy .wrap > .grid { grid-template-rows: auto minmax(0, 1fr); }
+  #answers .frame--split { --ratio: 150%; }
+  #privacy .frame--split { --ratio: 110%; }
+  #plans .panel { --p-h: 160px; }
+  #plans .dk-bento:first-child .panel { --p-h: 196px; }
+  #plans .dk-bento:first-child .stage { --fade-h: 12px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  #answers .frame--split, #privacy .frame--split { --ratio: 120%; }
+  .hero__window .dk-charts { grid-template-columns: minmax(0, 1fr); }
+  .hero__window .dk-charts .dk-chart:last-child { display: none; }
+  /* the two screens of plans: each screen's cards run down to its foot, as from 1024 */
+  #plans > .wrap > .group > .grid:last-child, #plans > .wrap > .grid:last-child { align-self: stretch; flex: 1 1 auto; min-height: 0; }
+  #plans > .wrap > .group { align-self: stretch; }
+}
+@media (max-width: 639px) {
+  #plans .dk-bento:nth-child(2) .panel { --p-h: 160px; }
+  #plans-h > .muted { display: none; }
+}
+
+/* the statement set as large as its screen holds: the line is the section's picture */
+.dk-statement .mo-lt__type { font-size: clamp(56px, 13vw, 196px); max-width: 7ch; }
+@media (min-width: 640px) and (max-width: 1023px) { .dk-statement .mo-lt__type { font-size: 23vw; } }
+@media (max-width: 639px) { .dk-statement .mo-lt__type { font-size: 19.5vw; max-width: 7ch; } }
+.dk-statement .mo-lt__type { overflow-wrap: normal; word-break: keep-all; }
+
+/* 1024-1279 on a short screen (a 1024x768 tablet held flat): plans keeps its rows side by side, and the sections
+   whose words run past one screen take two */
+@media (min-width: 1024px) and (max-width: 1279px) and (max-height: 900px) {
+  #plans .panel { --p-h: 220px; }
+  #plans .grid > .dk-bento:first-child { grid-column: auto / span 7; }
+  #plans .grid > .dk-bento:nth-child(2) { grid-column: auto / span 5; }
+  #plans .grid > .span-4, #plans .grid > .span-4:last-child { grid-column: auto / span 4; }
+  #layouts { --h: 2; }
+  #privacy .dk-split-text { gap: var(--s-4); }
+  #privacy .dk-rows > li { padding-block: var(--s-3); }
+  #privacy .dk-rows > li:first-child { padding-top: 0; }
+  #questions .grid--top > .dk-split-text { grid-column: 1 / -1; }
+  #questions .grid--top > .faq { grid-column: 1 / -1; columns: 2; column-gap: var(--gutter); margin-top: var(--s-6); }
+  #questions .faq > .faq__item { break-inside: avoid; }
+  #questions .faq > .faq__item:nth-child(4) { padding-top: 0; }
+  .dk-provs > li { padding-block: 4px; }
+  .dk-provs .rows__name { font-size: 16px; }
+  #models { padding-block: 96px 72px; }
+  #privacy .dk-split-text > .t-lead { display: none; }
+  #questions .grid--top > .faq { margin-top: var(--s-5); }
+  #questions .faq > .faq__item { padding-block: var(--s-3); }
+  #questions .faq > .faq__item:is(:first-child, :nth-child(4)) { padding-top: 0; }
+}
+
+/* a phone: each provider's modes sit under its name, the mark at the row's end */
+@media (max-width: 639px) {
+  .dk-provs > li { row-gap: 2px; }
+  .dk-provs .dk-prov { display: contents; }
+  .dk-provs .dk-prov__what { grid-column: 1; grid-row: 2; text-align: left; }
+  .dk-provs .dk-prov > .ic-tile { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+/* a short desktop screen (768-820px tall): the hero window shows the chart cards' heads; the charts run under the fold */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .hero__window .dk-tool, .hero__window .dk-caption { display: none; }
+  .hero--centred h1 { font-size: clamp(44px, 6.4vh, 60px); }
+}
+/* below 1024 the stretched panels and frames hold their fragment in the middle */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #plans .stage > .at-rise, #privacy .frame > .stage > .at-rise { top: 50%; translate: 0 -50%; }
+  #questions .faq > .faq__item { padding-block: 22px; }
+  #questions .faq > .faq__item:first-child { padding-top: 0; }
+  .dk-provs > li { padding-block: 20px; }
+}
+/* a phone: the models section's two screens hold the sign-ins, then the API keys, each from its screen's top */
+@media (max-width: 639px) {
+  #models { padding-top: 96px; align-content: stretch; }
+  #models > .wrap { display: grid; grid-template-rows: auto minmax(0, 1fr) calc(100lvh - 70px); }
+  #models .dk-models { display: contents; }
+  #models .dk-models > .span-6 { align-self: start; }
+  #models .dk-models > .span-6 + .span-6 { margin-top: 96px; }
+  .dk-provs > li { padding-block: 12px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dk-voice__pill { height: auto; min-height: 40px; padding-block: 6px; }
+  .dk-voice__pill > span:nth-child(2) { white-space: normal; line-height: 1.25; }
+}
+@media (max-width: 639px) {
+  #plans .grid:has(> .card--open) { row-gap: var(--s-5); }
+  #plans .card.card--open > .panel { margin-top: var(--s-4); }
+  #plans .dk-bento:nth-child(2) .panel { --p-h: 150px; }
+}
+@media (max-width: 639px) {
+  #privacy .frame > .stage > .at-rise { top: 50%; translate: 0 -50%; }
+}
+
+/* review fixes: passed checks read as passed, not struck out */
+#layouts .ui-check.is-done .ui-check__label { color: inherit; text-decoration: none; }
+#layouts .ui-check.is-done .ui-check__label::after { transform: scaleX(0); }
+/* the two ground sections start their heading at the section's top padding like every other section */
+#layouts, #models { align-content: start; }
+
+/* ---------------------------------------------------------------- dark mode (ThemeToggle, <html data-theme>)
+   Daykeel's ink as the ground, paper as the text, a brighter cobalt for the action; the app's own UI
+   is already black and white, so it reads the same on both. */
+html[data-theme="dark"] {
+  --p-bg: #050f22; --p-surface: #0c1b36; --p-ink: #f5f7fc; --p-muted: #a3adbf;
+  --p-accent: #7d9dff; --p-accent-ink: #050f22; --p-action: #2f5cff; --p-action-ink: #ffffff;
+  --p-inv-bg: #f5f7fc; --p-inv-surface: #eef1f7; --p-inv-ink: #081b39; --p-inv-muted: #5c6777;
+  --p-inv-accent: #194be7; --p-inv-accent-ink: #f5f7fc; --p-inv-action: #194be7; --p-inv-action-ink: #f5f7fc;
+  --ground-bg: #132a5e; --ground-surface: #1b3677; --ground-ink: #f5f7fc; --ground-muted: #a9b8dc; --ground-accent: #7d9dff;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .nav__logo .dk-logo,
+html[data-theme="dark"] .closing__links .dk-logo { filter: brightness(0) invert(1); }
+html[data-theme="dark"] .pill { background: color-mix(in oklab, var(--p-ink) 8%, transparent); border-color: color-mix(in oklab, var(--p-ink) 18%, transparent); }
+html.theme-fade, html.theme-fade * { transition: background-color .35s ease, color .35s ease, border-color .35s ease !important; }
+
+/* the toggle: a round 44px button beside the main action */
+.theme-toggle {
+  position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border-radius: 999px; border: 1px solid color-mix(in oklab, var(--p-ink) 16%, transparent);
+  background: color-mix(in oklab, var(--p-bg) 70%, transparent); color: var(--p-ink); cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.theme-toggle:hover { border-color: color-mix(in oklab, var(--p-ink) 32%, transparent); }
+.theme-toggle:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 3px; }
+.theme-toggle svg { grid-area: 1 / 1; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s ease; }
+.theme-toggle__sun circle { fill: currentColor; }
+.theme-toggle__moon path { fill: currentColor; stroke: none; }
+.theme-toggle__moon { opacity: 0; transform: rotate(-90deg) scale(.5); }
+html[data-theme="dark"] .theme-toggle__sun { opacity: 0; transform: rotate(90deg) scale(.5); }
+html[data-theme="dark"] .theme-toggle__moon { opacity: 1; transform: none; }
+.nav__bar > .theme-toggle { margin-left: var(--s-3); }
+@media (max-width: 1023px) { .nav__bar > .theme-toggle { margin-left: auto; margin-right: var(--s-2); } }
+
+/* ---------------------------------------------------------------- buttons: a lit cobalt pill with a glow,
+   a light that sweeps across on hover, and a glass secondary. The kit's motion layer still owns the
+   step and press (transform); nothing here touches transform or transition on .btn itself. */
+html[data-buttons="pill"] .btn { position: relative; isolation: isolate; overflow: hidden; }
+.btn--primary {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--p-action) 78%, white) 0%, var(--p-action) 55%, color-mix(in oklab, var(--p-action) 82%, black) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .18),
+    0 1px 2px rgb(8 27 57 / .2), 0 10px 28px -10px color-mix(in oklab, var(--p-action) 85%, transparent);
+  border-color: transparent;
+}
+.btn--primary:hover {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--p-action) 70%, white) 0%, color-mix(in oklab, var(--p-action) 92%, white) 55%, var(--p-action) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(0 0 0 / .18),
+    0 1px 2px rgb(8 27 57 / .2), 0 14px 34px -10px color-mix(in oklab, var(--p-action) 95%, transparent);
+}
+.btn--primary::before {
+  content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .38) 46%, rgb(255 255 255 / .08) 54%, transparent 66%);
+  transform: translateX(-120%); transition: transform .7s cubic-bezier(.2, .8, .2, 1);
+}
+.btn--primary:hover::before, .btn--primary:focus-visible::before { transform: translateX(120%); }
+html[data-buttons="pill"] .btn--secondary {
+  background: color-mix(in oklab, var(--p-bg) 55%, transparent);
+  border: 1px solid color-mix(in oklab, var(--p-ink) 18%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35);
+}
+html[data-buttons="pill"] .btn--secondary:hover {
+  background: color-mix(in oklab, var(--p-bg) 75%, var(--p-ink) 6%);
+  border-color: color-mix(in oklab, var(--p-ink) 34%, transparent);
+}
+html[data-theme="dark"][data-buttons="pill"] .btn--secondary { box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); }
+@media (prefers-reduced-motion: reduce) { .btn--primary::before, .theme-toggle svg { transition: none; } }
+
+/* dark mode: the answers frame takes the cobalt ground in place of paper */
+html[data-theme="dark"] #answers .frame--split { background: radial-gradient(120% 90% at 20% 0%, #1f3f8f 0%, #132a5e 45%, #0b1a3c 100%); }
