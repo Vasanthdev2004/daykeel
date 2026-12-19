@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { answerCharts, nextSteps } from "../src/lib/agent-answers";
+import { answerCharts, nextSteps, whatIf } from "../src/lib/agent-answers";
 import { previewAction } from "../src/lib/agent-actions";
 import { tools, type AgentPlan } from "../src/lib/agent-protocol";
 import { queryFinance } from "../src/lib/agent-queries";
@@ -372,4 +372,76 @@ test("a saved answer is stale once its local reads change, and a widened one sta
   };
   expect(same(wide, late)).toBe(true);
   expect(same({ ...wide, wide: undefined }, late)).toBe(false);
+});
+
+test("what-if dials cover every purchase day, a range of amounts and later payment days", () => {
+  const ledger = studio.ledger;
+  const late = plan("timing");
+  const dials = whatIf(ledger, late, ["cashflow"], today);
+  expect(dials.map((d) => d.id)).toEqual(["purchase-day", "purchase-amount"]);
+  const [days, amounts] = dials;
+  // Every day of the sample month, with the plan's own day marked.
+  expect(days.points.map((p) => p.label)).toEqual(
+    Array.from({ length: 31 }, (_, i) => "Mar " + (i + 1)),
+  );
+  expect(days.points[days.current].label).toBe("Mar " + late.purchase);
+  expect(days.points[days.current].safe).toBe(false);
+  // The first later day that keeps the reserve is the next step's day.
+  const first = days.points.find((p, i) => i > days.current && p.safe)!;
+  expect(first).toMatchObject({
+    label: "Mar 20",
+    safe: true,
+    gap: 0n,
+    step: {
+      id: "try-day",
+      label: "Buy on Mar 20",
+      action: { type: "purchase", amount: "180000", date: "2027-03-20" },
+    },
+  });
+  const [later] = nextSteps(ledger, late, ["cashflow"], today);
+  expect(first.step.action).toEqual(later.action);
+  // A position is the forecast of its own proposal, so the dial and the
+  // approval card can never disagree.
+  for (const dial of dials)
+    for (const p of dial.points) {
+      const preview = previewAction(
+        ledger,
+        late,
+        p.step.action,
+        p.step.question,
+        today,
+      );
+      expect("error" in preview).toBe(false);
+      if ("error" in preview || preview.forecast.blocked) continue;
+      expect(p.low).toBe(preview.forecast.lowest.balance);
+      expect(p.final).toBe(preview.forecast.final);
+      expect(p.safe).toBe(!preview.forecast.breach);
+      expect(p.series).toHaveLength(preview.forecast.series.length);
+    }
+  // Amounts run from one step to twice the price and include the price.
+  expect(amounts.points[amounts.current]).toMatchObject({
+    label: "¥180,000",
+    step: { action: { amount: "180000", date: "2027-03-08" } },
+  });
+  expect(amounts.points[0].label).toBe("¥10,000");
+  expect(amounts.points.at(-1)!.label).toBe("¥360,000");
+  // A cheaper purchase never lowers the closing balance.
+  for (let i = 1; i < amounts.points.length; i++)
+    expect(amounts.points[i].final <= amounts.points[i - 1].final).toBe(true);
+  // A locked purchase date keeps its day: only the amount can move.
+  expect(
+    whatIf(ledger, { ...late, locked: true }, ["cashflow"], today).map(
+      (d) => d.id,
+    ),
+  ).toEqual(["purchase-amount"]);
+  // A question about incoming money gets the payment day as a stress test.
+  const [paid] = whatIf(ledger, plan("purchase"), ["income"], today);
+  expect(paid).toMatchObject({ id: "payment-day", current: -1 });
+  expect(paid.points[0].label).toBe("Mar 6");
+  expect(paid.points.every((p) => p.step.test)).toBe(true);
+  expect(paid.points.some((p) => !p.safe)).toBe(true);
+  // Below reserve there is no stress test, and unrelated tools get no dial.
+  expect(whatIf(ledger, late, ["income"], today)).toEqual([]);
+  expect(whatIf(ledger, late, ["audit"], today)).toEqual([]);
+  expect(whatIf(ledger, late, [], today)).toEqual([]);
 });

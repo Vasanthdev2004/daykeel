@@ -492,3 +492,56 @@ test("next steps and linked rows stay accessible on a phone", async ({
       .map((v) => v.id),
   ).toEqual([]);
 });
+
+test("a what-if dial redraws the answer locally and its position opens the same approval card", async ({
+  page: p,
+}) => {
+  let calls = 0;
+  await p.route("**/api/agent", (route) => {
+    calls++;
+    return route.fulfill(reply('["cashflow"]'));
+  });
+  await p.goto("/");
+  await command(p, "Late payment");
+  await open(p);
+  await ask(p, question);
+  const before = await snapshot(p);
+  const dial = turns(p).last().locator("[data-what-if]");
+  const value = dial.locator("[data-what-if-value]");
+  const verdict = dial.locator("[data-what-if-verdict]");
+  // It opens on the plan as it stands, which is short of the reserve.
+  await expect(value).toHaveText("Buy on Mar 8");
+  await expect(verdict).toContainText("short of the reserve");
+  await expect(
+    dial.getByRole("button", { name: "Your plan now" }),
+  ).toBeDisabled();
+  // Twelve days later with the keyboard: the reserve holds.
+  await dial.getByRole("slider", { name: "Purchase day" }).focus();
+  for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowRight");
+  await expect(value).toHaveText("Buy on Mar 20");
+  await expect(verdict).toHaveText("Keeps the $800 reserve");
+  await expect(dial).toContainText("$900");
+  // Moving the dial changed nothing and asked no model.
+  expect(await snapshot(p)).toBe(before);
+  expect(calls).toBe(1);
+  // Each dial keeps its own position.
+  await dial.getByRole("button", { name: "Purchase amount" }).click();
+  await expect(value).toHaveText("Spend ¥180,000");
+  await dial.getByRole("button", { name: "Purchase day" }).click();
+  await expect(value).toHaveText("Buy on Mar 20");
+  // The position opens the approval card a typed request would open.
+  await dial.getByRole("button", { name: "Review this change" }).click();
+  const card = turns(p).last();
+  await expect(card).toContainText("Test purchase budget");
+  await expect(card).toContainText("¥180,000 on 2027-03-20");
+  expect(await snapshot(p)).toBe(before);
+  await button(p, "Approve change").click();
+  await expect(card).toContainText("Applied the approved simulation");
+  const late = (await stored(p)).Studio.tools.find(
+    (d: { id: string }) => d.id === "timing",
+  );
+  expect(late.plan.purchase).toBe(20);
+  // The answer is now a snapshot of the old plan: its dial goes with it.
+  await expect(card.locator("[data-what-if]")).toHaveCount(0);
+  expect(calls).toBe(1);
+});

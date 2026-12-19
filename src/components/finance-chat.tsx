@@ -43,6 +43,7 @@ import { rerunTools, sharePreview, type AgentTurn } from "@/lib/agent";
 import {
   answerCharts,
   nextSteps,
+  whatIf,
   type AnswerChart,
   type NextStep,
 } from "@/lib/agent-answers";
@@ -62,6 +63,7 @@ import {
   type RateRequest,
 } from "@/lib/rates-client";
 import { AgentProposal } from "./agent-proposal";
+import { WhatIf } from "./what-if";
 import { DataView } from "./dashboard";
 import { useWork } from "./context";
 import type { useFinanceChat } from "./use-finance-chat";
@@ -396,6 +398,15 @@ export function FinanceChat({
         : [],
     [l, p, latest],
   );
+  // Dials under the latest answer: each position is computed here, like a
+  // next step, and opens the same proposal.
+  const dials = useMemo(
+    () =>
+      latest?.results.length && !latest.plan.action
+        ? whatIf(l, p, latest.plan.tools)
+        : [],
+    [l, p, latest],
+  );
   const open = (target: FactTarget) => {
     if (target.kind === "day") return () => show(target.day);
     if (
@@ -666,6 +677,17 @@ export function FinanceChat({
                     ))}
                   </div>
                 )}
+              {live &&
+                found &&
+                current &&
+                item.outcome !== "approved" &&
+                dials.length > 0 && (
+                  <WhatIf
+                    key={item.id}
+                    dials={dials}
+                    onReview={(next) => choose({ turn: item.id, step: next })}
+                  />
+                )}
               {live && found && (
                 <div
                   role="group"
@@ -713,7 +735,7 @@ export function FinanceChat({
               )}
               {step && (
                 <AgentProposal
-                  key={step.step.id}
+                  key={step.step.id + ":" + step.step.question}
                   action={step.step.action}
                   question={step.step.question}
                   test={
