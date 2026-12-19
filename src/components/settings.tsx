@@ -1,6 +1,8 @@
 /* Adapted from apps/web/src/components/settings/{ThemeSettings,KeybindingsSettings}.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 
+import { useState } from "react";
+
 import {
   Plug,
   Smartphone,
@@ -23,7 +25,12 @@ import type { ProviderState } from "@/lib/providers";
 import { ProviderSettingsPanel } from "@/shell/components/settings/ProviderSettingsPanel";
 import { DevicePanel } from "./devices";
 import { useWork } from "./context";
-import { defaults, type Preferences } from "./preferences";
+import {
+  defaults,
+  opensOnToday,
+  setOpensOnToday,
+  type Preferences,
+} from "./preferences";
 
 function Shortcut({ keys }: { keys: string[] }) {
   return (
@@ -66,6 +73,7 @@ export function Settings({
   onClose: () => void;
 }) {
   const { preferences: p, changePreferences: change, openLibrary } = useWork();
+  const [startToday, setStartToday] = useState(opensOnToday);
   function reset(key: keyof Preferences) {
     return p[key] === defaults[key]
       ? undefined
@@ -77,6 +85,35 @@ export function Settings({
       icon: SlidersHorizontal,
       group: "Preferences",
       sections: [
+        {
+          title: "Start",
+          rows: [
+            {
+              title: "Open on Today",
+              inline: true,
+              onReset: startToday
+                ? undefined
+                : () => {
+                    setOpensOnToday(true);
+                    setStartToday(true);
+                  },
+              resetLabel: "Reset open on Today",
+              description:
+                "Start with today’s balance, the next 30 days and suggested fixes. When off, Daykeel opens the plan.",
+              control: (
+                <Switch
+                  className="relative after:absolute after:-inset-2.5"
+                  aria-label="Open on Today"
+                  checked={startToday}
+                  onCheckedChange={(on) => {
+                    setOpensOnToday(on);
+                    setStartToday(on);
+                  }}
+                />
+              ),
+            },
+          ],
+        },
         {
           title: "Composer",
           rows: [

@@ -20,6 +20,7 @@ import {
   FileUp,
   SettingsIcon,
   CircleDashed,
+  CalendarDays,
 } from "lucide-react";
 import {
   SidebarTrigger,
@@ -64,6 +65,8 @@ function SidebarChromeHeader() {
 export function ThreadSidebar({
   copilot,
   onChat,
+  today,
+  onToday,
   layoutStatus = "Live layouts",
   workspace: w,
   preview,
@@ -80,6 +83,8 @@ export function ThreadSidebar({
   workspace: Workspace;
   copilot?: boolean;
   onChat?: () => void;
+  today?: boolean;
+  onToday?: () => void;
   layoutStatus?: string;
   preview: Decision | null;
   onAccounts: () => void;
@@ -111,7 +116,7 @@ export function ThreadSidebar({
         key={thread.id}
         decision={preview?.id === thread.id ? preview : thread}
         ledger={w.ledger}
-        active={!copilot && w.active === thread.id}
+        active={!copilot && !today && w.active === thread.id}
         onSelect={() => {
           onSelect(thread);
           close();
@@ -138,6 +143,19 @@ export function ThreadSidebar({
         fixedHeader={
           <SidebarGroup className="z-[1]">
             <SidebarMenu>
+              {onToday && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={today}
+                    onClick={() => {
+                      close();
+                      onToday();
+                    }}
+                  >
+                    <CalendarDays /> Today
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               {onChat && (
                 <SidebarMenuItem>
                   <SidebarMenuButton

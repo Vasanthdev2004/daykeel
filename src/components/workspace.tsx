@@ -56,6 +56,7 @@ import {
   FileUp,
   SettingsIcon,
   Smartphone,
+  CalendarDays,
 } from "lucide-react";
 import {
   CommandPalette,
@@ -76,7 +77,7 @@ import { LibraryDialog } from "./library";
 import { HistoryDialog } from "./history";
 import { trackEdit, hasAccountAmounts } from "../lib/history";
 import { Settings } from "./settings";
-import { usePreferences } from "./preferences";
+import { opensOnToday, usePreferences } from "./preferences";
 import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
 import { mentionsClientLimit } from "@/lib/instructions";
 import { useResizableWidth } from "@/shell/hooks/useResizableWidth";
@@ -136,6 +137,7 @@ import { AccountDialog, type AccountView } from "./accounts";
 import { useAutomaticRates } from "./automatic-rates";
 import { Surface } from "./surface";
 import { FinanceChat } from "./finance-chat";
+import { Today } from "./today";
 import { useFinanceChat } from "./use-finance-chat";
 import { clearChats } from "@/lib/agent";
 import { AgentReviews } from "./agent-reviews";
@@ -232,6 +234,9 @@ function WorkspaceView({
     date: string;
   } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // Today is the first view unless Settings say otherwise: the plan at a
+  // glance, before any question.
+  const [today, setToday] = useState(false);
   const [panel, setPanel] = useState<
     "history" | "templates" | "backup" | "dashboard" | null
   >(null);
@@ -388,6 +393,7 @@ function WorkspaceView({
   );
   function openChat() {
     cancel();
+    setToday(false);
     chat.open();
     setExpanded(false);
     if (sheet) setInspector(false);
@@ -400,6 +406,22 @@ function WorkspaceView({
     cancel();
     chat.close();
     top();
+  }
+  function openToday() {
+    cancel();
+    chat.close();
+    setToday(true);
+    top();
+  }
+  function openPlanView() {
+    if (chat.active) closeChat();
+    setToday(false);
+    top();
+  }
+  // From Today the composer asks Ask Daykeel, as a starter question does.
+  function askFromToday(q: string) {
+    openChat();
+    void send(q, false, undefined, true);
   }
   function confirmTerms() {
     setPaused((keys) => keys.filter((key) => key !== contentKey));
@@ -436,6 +458,7 @@ function WorkspaceView({
         );
       }
       restore();
+      setToday(opensOnToday());
       setReady(true);
     });
   }, [restore, remote]);
@@ -912,6 +935,7 @@ function WorkspaceView({
                 ];
   const select = (d: Decision) => {
     if (chat.active) closeChat();
+    setToday(false);
     if (d.id === t.id) return;
     commit({ ...w, active: d.id }, false);
     dismiss();
@@ -995,6 +1019,12 @@ function WorkspaceView({
     setPanel("dashboard");
   }
   const commands: WorkspaceCommand[] = [
+    {
+      id: "today",
+      label: "Today",
+      icon: CalendarDays,
+      run: openToday,
+    },
     {
       id: "finance-chat",
       label: "Ask Daykeel",
@@ -1270,6 +1300,8 @@ function WorkspaceView({
             <ThreadSidebar
               copilot={chat.active}
               onChat={openChat}
+              today={today && !chat.active}
+              onToday={openToday}
               layoutStatus={
                 remote
                   ? "Desktop linked"
@@ -1462,13 +1494,15 @@ function WorkspaceView({
                     ask={(q) => void send(q)}
                     tryCopy={tryInCopy}
                   />
+                ) : today && !preview ? (
+                  <Today ask={askFromToday} openPlan={openPlanView} />
                 ) : (
                   <Surface streaming={!!preview} />
                 )}
               </article>
             </motion.div>
             <ChatComposer
-              chat={chat.active}
+              chat={chat.active || today}
               sharingTotals={chat.auto}
               t={t}
               w={w}
@@ -1478,7 +1512,7 @@ function WorkspaceView({
               onProviders={() => openSettings("Providers")}
               onCompose={compose}
               suggestions={
-                preferences.suggestions
+                preferences.suggestions && !(today && !chat.active)
                   ? chat.active
                     ? chat.suggested()
                     : suggestions
@@ -1530,7 +1564,11 @@ function WorkspaceView({
                       )
                   : undefined
               }
-              send={send}
+              send={
+                today && !chat.active
+                  ? (q: string) => askFromToday(q)
+                  : send
+              }
               select={select}
               manage={manage}
               add={() => setModal("bill")}

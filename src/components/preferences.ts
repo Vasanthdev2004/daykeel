@@ -54,3 +54,21 @@ export function usePreferences(
   }, [ready, theme, width]);
   return { preferences, restore, change };
 }
+
+// Where Daykeel opens: Today by default, or the open decision's plan. Kept
+// apart from the other settings so it survives a settings reset.
+const startKey = "daykeel.start-view.v1";
+export function opensOnToday() {
+  try {
+    return localStorage.getItem(startKey) !== "plan";
+  } catch {
+    return true;
+  }
+}
+export function setOpensOnToday(on: boolean) {
+  try {
+    localStorage.setItem(startKey, on ? "today" : "plan");
+  } catch {
+    // Without storage the choice lasts for this session.
+  }
+}

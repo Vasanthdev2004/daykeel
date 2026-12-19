@@ -23,6 +23,18 @@ npm run dev
 
 Open [Daykeel](http://127.0.0.1:3000). The composer uses the existing ChatGPT sign-in from the local Codex CLI and defaults to `gpt-6.3-astra`. Sign in under **Settings → Providers** if needed. For a production build run `npm run build` followed by `npm start`.
 
+## Today
+
+Daykeel opens on **Today**: the open decision as of today, before any question. Today shows:
+
+- **Cash today** and whether your reserve holds. If it breaks, the day it first breaks and the shortfall. The lowest day opens its calculation in the inspector.
+- **A board drawn with OpenUI.** The app writes an OpenUI Lang program from what the ledger holds (the lowest and closing balances, the reserve or the shortfall, the balance line, and renewals and spending when there is enough to draw) and renders it with the same component catalog and allowlist as a decision layout. **View layout** shows the program. No model is called.
+- **The next 30 days** of bills, invoices and renewals, each with the balance after it. A row opens that day.
+- **Fixes and what-if dials** computed on this device, the same as under an Ask Daykeel answer. Each opens the usual proposal card and changes nothing until you choose **Approve change**.
+- **Questions to ask.** A chip, or anything typed in the composer, goes to Ask Daykeel.
+
+Choose **Today** in the sidebar or press **Ctrl+K** and search for Today. Selecting a decision opens its plan. To open on the plan instead, turn off **Settings → General → Open on Today**. In the samples, today is 1 March 2027.
+
 ## Ask Daykeel
 
 Choose **Ask Daykeel** in the sidebar or **Ask** beside the open decision. **Plan** returns to the interactive decision. Use the existing provider picker to change models.
