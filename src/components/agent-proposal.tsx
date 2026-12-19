@@ -10,17 +10,27 @@ import {
   type FinanceAction,
 } from "../lib/agent-actions";
 import { formatAmount } from "../lib/currencies";
+import type { Scenario } from "../lib/scenarios";
 import { dateLabel } from "../lib/transactions";
 import { useWork } from "./context";
+
+/** A stress test previews its result only. It can open as a copy, but it
+ * can't change the open plan. */
+export type StressTest = {
+  name: string;
+  copy?: (patch: Partial<Scenario>, name: string) => void;
+};
 
 export function AgentProposal({
   action,
   question,
   onDone,
+  test,
 }: {
   action: FinanceAction;
   question: string;
   onDone: (summary: string, approved: boolean) => void;
+  test?: StressTest;
 }) {
   const { l, p, f, accountName, setLedger, edit, notify } = useWork();
   const [today] = useState(localDay);
@@ -44,11 +54,14 @@ export function AgentProposal({
       </Card>
     );
   const after = proposal.forecast;
+  const copy = test?.copy;
+  const patch = proposal.planPatch;
   const money = (n: bigint) => formatAmount(n, l.accountCurrency);
   const when = (day: number) =>
     l.space === "Personal" ? dateLabel(day, true) : "Mar " + day;
   function decide(approve: boolean) {
     if (handled.current === action || "error" in proposal) return;
+    if (test && approve) return;
     if (approve && localDay() !== today) {
       notify("The date changed. Ask again to review the new date.");
       return;
@@ -80,7 +93,9 @@ export function AgentProposal({
   return (
     <Card
       title={proposal.title}
-      badge={proposal.ledgerPatch ? "Ledger" : "Simulation"}
+      badge={
+        test ? "Stress test" : proposal.ledgerPatch ? "Ledger" : "Simulation"
+      }
     >
       <div className="space-y-3">
         <div>
@@ -90,9 +105,11 @@ export function AgentProposal({
           <p className="mt-1 text-xs text-muted-foreground">
             {l.space === "Personal" ? accountName : l.space} ·{" "}
             {l.accountCurrency} ·{" "}
-            {proposal.ledgerPatch
-              ? "Updates this account across decisions."
-              : "Changes this plan only."}
+            {test
+              ? "Preview only. Your plan stays as it is."
+              : proposal.ledgerPatch
+                ? "Updates this account across decisions."
+                : "Changes this plan only."}
           </p>
         </div>
         {after.blocked ? (
@@ -126,14 +143,31 @@ export function AgentProposal({
             {money(after.gap)}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
-          <Button size="sm" variant="outline" onClick={() => decide(false)}>
-            Reject
-          </Button>
-          <Button size="sm" onClick={() => decide(true)}>
-            Approve change
-          </Button>
-        </div>
+        {test ? (
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+            <Button
+              size="sm"
+              variant={copy && patch ? "outline" : "default"}
+              onClick={() => onDone("", false)}
+            >
+              Keep current plan
+            </Button>
+            {copy && patch && (
+              <Button size="sm" onClick={() => copy(patch, test.name)}>
+                Try in a copy
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+            <Button size="sm" variant="outline" onClick={() => decide(false)}>
+              Reject
+            </Button>
+            <Button size="sm" onClick={() => decide(true)}>
+              Approve change
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );

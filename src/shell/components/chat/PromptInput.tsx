@@ -54,7 +54,7 @@ export function PromptInputTextarea({
       ref={textareaRef}
       rows={1}
       maxLength={500}
-      aria-label={chat ? "Message finance assistant" : "Ask a follow-up"}
+      aria-label={chat ? "Message Daykeel" : "Ask a follow-up"}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
@@ -77,12 +77,12 @@ export function PromptInputTextarea({
       placeholder={
         chat
           ? compact
-            ? "Message Daykeel…"
+            ? "Ask anything…"
             : "Ask about your finances or describe a change…"
           : waiting
             ? "Preparing your tools…"
             : compact
-              ? "Ask Daykeel…"
+              ? "Edit the plan…"
               : "Ask a follow-up or change a plan…"
       }
     />

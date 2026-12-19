@@ -235,7 +235,7 @@ export function allowedFor(code: string, personal: boolean) {
 }
 
 // The layout model returns this alone when the message is conversation, not a
-// request about the plan. The app then hands the question to finance chat.
+// request about the plan. The app then hands the question to Ask Daykeel.
 export const chatHandoff = "CHAT";
 export function isChatHandoff(output: string) {
   return output.trim() === chatHandoff;

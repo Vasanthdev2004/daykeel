@@ -30,7 +30,16 @@ const titles = {
   goals: "Savings and reserve",
 };
 export type FinanceTool = keyof typeof titles;
-export type FinanceFact = { label: string; value: string; detail?: string };
+// Local navigation only. Targets never leave the device: shared excerpts,
+// automatic totals and model history use labels, values and details alone.
+export type FactTarget =
+  { kind: "day"; day: number } | { kind: "transaction"; id: string };
+export type FinanceFact = {
+  label: string;
+  value: string;
+  detail?: string;
+  target?: FactTarget;
+};
 export type FinanceAnswer = {
   title: string;
   summary: string;
@@ -40,7 +49,7 @@ export type FinanceAnswer = {
 
 // Follow-ups can become outbound questions. Keep ledger-derived text in facts
 // and summaries only, even when the user clicks a suggested question.
-const questions = {
+export const questions = {
   overview: "How does my plan look overall?",
   cashflow: "When does my balance get lowest?",
   spending: "Where is my money going?",
@@ -72,11 +81,21 @@ function transfer(row: Entry) {
 const sum = (rows: Posting[]) =>
   rows.reduce((total, row) => total + row.delta, 0n);
 
-function rateFact(row: Entry, currency: string): FinanceFact {
+// A recorded Personal row opens in the editor. Scenario rows, planning
+// projections and sample entries open the calculation for their day.
+function targetOf(ledger: Ledger, row: Entry): FactTarget {
+  const id = row.transaction?.id;
+  return id && ledger.transactions.some((tx) => tx.id === id)
+    ? { kind: "transaction", id }
+    : { kind: "day", day: row.day };
+}
+
+function rateFact(row: Entry, ledger: Ledger): FinanceFact {
   return {
     label: clean(row.label),
-    value: row.currency + " → " + currency,
+    value: row.currency + " → " + ledger.accountCurrency,
     detail: dateOf(row) + " · Rate needed · " + clean(row.source),
+    target: targetOf(ledger, row),
   };
 }
 
@@ -119,11 +138,16 @@ function projection(ledger: Ledger, plan: Scenario, month?: string) {
   const breach = rows.find((row) => row.balance < ledger.reserve);
   const closing = rows.at(-1)!.balance;
   const lowest = low?.balance ?? opening;
+  // An opening low is the balance at the start of the period. Its day lists
+  // that opening line before the day's own postings.
+  const startDay =
+    dayNumber(start) - (ledger.space === "Personal" ? 0 : march - 1);
   return {
     rows,
     opening,
     closing,
     lowest,
+    lowDay: low?.day ?? startDay,
     lowDate: low ? dateOf(low) : start,
     lowLabel: low ? clean(low.label) : "Opening balance",
     breachedOn: opening < ledger.reserve ? start : breach && dateOf(breach),
@@ -144,7 +168,7 @@ function audit(ledger: Ledger, plan: Scenario, month?: string) {
         continue;
       count++;
       if (settle(row.amount, row.currency, ledger.rates) === null)
-        facts.push(rateFact(row, ledger.accountCurrency));
+        facts.push(rateFact(row, ledger));
     }
   }
   for (const row of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
@@ -160,6 +184,7 @@ function audit(ledger: Ledger, plan: Scenario, month?: string) {
         label: issue + " · " + clean(row.label),
         value: formatAmount(row.amount, row.currency),
         detail: detail + (extra ? " · " + extra : ""),
+        target: { kind: "transaction", id: row.id },
       });
     if (settledValue(row, ledger.accountCurrency) === null)
       flag("Rate needed", row.currency + " → " + ledger.accountCurrency);
@@ -207,6 +232,7 @@ function possibleRenewals(ledger: Ledger, month?: string): FinanceFact[] {
         " · Last paid " +
         last.date +
         " · Excluded from totals",
+      target: { kind: "transaction", id: last.id },
     }));
 }
 
@@ -233,16 +259,19 @@ function paymentFacts(
             " short of reserve",
         },
       ];
+    const target = { kind: "transaction", id: transaction.id } as const;
     return [
       {
         label: "Minimum advance",
         value: formatAmount(amount, transaction.currency),
         detail: "By " + date + " · " + clean(transaction.label),
+        target,
       },
       {
         label: "Remainder",
         value: formatAmount(remainder, transaction.currency),
         detail: due,
+        target,
       },
     ];
   }
@@ -265,11 +294,13 @@ function paymentFacts(
         isoDay(march + advanceDay - 1) +
         " · " +
         spaces[ledger.space].payer,
+      target: { kind: "day", day: advanceDay },
     },
     {
       label: "Remainder",
       value: formatAmount(split.remainder, "EUR"),
       detail: isoDay(march + plan.invoice - 1),
+      target: { kind: "day", day: plan.invoice },
     },
   ];
 }
@@ -311,6 +342,7 @@ function accountFacts(
         value: month ? "No entries" : formatAmount(l.opening, currency),
         detail: currency + (month ? "" : " · Opening only"),
       };
+    // Only the open account's days can be shown.
     return {
       label,
       value: formatAmount(result.closing, currency),
@@ -322,6 +354,7 @@ function accountFacts(
         " on " +
         result.lowDate +
         (result.breachedOn ? " · Below reserve" : ""),
+      ...(!i && { target: { kind: "day", day: result.lowDay } as const }),
     };
   });
 }
@@ -388,7 +421,7 @@ export function queryFinance(
       "I need a rate for " +
         clean(data.blocked.label) +
         " before I can calculate this plan.",
-      [rateFact(data.blocked, currency)],
+      [rateFact(data.blocked, ledger)],
       "audit",
       "accounts",
     );
@@ -415,19 +448,29 @@ export function queryFinance(
       "accounts",
       "overview",
     );
-  const { rows, opening, closing, lowest, lowDate, lowLabel, breachedOn } =
-    data;
+  const {
+    rows,
+    opening,
+    closing,
+    lowest,
+    lowDay,
+    lowDate,
+    lowLabel,
+    breachedOn,
+  } = data;
   const end = dateOf(rows.at(-1)!);
-  const low = {
+  const low: FinanceFact = {
     label: "Lowest balance",
     value: money(lowest),
     detail: lowDate + " · " + lowLabel,
+    target: { kind: "day", day: lowDay },
   };
   const reserve = { label: "Reserve", value: money(ledger.reserve) };
-  const close = {
+  const close: FinanceFact = {
     label: "Projected closing balance",
     value: money(closing),
     detail: "After " + end,
+    target: { kind: "day", day: rows.at(-1)!.day },
   };
   const result = breachedOn
     ? "The balance first falls below reserve on " +
@@ -455,6 +498,7 @@ export function queryFinance(
     label: clean(row.label),
     value: money(row.delta),
     detail: detail(row),
+    target: targetOf(ledger, row),
   });
   switch (tool) {
     case "overview": {
@@ -602,7 +646,7 @@ export function queryFinance(
       if (ceiling.kind === "blocked")
         return answer(
           "The purchase needs a rate before I can calculate its limit.",
-          [rateFact(ceiling.blocked, currency)],
+          [rateFact(ceiling.blocked, ledger)],
           "audit",
         );
       if (ceiling.kind === "invalid")
@@ -622,6 +666,7 @@ export function queryFinance(
                 dateOf(ceiling.result.lowest) +
                 " · " +
                 clean(ceiling.result.lowest.label),
+              target: { kind: "day", day: ceiling.result.lowest.day },
             },
             reserve,
           ],
@@ -640,11 +685,13 @@ export function queryFinance(
             label: "Low at the limit",
             value: money(ceiling.result.lowest.balance),
             detail: dateOf(ceiling.result.lowest),
+            target: { kind: "day", day: ceiling.result.lowest.day },
           },
           {
             label: "At " + formatAmount(ceiling.price + 1n, code),
             value: money(ceiling.more.lowest.balance),
             detail: dateOf(ceiling.more.lowest) + " · Below reserve",
+            target: { kind: "day", day: ceiling.more.lowest.day },
           },
           reserve,
         ],

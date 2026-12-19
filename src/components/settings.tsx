@@ -354,9 +354,9 @@ export function Settings({
                 "Automatic rates are optional for each account. When you request rates, Frankfurter receives currency pairs and dates. No account names, amounts or statements go to the rate service.",
             },
             {
-              title: "Finance chat",
+              title: "Ask Daykeel",
               description:
-                "Your provider gets your question, the date, workspace type and up to six recent turns. You can share an excerpt once or allow cash flow totals for one chat session. History is saved in plain text on this device outside backups. Linked phone chats are temporary.",
+                "Your provider gets your question, the date, workspace type and up to six recent turns. Charts, links and suggested next steps are computed on this device. You can share an excerpt once or allow cash flow totals until you leave Ask Daykeel. History is saved in plain text on this device outside backups. On a linked phone, conversations are temporary.",
             },
             {
               title: "Layout generation",

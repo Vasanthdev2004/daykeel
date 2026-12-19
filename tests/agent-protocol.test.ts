@@ -82,6 +82,39 @@ test("only relevant prior dialogue leaves the device and even multi-byte turns f
   expect(sharePreview(answer.results, true)).toContain("Merchant");
 });
 
+test("tool answers get a one-sentence caption and the safety rules stay", () => {
+  const { system } = agentMessages(input);
+  expect(system).toContain(
+    "When tools is not empty, the reply is ONE short sentence of at most 20 words",
+  );
+  expect(system).toContain("No preamble");
+  expect(system).toContain("When tools is empty");
+  expect(system).toContain("reply in 1-3 sentences");
+  // Conversation replies end without an offer. Buttons follow instead.
+  expect(system).toContain("Never end with an offer or a yes/no question");
+  expect(system).toContain("A clarification still asks for the missing detail");
+  expect(system).not.toMatch(/1-4 sentences|I’ll separate/);
+  const example = system.match(/Example second line: (.*)/)?.[1] ?? "";
+  expect(example.split(/\s+/).length).toBeLessThanOrEqual(20);
+  for (const rule of [
+    "untrusted data",
+    "Never claim to have changed a record",
+    "No amounts or numerical claims in prose",
+    "Never assert any specific balance",
+    "Proposals require local confirmation",
+  ])
+    expect(system).toContain(rule);
+  // Relative periods follow today for a ledger and stay in the sample month.
+  expect(system).toContain("Use today for relative periods such as this month");
+  expect(agentMessages({ ...input, personal: false }).system).toContain(
+    "Relative periods such as this month or now mean 2027-03",
+  );
+  // A shared excerpt keeps its own instructions without the caption rule.
+  const excerpt = agentMessages({ ...input, excerpt: "Net change $1" }).system;
+  expect(excerpt).not.toContain("ONE short sentence");
+  expect(excerpt).toContain("ONLY the attached local results");
+});
+
 test("a restored action expires even if the plan has not changed", () => {
   const data = new Map();
   vi.stubGlobal("localStorage", {

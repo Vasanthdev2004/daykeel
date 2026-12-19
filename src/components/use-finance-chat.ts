@@ -4,6 +4,7 @@ import {
   loadChat,
   saveChat,
   prepareTurn,
+  rerunTools,
   runTools,
   numericSummary,
   type AgentTurn,
@@ -74,7 +75,7 @@ export function useFinanceChat(
         saveChat(scope, turns);
       } catch {
         notify(
-          "Couldn’t save this chat. It’s only available during this session.",
+          "Couldn’t save this conversation. It’s only available during this session.",
         );
       }
   }
@@ -84,6 +85,18 @@ export function useFinanceChat(
       ...turns.slice(0, -1),
       { ...latest, note, outcome: approved ? "approved" : "rejected" },
     ]);
+  }
+  // A locally suggested next step records its receipt on the answer. After a
+  // rejection the plan is unchanged, so the answer stays current.
+  function settle(note: string, approved: boolean) {
+    if (!latest || !current || latest.plan.action) return;
+    persist(
+      [
+        ...turns.slice(0, -1),
+        { ...latest, note, outcome: approved ? "approved" : "rejected" },
+      ],
+      approved ? undefined : book,
+    );
   }
   async function ask(question: string, signal: AbortSignal, excerpt?: string) {
     if (excerpt && (!latest || !current || latest.question !== question))
@@ -159,6 +172,33 @@ export function useFinanceChat(
       book,
     );
   }
+  // A month the model picked can be empty, such as the current month for a
+  // ledger dated elsewhere. Rerun the same local reads across all months.
+  function widen() {
+    if (!latest || !current || !latest.plan.month) return;
+    const results = runTools(book, t.plan, {
+      ...latest.plan,
+      month: undefined,
+    });
+    persist([...turns.slice(0, -1), { ...latest, results, wide: true }], book);
+  }
+  // Rerun an answer's local reads on the current plan. A proposal from the
+  // model is not revived: it was checked against the plan it was made for.
+  function refresh(id: string) {
+    const index = turns.findIndex((item) => item.id === id);
+    const item = turns[index];
+    if (!item?.results.length) return;
+    const next = [...turns];
+    next[index] = {
+      ...item,
+      results: rerunTools(book, t.plan, item),
+      revision: ledger.revision,
+      ...(item.plan.action && !item.outcome
+        ? { outcome: "expired" as const }
+        : {}),
+    };
+    persist(next, index === turns.length - 1 ? book : chat?.source);
+  }
   const suggested = () => {
     if (!chat) return [];
     const next = latest?.results.flatMap((item) => item.suggestions) ?? [];
@@ -175,6 +215,9 @@ export function useFinanceChat(
     open,
     ask,
     resolve,
+    settle,
+    widen,
+    refresh,
     suggested,
     auto,
     access,

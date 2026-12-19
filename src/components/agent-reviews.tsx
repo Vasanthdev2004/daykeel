@@ -274,7 +274,7 @@ function ScheduleForm({
                 variant="outline"
                 onClick={() => ask(prompts[schedule.topic])}
               >
-                <MessageSquare /> Ask in chat
+                <MessageSquare /> Ask Daykeel
               </Button>
               {schedule.unread && (
                 <Button

@@ -653,6 +653,7 @@ function WorkspaceView({
     dashboardOnly = false,
     excerpt?: string,
     inChat = chat.active,
+    fromAsk = false,
   ) {
     q = q.trim();
     if (!q || waiting || request.current) return;
@@ -724,6 +725,15 @@ function WorkspaceView({
       // Greetings and general questions get a reply in chat, not a layout.
       // The plan, its question and its saved answer stay as they were.
       if (isChatHandoff(response)) {
+        // A plan opened from Ask Daykeel stays in Plan. Its copy keeps the
+        // layout it started with, and pressing again won't ask again.
+        if (fromAsk) {
+          for (const made of asked.current.values())
+            if (made.id === t.id && made.question === q) made.handoff = true;
+          throw new GenerationError(
+            "There’s no plan layout for this question. This copy keeps the current layout.",
+          );
+        }
         setGeneration({ received: false, preview: null });
         chatting = true;
         chat.open();
@@ -778,6 +788,94 @@ function WorkspaceView({
       }
     }
   }
+  // "Open as a plan" turns a question from Ask Daykeel into a new decision,
+  // then asks the layout model once that decision is the open one.
+  const planned = useRef<{ id: string; question: string } | null>(null);
+  // Copies made here this session, by the decision, plan and ledger the
+  // answer came from. Any other decision is never reopened or regenerated.
+  const asked = useRef(
+    new Map<
+      string,
+      {
+        scope: string;
+        id: string;
+        question: string;
+        made: Decision;
+        handoff?: boolean;
+      }
+    >(),
+  );
+  // Decision names hold 42 characters. Cut a long name at a word.
+  const fit = (text: string) =>
+    text.length > 42
+      ? text
+          .slice(0, 41)
+          .replace(/\s+\S*$/, "")
+          .replace(/[\s,.;:]+$/, "") + "…"
+      : text;
+  function openAsPlan(q: string) {
+    q = q.trim();
+    if (!q || waiting || request.current) return;
+    const scope = l.space + ":" + accountId(w);
+    const fingerprint = JSON.stringify(t.plan, (_, v) =>
+      typeof v === "bigint" ? v.toString() : v,
+    );
+    const key = [scope, t.id, l.revision, fingerprint, q].join("\n");
+    // This decision is already the copy for the question, or an earlier
+    // answer on the same plan made one.
+    const record =
+      [...asked.current.values()].find(
+        (made) =>
+          made.scope === scope && made.id === t.id && made.question === q,
+      ) ?? asked.current.get(key);
+    const copy = record && w.tools.find((d) => d.id === record.id);
+    if (record && copy?.question === q) {
+      // Reopen it as it is once it shows this question. Ask for its layout
+      // again only while nobody has changed it since.
+      const shown = record.handoff || (copy.generated && copy.lastPrompt === q);
+      if (shown || copy === record.made) {
+        planned.current = shown ? null : { id: copy.id, question: q };
+        select(copy);
+        return;
+      }
+    }
+    const next = duplicate(w, { ...t, question: q, seen: l.revision }, fit(q));
+    if (!commit(next)) return;
+    asked.current.set(key, {
+      scope,
+      id: next.active,
+      question: q,
+      made: next.tools.at(-1)!,
+    });
+    planned.current = { id: next.active, question: q };
+    dismiss();
+  }
+  // A stress test from Ask Daykeel opens as a copy. The open decision keeps
+  // its plan.
+  function tryInCopy(patch: Partial<Scenario>, name: string) {
+    if (waiting || request.current) return;
+    const plan = { ...t.plan, ...patch };
+    if (
+      plan.offerBase &&
+      plan.personal?.paymentId !== t.plan.personal?.paymentId
+    )
+      delete plan.offerBase;
+    const next = duplicate(
+      w,
+      { ...t, plan: planForLayout(plan, t.code), seen: l.revision },
+      fit(name),
+    );
+    if (commit(next)) dismiss();
+  }
+  const sendPlanned = useEffectEvent((q: string) => {
+    void send(q, false, undefined, false, true);
+  });
+  useEffect(() => {
+    const next = planned.current;
+    if (!next || next.id !== t.id || chat.active) return;
+    planned.current = null;
+    sendPlanned(next.question);
+  }, [t.id, chat.active]);
   const suggestions = isDashboard(shown.code)
     ? dashboardSuggestions(shown.code, personal)
     : shown.code.includes(blocks.counter)
@@ -899,7 +997,7 @@ function WorkspaceView({
   const commands: WorkspaceCommand[] = [
     {
       id: "finance-chat",
-      label: "Finance chat",
+      label: "Ask Daykeel",
       icon: MessageSquare,
       run: openChat,
     },
@@ -1253,16 +1351,14 @@ function WorkspaceView({
               <ActionButton
                 variant={chat.active ? "secondary" : "ghost"}
                 size="xs"
-                aria-label={
-                  chat.active ? "Return to decision" : "Open finance chat"
-                }
+                aria-label={chat.active ? "Return to decision" : "Ask Daykeel"}
                 onClick={chat.active ? closeChat : openChat}
                 hint={
                   chat.active ? "Return to decision" : "Ask about your finances"
                 }
               >
                 {chat.active ? <PanelsTopLeft /> : <MessageSquare />}
-                <span>{chat.active ? "Plan" : "Chat"}</span>
+                <span>{chat.active ? "Plan" : "Ask"}</span>
               </ActionButton>
               <ActionButton
                 variant="ghost-muted"
@@ -1362,6 +1458,9 @@ function WorkspaceView({
                       if (chat.latest)
                         void send(chat.latest.question, false, excerpt);
                     }}
+                    openPlan={openAsPlan}
+                    ask={(q) => void send(q)}
+                    tryCopy={tryInCopy}
                   />
                 ) : (
                   <Surface streaming={!!preview} />
@@ -1522,7 +1621,9 @@ function WorkspaceView({
                   clearChats();
                   clearAgentReviews();
                 } catch {
-                  notify("Couldn’t clear local chats and review schedules.");
+                  notify(
+                    "Couldn’t clear saved conversations and review schedules.",
+                  );
                 }
               }
               const ok = commitStore(next, true, !!replace);

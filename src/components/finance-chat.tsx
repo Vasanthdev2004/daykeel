@@ -1,16 +1,29 @@
 "use client";
 
-import { useRef, useState, useLayoutEffect, useEffect } from "react";
+import {
+  useRef,
+  useState,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  type ReactNode,
+} from "react";
 import {
   ArrowUpRight,
   Bell,
   CalendarClock,
+  CalendarRange,
+  CalendarSearch,
+  ChartNoAxesCombined,
   Check,
   CircleX,
   Database,
   Globe2,
   LockKeyhole,
   MessagesSquare,
+  PanelsTopLeft,
+  PencilLine,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/shell/components/ui/button";
@@ -26,10 +39,23 @@ import {
 import { Switch } from "@/shell/components/ui/switch";
 import { TimelineUserMessageRow } from "@/shell/components/chat/TimelineUserMessageRow";
 import { Kpis } from "@/visuals/charts/Kpis";
-import { sharePreview, type AgentTurn } from "@/lib/agent";
-import type { AgentPlan } from "@/lib/agent-protocol";
-import { queryFinance, type FinanceAnswer } from "@/lib/agent-queries";
+import { rerunTools, sharePreview, type AgentTurn } from "@/lib/agent";
+import {
+  answerCharts,
+  nextSteps,
+  type AnswerChart,
+  type NextStep,
+} from "@/lib/agent-answers";
+import {
+  queryFinance,
+  questions,
+  type FactTarget,
+  type FinanceAnswer,
+} from "@/lib/agent-queries";
 import type { AgentReviewRequest } from "@/lib/agent-reviews";
+import { chartOptions, keys } from "@/lib/dashboard-catalog";
+import { dashboardData, type Dataset } from "@/lib/dashboard-data";
+import type { Scenario } from "@/lib/scenarios";
 import {
   fetchRates,
   type RateQuote,
@@ -53,7 +79,31 @@ const roles = {
   accounts: "Accounts",
 };
 
-function Findings({ answer }: { answer: FinanceAnswer }) {
+// A conversation reply ends with things to check. Each sends a fixed
+// question, so no ledger text leaves the device.
+const starters = [
+  ["Lowest point", questions.cashflow],
+  ["Where money goes", questions.spending],
+  ["Renewals", questions.subscriptions],
+  ["Room to spend", questions.budget],
+] as const;
+
+// What an answer shows. Row links are left out, so an answer saved before
+// rows had links still counts as current when its figures match.
+const shown = (results: FinanceAnswer[]) =>
+  JSON.stringify(results, (key, value) =>
+    key === "target" ? undefined : value,
+  );
+
+// Rows that name a day or a recorded transaction open it. A saved target is
+// checked against the current ledger, so a deleted row stays plain text.
+function Findings({
+  answer,
+  open,
+}: {
+  answer: FinanceAnswer;
+  open: (target: FactTarget) => (() => void) | undefined;
+}) {
   return (
     <Card
       title={answer.title}
@@ -61,22 +111,52 @@ function Findings({ answer }: { answer: FinanceAnswer }) {
     >
       <p className="leading-relaxed wrap-anywhere">{answer.summary}</p>
       {!!answer.facts.length && (
-        <dl className="mt-3 divide-y divide-border/50 border-t border-border/50 tabular-nums">
-          {answer.facts.map((f, i) => (
-            <div
-              key={i}
-              className="flex items-start justify-between gap-3 pt-2 not-last:pb-2"
-            >
-              <dt className="min-w-0 wrap-anywhere text-[13px]">
-                {f.label}
-                {f.detail && <small>{f.detail}</small>}
-              </dt>
-              <dd className="max-w-[50%] text-right font-medium wrap-anywhere">
-                {f.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ul className="mt-3 divide-y divide-border/50 border-t border-border/50 tabular-nums">
+          {answer.facts.map((f, i) => {
+            const go = f.target && open(f.target);
+            const day = f.target?.kind === "day";
+            const row: ReactNode = (
+              <>
+                <span className="min-w-0 flex-1 wrap-anywhere text-[13px]">
+                  {go && (
+                    <span className="sr-only">
+                      {day ? "Show the day for " : "Edit "}
+                    </span>
+                  )}
+                  {f.label}
+                  {f.detail && <small>{f.detail}</small>}
+                </span>
+                <span className="max-w-[50%] text-right font-medium wrap-anywhere">
+                  {f.value}
+                </span>
+              </>
+            );
+            return (
+              <li key={i} className="py-0.5">
+                {go ? (
+                  <button
+                    type="button"
+                    data-fact-target={f.target!.kind}
+                    title={day ? "Show this day" : "Edit this transaction"}
+                    onClick={go}
+                    className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {row}
+                    {day ? (
+                      <CalendarSearch className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                    ) : (
+                      <PencilLine className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                    )}
+                  </button>
+                ) : (
+                  <div className="flex items-start justify-between gap-3 py-1.5">
+                    {row}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Card>
   );
@@ -143,12 +223,41 @@ function Quote({ request }: { request: RateRequest }) {
   );
 }
 
-function LiveChart({ chart }: { chart: NonNullable<AgentPlan["chart"]> }) {
+function LiveChart({ chart }: { chart: AnswerChart }) {
   const [kind, set] = useState(chart.kind);
+  return <DataView dataset={chart.dataset} kind={kind} onKind={set} />;
+}
+
+// The latest answer shows live charts. Earlier answers render theirs on demand.
+function Charts({ charts, open }: { charts: AnswerChart[]; open: boolean }) {
+  const [shown, show] = useState(false);
+  if (!charts.length) return null;
+  if (!shown && !open)
+    return (
+      <Button
+        size="xs"
+        variant="outline"
+        className="mb-3"
+        onClick={() => show(true)}
+      >
+        <ChartNoAxesCombined />
+        {charts.length > 1 ? "Show charts" : "Show chart"}
+      </Button>
+    );
   return (
-    <div className="my-3 space-y-1.5">
-      <small>Live chart · full plan</small>
-      <DataView dataset={chart.dataset} kind={kind} onKind={set} />
+    <div className="@container my-3 space-y-1.5" data-answer-charts="">
+      <small>Live {charts.length > 1 ? "charts" : "chart"} · full plan</small>
+      <div
+        className={
+          charts.length > 1
+            ? "grid gap-3 @min-[38rem]:grid-cols-2"
+            : "grid gap-3"
+        }
+      >
+        {charts.map((chart) => (
+          <LiveChart key={chart.dataset} chart={chart} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -167,7 +276,7 @@ function Explain({
   const excerpt = sharePreview(item.results, details);
   return (
     <>
-      <Button size="xs" variant="outline" onClick={() => toggle(true)}>
+      <Button size="sm" variant="ghost" onClick={() => toggle(true)}>
         <MessagesSquare /> Explain results
       </Button>
       <Dialog open={open} onOpenChange={toggle}>
@@ -229,17 +338,72 @@ export function FinanceChat({
   model,
   review,
   explain,
+  openPlan,
+  ask: send,
+  tryCopy,
 }: {
   chat: ReturnType<typeof useFinanceChat>;
   paired: boolean;
   model: string;
   review: (request?: AgentReviewRequest) => void;
   explain: (excerpt: string) => void;
+  openPlan: (question: string) => void;
+  ask: (question: string) => void;
+  tryCopy: (patch: Partial<Scenario>, name: string) => void;
 }) {
-  const { l, book, p, accountName, editQuestion, manage } = useWork();
+  const { l, book, p, f, baseline, accountName, editQuestion, manage, show } =
+    useWork();
   const { turns, draft, current, latest } = chat;
-  const [confirm, show] = useState(false);
+  // What each chart would draw now, so an empty or single-item chart can
+  // give way to a more useful one.
+  const drawn = turns.some((item) => item.plan.tools.length || item.plan.chart);
+  const counts = useMemo(() => {
+    const ctx = { book, l, p, f, baseline };
+    const all = { period: "all", status: "all" } as const;
+    return drawn
+      ? new Map(
+          keys(chartOptions).map((dataset) => {
+            const data = dashboardData(ctx, dataset, all);
+            return [dataset, data.blocked ? 0 : data.rows.length];
+          }),
+        )
+      : new Map<Dataset, number>();
+  }, [drawn, book, l, p, f, baseline]);
+  const rows = (dataset: Dataset) => counts.get(dataset) ?? 0;
+  // Charts always draw the current plan. An answer whose local reads now
+  // give different results says so and can be updated without a model call.
+  const stale = useMemo(
+    () =>
+      new Set(
+        turns
+          .filter(
+            (item) =>
+              item.results.length &&
+              shown(rerunTools(book, p, item)) !== shown(item.results),
+          )
+          .map((item) => item.id),
+      ),
+    [book, p, turns],
+  );
+  const [confirm, ask] = useState(false);
   const [access, permissions] = useState(false);
+  const [chosen, choose] = useState<{ turn: string; step: NextStep }>();
+  // Next steps follow from the latest answer and are rechecked on approval.
+  const steps = useMemo(
+    () =>
+      latest?.results.length && !latest.plan.action
+        ? nextSteps(l, p, latest.plan.tools)
+        : [],
+    [l, p, latest],
+  );
+  const open = (target: FactTarget) => {
+    if (target.kind === "day") return () => show(target.day);
+    if (
+      l.space === "Personal" &&
+      l.transactions.some((row) => row.id === target.id)
+    )
+      return () => manage(target.id);
+  };
   const anchor = useRef<HTMLDivElement>(null);
   const analysis = !!draft?.analysis;
   const asking = !!draft && !analysis;
@@ -263,14 +427,17 @@ export function FinanceChat({
         <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
           <MessagesSquare className="size-4 shrink-0" />
           <span className="truncate">
-            {l.space === "Personal" ? accountName : l.space + " sample"} ·
-            Finance chat
+            <span className="max-sm:hidden">
+              {l.space === "Personal" ? accountName : l.space + " sample"}{" "}
+              ·{" "}
+            </span>
+            Ask Daykeel
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <ActionButton
-            aria-label="Chat permissions"
-            hint={chat.auto ? "Sharing totals" : "Chat permissions"}
+            aria-label="Sharing permissions"
+            hint={chat.auto ? "Sharing totals" : "Sharing permissions"}
             disabled={!!draft}
             onClick={() => permissions(true)}
           >
@@ -288,7 +455,7 @@ export function FinanceChat({
             <ActionButton
               aria-label="Clear conversation"
               disabled={!!draft}
-              onClick={() => show(true)}
+              onClick={() => ask(true)}
             >
               <Trash2 />
             </ActionButton>
@@ -324,26 +491,48 @@ export function FinanceChat({
               </div>
             ) : (
               <Kpis
-                items={snapshot.facts.slice(0, 3).map(({ label, value }) => ({
-                  label:
-                    label === "Projected closing balance"
-                      ? "Projected close"
-                      : label,
-                  value,
-                }))}
+                items={snapshot.facts
+                  .slice(0, 3)
+                  .map(({ label, value, target }) => {
+                    const name =
+                      label === "Projected closing balance"
+                        ? "Projected close"
+                        : label;
+                    const go = target && open(target);
+                    return {
+                      label: name,
+                      value: go ? (
+                        <button
+                          type="button"
+                          data-fact-target={target.kind}
+                          title="Show this day"
+                          onClick={go}
+                          className="cursor-pointer rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="sr-only">
+                            Show the day for {name}{" "}
+                          </span>
+                          {value}
+                        </button>
+                      ) : (
+                        value
+                      ),
+                    };
+                  })}
               />
             )}
           </Card>
           <div className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <LockKeyhole className="mt-0.5 size-3.5 shrink-0" />
             <p>
-              Your provider gets your question and up to six recent chat turns.{" "}
+              Your provider gets your question and up to six recent questions
+              and replies.{" "}
               {chat.auto
                 ? "Automatic explanations share cash flow totals and dates."
-                : "Calculations stay here unless you choose to share them."}{" "}
+                : "Calculations, charts and links stay here unless you choose to share them."}{" "}
               {paired
-                ? "Chat is temporary on this phone."
-                : "Chat history is saved on this device."}
+                ? "This conversation is temporary on this phone."
+                : "Conversation history is saved on this device."}
             </p>
           </div>
         </div>
@@ -353,6 +542,10 @@ export function FinanceChat({
           const last = item.id === latest?.id;
           const { plan } = item;
           const live = last && !draft;
+          const found = item.results.length > 0;
+          const narrow =
+            !!plan.month && found && item.results.every((r) => !r.facts.length);
+          const step = live && current && chosen?.turn === item.id && chosen;
           return (
             <div
               key={item.id}
@@ -374,7 +567,12 @@ export function FinanceChat({
                 )}
               </div>
               <p
-                className="mb-3 text-[15px] leading-relaxed whitespace-pre-wrap wrap-anywhere"
+                className={
+                  found
+                    ? "mb-3 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground wrap-anywhere"
+                    : "mb-3 text-[15px] leading-relaxed whitespace-pre-wrap wrap-anywhere"
+                }
+                data-answer-caption={found ? "" : undefined}
                 dir="auto"
               >
                 {item.text}
@@ -417,13 +615,122 @@ export function FinanceChat({
                 </Button>
               )}
               {live && plan.rate && <Quote request={plan.rate} />}
-              {item.results.map((answer, i) => (
-                <Findings key={i} answer={answer} />
-              ))}
-              {last && plan.chart && <LiveChart chart={plan.chart} />}
-              {live && current && !item.analysis && !!item.results.length && (
-                <Explain item={item} model={model} send={explain} />
+              {found && stale.has(item.id) && (
+                <div
+                  role="status"
+                  data-stale-answer=""
+                  className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-[13px] text-muted-foreground"
+                >
+                  <span className="min-w-0 flex-1">
+                    The plan changed after this answer. Charts show the current
+                    plan.
+                  </span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={!!draft}
+                    onClick={() => chat.refresh(item.id)}
+                  >
+                    <RefreshCw /> Update results
+                  </Button>
+                </div>
               )}
+              <Charts
+                key={item.id + (last ? ":latest" : "")}
+                charts={answerCharts(plan, l, rows)}
+                open={last}
+              />
+              {live &&
+                !found &&
+                !plan.clarify &&
+                !plan.action &&
+                !plan.review &&
+                !plan.rate &&
+                !item.analysis && (
+                  <div
+                    role="group"
+                    aria-label="Things to check"
+                    data-starters=""
+                    className="mb-3 flex flex-wrap items-center gap-2"
+                  >
+                    {starters.map(([label, question]) => (
+                      <Button
+                        key={label}
+                        size="sm"
+                        variant="outline"
+                        title={question}
+                        onClick={() => send(question)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              {live && found && (
+                <div
+                  role="group"
+                  aria-label="Next steps"
+                  data-next-steps=""
+                  className="mb-3 flex flex-wrap items-center gap-2"
+                >
+                  {current && narrow && (
+                    <Button size="sm" variant="outline" onClick={chat.widen}>
+                      <CalendarRange /> Include all months
+                    </Button>
+                  )}
+                  {current &&
+                    item.outcome !== "approved" &&
+                    steps.map((next) => (
+                      <Button
+                        key={next.id}
+                        size="sm"
+                        variant={
+                          step && step.step.id === next.id
+                            ? "secondary"
+                            : "outline"
+                        }
+                        aria-pressed={!!step && step.step.id === next.id}
+                        data-step={next.id}
+                        className="max-w-full"
+                        onClick={() => choose({ turn: item.id, step: next })}
+                      >
+                        <span className="truncate">{next.label}</span>
+                      </Button>
+                    ))}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openPlan(item.question)}
+                  >
+                    <PanelsTopLeft /> Open as a plan
+                  </Button>
+                  {current &&
+                    !item.analysis &&
+                    item.results.some((r) => r.facts.length > 0) && (
+                      <Explain item={item} model={model} send={explain} />
+                    )}
+                </div>
+              )}
+              {step && (
+                <AgentProposal
+                  key={step.step.id}
+                  action={step.step.action}
+                  question={step.step.question}
+                  test={
+                    step.step.test
+                      ? { name: step.step.label, copy: tryCopy }
+                      : undefined
+                  }
+                  onDone={(note, approved) => {
+                    choose(undefined);
+                    // A stress test leaves no receipt. Nothing changed.
+                    if (!step.step.test) chat.settle(note, approved);
+                  }}
+                />
+              )}
+              {item.results.map((answer, i) => (
+                <Findings key={i} answer={answer} open={open} />
+              ))}
               {item.analysis && (
                 <div
                   data-latest-turn={live ? "" : undefined}
@@ -461,10 +768,10 @@ export function FinanceChat({
       <Dialog open={access} onOpenChange={permissions}>
         <DialogPopup className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Chat permissions</DialogTitle>
+            <DialogTitle>Sharing permissions</DialogTitle>
             <DialogDescription>
-              {model} receives your questions and recent chat context.
-              Individual results can be shared with “Explain results”.
+              {model} receives your questions and recent replies. Individual
+              results can be shared with “Explain results”.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-5 pb-5">
@@ -483,7 +790,7 @@ export function FinanceChat({
                 excludes transaction labels and files.
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
-                Applies until you leave this chat, change models or reload.
+                Applies until you leave Ask Daykeel, change models or reload.
                 Additional provider usage may apply.
               </p>
             </div>
@@ -495,7 +802,7 @@ export function FinanceChat({
           </div>
         </DialogPopup>
       </Dialog>
-      <Dialog open={confirm} onOpenChange={show}>
+      <Dialog open={confirm} onOpenChange={ask}>
         <DialogPopup className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Clear this conversation?</DialogTitle>
@@ -505,7 +812,7 @@ export function FinanceChat({
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 px-5 pb-5">
-            <Button size="sm" variant="outline" onClick={() => show(false)}>
+            <Button size="sm" variant="outline" onClick={() => ask(false)}>
               Cancel
             </Button>
             <Button
@@ -513,10 +820,10 @@ export function FinanceChat({
               variant="destructive"
               onClick={() => {
                 chat.clear();
-                show(false);
+                ask(false);
               }}
             >
-              Clear chat
+              Clear messages
             </Button>
           </div>
         </DialogPopup>

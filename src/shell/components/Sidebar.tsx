@@ -147,7 +147,7 @@ export function ThreadSidebar({
                       onChat();
                     }}
                   >
-                    <MessagesSquare /> Finance chat
+                    <MessagesSquare /> Ask Daykeel
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}

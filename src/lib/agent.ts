@@ -18,6 +18,14 @@ import { settledValue } from "./transactions";
 import { GenerationError, readGeneration } from "./generate";
 import { post } from "./transport";
 
+// Saved targets only navigate locally. Each one is checked again on click.
+const target = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("day"), day: z.number().int() }),
+  z.strictObject({
+    kind: z.literal("transaction"),
+    id: z.string().min(1).max(200),
+  }),
+]);
 const answer = z.strictObject({
   title: z.string().max(200),
   summary: z.string().max(1500),
@@ -27,6 +35,7 @@ const answer = z.strictObject({
         label: z.string().max(300),
         value: z.string().max(300),
         detail: z.string().max(800).optional(),
+        target: target.optional(),
       }),
     )
     .max(8),
@@ -43,6 +52,8 @@ const turn = z.strictObject({
   outcome: z.enum(["approved", "rejected", "expired"]).optional(),
   note: z.string().max(600).optional(),
   day: z.string().max(10),
+  // The results were widened from the model's month to the full plan.
+  wide: z.literal(true).optional(),
 });
 export type AgentTurn = z.infer<typeof turn>;
 const transcript = z.array(turn).max(24);
@@ -111,6 +122,7 @@ function searchRows(
       label: row.label,
       value: formatAmount(row.amount, row.currency),
       detail: row.date + " · " + row.status,
+      target: { kind: "transaction", id: row.id },
     })),
     suggestions: [
       "Check my ledger for duplicate charges",
@@ -129,8 +141,20 @@ export function runTools(book: Store, plan: Scenario, request: AgentPlan) {
   return results;
 }
 
+// Saved results are a snapshot. The same local reads on the current plan
+// tell whether it has changed since, and refresh it without a model call.
+export function rerunTools(book: Store, plan: Scenario, item: AgentTurn) {
+  return runTools(
+    book,
+    plan,
+    item.wide ? { ...item.plan, month: undefined } : item.plan,
+  );
+}
+
 // Never reuse an opt-in excerpt, local calculations, proposal receipts, or
-// responses based on a shared excerpt in subsequent model context.
+// responses based on a shared excerpt in subsequent model context. Outcomes
+// of locally suggested next steps stay on the device too: only a turn whose
+// proposal came from the model reports how it ended.
 export function prepareTurn(
   selection: Selection,
   personal: boolean,
@@ -147,7 +171,7 @@ export function prepareTurn(
         tools: plan.tools,
         month: plan.month,
         chart: plan.chart,
-        outcome: outcome ?? (plan.action ? "expired" : undefined),
+        outcome: plan.action ? (outcome ?? "expired") : undefined,
       }));
   const input = {
     agent: true as const,

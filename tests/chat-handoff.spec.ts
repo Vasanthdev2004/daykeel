@@ -23,7 +23,7 @@ totals = Row([a, b])
 a = Metric("closing")
 b = Metric("lowest")`;
 
-test("a greeting in Plan gets a chat reply and leaves the plan unchanged", async ({
+test("a greeting in Plan gets a reply in Ask Daykeel and leaves the plan unchanged", async ({
   page: p,
 }) => {
   const asked: string[] = [];
@@ -43,14 +43,17 @@ test("a greeting in Plan gets a chat reply and leaves the plan unchanged", async
     "Hi! What would you like to check today?",
   );
   expect(asked).toEqual(["hi"]);
-  await expect(p.getByLabel("Message finance assistant")).toHaveValue("");
+  await expect(p.locator("[data-finance-chat]")).toContainText(
+    "Studio sample · Ask Daykeel",
+  );
+  await expect(p.getByLabel("Message Daykeel")).toHaveValue("");
   await button(p, "Return to decision").click();
   await ready(p);
   await expect(composer(p)).toHaveValue("");
   expect(await snapshot(p)).toBe(before);
 });
 
-test("a plan question still renders a layout instead of chat", async ({
+test("a plan question still renders a layout instead of a reply", async ({
   page: p,
 }) => {
   let agent = 0;

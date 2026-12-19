@@ -23,29 +23,38 @@ npm run dev
 
 Open [Daykeel](http://127.0.0.1:3000). The composer uses the existing ChatGPT sign-in from the local Codex CLI and defaults to `gpt-6.3-astra`. Sign in under **Settings → Providers** if needed. For a production build run `npm run build` followed by `npm start`.
 
-## Talk to Daykeel
+## Ask Daykeel
 
-Choose **Finance chat** in the sidebar or **Chat** beside the open decision. **Plan** returns to the interactive decision. Use the existing provider picker to change models.
+Choose **Ask Daykeel** in the sidebar or **Ask** beside the open decision. **Plan** returns to the interactive decision. Use the existing provider picker to change models.
 
-For a first conversation, import the [fictional project ledger](examples/freelancer/01-project.csv) in Personal and open Chat.
+Answers are things to click, not paragraphs to read. The model writes one short caption and picks up to three local finance checks. Daykeel then shows:
 
-1. Ask “What are my largest expenses? Show a donut by category.” The selected provider can request up to three local finance checks and a chart. Try a follow-up in your own words.
+- **Live charts** of the full plan, chosen for the checks that ran even when the model asks for none: balances for cash flow, a category or merchant split for spending, renewals for subscriptions, account comparisons for accounts. A chart with nothing to compare, such as a single renewal or a single account, gives way to the balance line. Older answers keep a **Show chart** button.
+- **Linked rows.** A row with a day, such as the lowest balance or the low at a spending limit, opens that day's calculation in the inspector. A recorded Personal transaction opens in the transaction editor.
+- **Next steps** computed on this device, such as **Buy on Mar 20 instead** when a purchase breaks the reserve, **Lower reserve to $300** or **Skip Music renewal · Apr 15**. Each opens the same proposal card as a typed request and changes nothing until you choose **Approve change**. A question about income or payments can also offer a stress test such as **If Client invoice lands Mar 19**. It only previews the result: **Keep current plan** closes it and **Try in a copy** opens the late payment as a new decision.
+- **Updates in place.** The charts always draw the current plan. When the plan changes after an answer, the answer says so and **Update results** reruns its local checks without a model call.
+- **Things to check** after a conversational reply: **Lowest point**, **Where money goes**, **Renewals** and **Room to spend** each ask a fixed question.
+- **Open as a plan**, which copies the open decision under your question's name, returns to Plan and asks the layout model for a full interactive screen. Asking again on the same plan reopens that copy. A decision you made yourself is never reused or regenerated.
+
+For a first conversation, import the [fictional project ledger](examples/freelancer/01-project.csv) in Personal and choose **Ask**.
+
+1. Ask “Where is my money going, and when do I run lowest?” Select the **Lease** row to open it in the editor, or the lowest balance to see that day.
 2. Ask “What do those costs do to my lowest balance?” Open **Explain results** to review an excerpt and share it once. You can include detailed rows. The preview can contain names, dates, amounts and source filenames.
 3. Ask “Add a planned bill for $75 called Hosting on 2027-04-10.” Check the account, date and new forecast. **Approve change** applies the proposal. **Reject** leaves the ledger alone. **Undo** reverses a saved change in the current session.
 
-The chat can check cash flow, income, spending, purchase budgets, payments, subscriptions, goals, balances across accounts and potential ledger issues. Ask for a specific month or search for a transaction by name. Results are snapshots. An inline chart shows the current full plan. For exchange-rate research, **Look up rate** checks a public pair and date with Frankfurter, without applying that rate.
+Ask Daykeel can check cash flow, income, spending, purchase budgets, payments, subscriptions, goals, balances across accounts and potential ledger issues. Ask for a specific month or search for a transaction by name. Results are snapshots. Charts show the current full plan. For exchange-rate research, **Look up rate** checks a public pair and date with Frankfurter, without applying that rate.
 
 Changes are limited to adding one transaction in Personal, changing the reserve or testing a purchase, a payment delay or a skipped renewal. Local checks verify the supplied details against the user's message, including one immediately preceding clarification when needed. Use explicit English instructions, a full calendar date or today, yesterday or tomorrow, and the exact amount. The proposal expires if you change the plan, reload or leave the conversation. Daykeel cannot initiate a payment or cancel a service.
 
-**Reviews** schedules daily, weekly or monthly checks of the saved ledger for cash flow, upcoming bills and subscriptions, or possible issues. Checks run locally when the app is open and catch up when it reopens. They make no provider requests. Opening a review and choosing **Ask in chat** starts a new question.
+**Reviews** schedules daily, weekly or monthly checks of the saved ledger for cash flow, upcoming bills and subscriptions, or possible issues. Checks run locally when the app is open and catch up when it reopens. They make no provider requests. Opening a review and choosing **Ask Daykeel** starts a new question.
 
-### Chat privacy
+### What Ask Daykeel shares
 
-By default the selected provider receives your message, date, workspace type and up to six recent questions and replies with tool choices. Calculations run on this device. Detailed results, previous model interpretations and approval receipts stay out of later prompts. Keep private data out of typed questions.
+By default the selected provider receives your message, date, workspace type and up to six recent questions and replies with tool choices. Calculations, charts, row links and next steps run on this device. Detailed results, previous model interpretations, approval receipts and the outcome of a next step stay out of later prompts. Keep private data out of typed questions.
 
-**Chat permissions → Explain totals automatically** allows one extra model call after eligible questions. This sends cash flow totals, balances, the reserve and dates for the selected period. The permission ends when you leave chat, change providers or reload. Treat model interpretations as suggestions and check the source figures.
+**Sharing permissions → Explain totals automatically** allows one extra model call after eligible questions. This sends cash flow totals, balances, the reserve and dates for the selected period. The permission ends when you leave Ask Daykeel, change providers or reload. Treat model interpretations as suggestions and check the source figures.
 
-Up to 24 completed turns, including local result snapshots, are saved in plain text per account and decision. **Clear conversation** removes them without changing the ledger. Chat history and local review schedules are outside workspace backups. On a paired phone, chat is temporary and uses the desktop provider. Approved ledger edits sync as usual.
+Up to 24 completed turns, including local result snapshots, are saved in plain text per account and decision. **Clear conversation** removes them without changing the ledger. Conversation history and local review schedules are outside workspace backups. On a paired phone, conversations are temporary and use the desktop provider. Approved ledger edits sync as usual.
 
 ### Voice input
 
@@ -244,7 +253,7 @@ In development, open [the component gallery](http://127.0.0.1:3000/ui) on the sa
 
 ## Layout generation and data
 
-In Plan, questions and suggestions go to the selected model for layout generation. The app validates the returned layout program before displaying it. See [Built with OpenUI](#built-with-openui) for the runtime. The initial sample, calculations and direct controls such as date dragging run locally without a model call. Finance chat uses a [separate conversation protocol](src/lib/agent-protocol.ts) with [local read tools](src/lib/agent-queries.ts) and [approval checks](src/lib/agent-actions.ts).
+In Plan, questions and suggestions go to the selected model for layout generation. The app validates the returned layout program before displaying it. See [Built with OpenUI](#built-with-openui) for the runtime. The initial sample, calculations and direct controls such as date dragging run locally without a model call. Ask Daykeel uses a [separate conversation protocol](src/lib/agent-protocol.ts) with [local read tools](src/lib/agent-queries.ts), [local charts and next steps](src/lib/agent-answers.ts) and [approval checks](src/lib/agent-actions.ts).
 
 ### Choose a provider
 
@@ -280,7 +289,7 @@ Workspaces, transaction details, source file names and line numbers, scenarios a
 
 ## Checks
 
-Run `npm run test:e2e -- tests/agent.spec.ts` for chat history, privacy permissions, incomplete streams, follow-ups, approvals, reviews and mobile access. Set `DAYKEEL_LIVE_AGENT=1` to include the live Codex test. It makes four provider requests with fictional data, including a second request to interpret the local cash flow totals.
+Run `npm run test:e2e -- tests/agent.spec.ts tests/ask-daykeel.spec.ts` for conversation history, sharing permissions, incomplete streams, follow-ups, approvals, reviews, default charts, linked rows, next steps, **Open as a plan** and mobile access. Set `DAYKEEL_LIVE_AGENT=1` to include the live Codex test. It makes four provider requests with fictional data, including a second request to interpret the local cash flow totals.
 
 ```sh
 npm test

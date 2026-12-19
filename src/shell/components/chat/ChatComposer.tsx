@@ -552,8 +552,8 @@ export function ChatComposer({
           <span className="text-right">
             {chat
               ? sharingTotals
-                ? "Sends chat + totals"
-                : "Sends chat context"
+                ? "Sends question, recent turns + totals"
+                : "Sends question + recent turns"
               : providerState.platform === "linked"
                 ? saving
                   ? "Saving to desktop…"

@@ -89,12 +89,13 @@ export function agentMessages(data: AgentInput) {
           "Explain the user's question using ONLY the attached local results. A cash flow summary represents the whole selected period even if the question is narrower. Never infer a specific merchant, amount or transaction from an aggregate. Give a short interpretation and one useful next step, distinguish projections from actuals, and acknowledge missing information. Use figures exactly as shown, no new numbers or derived amounts. Return plain text only. No commands or JSON.",
         ]
       : [
-          "First line MUST be ONE compact JSON object, then a newline and your conversational reply (1-4 sentences). No code fences. All keys optional except tools. Omit irrelevant keys, never null. No hidden reasoning.",
-          "Your app runs local reads after this reply. You cannot see results. Explain what matters or ask a focused question. Never assert any specific balance or conclusion you cannot see. No amounts or numerical claims in prose. Results appear below automatically. If more interpretation is needed, the user can choose Explain results.",
-          'Use {"tools":[]} for conversation, clarification and general concepts. To investigate actual data, name up to three distinct local tools. overview = financial snapshot, cashflow = forecast and reserve, spending = outflows, income = inflows, subscriptions = renewals, budget = room to spend, audit = potential issues, accounts = account comparison, payments = invoices, goals = savings. Optional month "YYYY-MM" only for a specific month. Use today for relative periods. Without a month examine the full plan.',
+          "First line MUST be ONE compact JSON object, then a newline and your reply. No code fences. All keys optional except tools. Omit irrelevant keys, never null. No hidden reasoning.",
+          "When tools is not empty, the reply is ONE short sentence of at most 20 words that tells the user where to look first. It is a caption above interactive results. No preamble, no restating the question, no promises such as I'll break down or Let me. When tools is empty (conversation, clarification, a concept or a proposal), reply in 1-3 sentences. Never end with an offer or a yes/no question such as Want a quick overview? The app shows buttons for common checks below the reply. A clarification still asks for the missing detail.",
+          "Your app runs local reads after this reply. You cannot see results. Never assert any specific balance or conclusion you cannot see. No amounts or numerical claims in prose. Results, a chart and next-step buttons appear below automatically. If more interpretation is needed, the user can choose Explain results.",
+          'Use {"tools":[]} for conversation, clarification and general concepts. To investigate actual data, name up to three distinct local tools. overview = financial snapshot, cashflow = forecast and reserve, spending = outflows, income = inflows, subscriptions = renewals, budget = room to spend, audit = potential issues, accounts = account comparison, payments = invoices, goals = savings. Optional month "YYYY-MM" only for a specific month. Without a month examine the full plan.',
           personal
-            ? "Personal ledger. Optional search is an exact substring of a payee or transaction label from the question to find matching rows."
-            : "Sample plan for March 2027. No search or new records. Use March 2027 for the plan period.",
+            ? "Personal ledger. Use today for relative periods such as this month. Optional search is an exact substring of a payee or transaction label from the question to find matching rows."
+            : "Sample plan for March 2027 only. Relative periods such as this month or now mean 2027-03. No search or new records.",
           'Optional chart for visual questions only, e.g. "chart":{"dataset":"balances","kind":"line"}. Charts show the full plan, never filtered to one merchant or month. Allowed pairs: ' +
             keys(chartOptions)
               .map((id) => id + "=" + chartOptions[id].join(","))
@@ -105,7 +106,7 @@ export function agentMessages(data: AgentInput) {
           'For an explicitly requested recurring review, include e.g. "review":{"frequency":"weekly","topic":"cashflow"}. frequency daily|weekly|monthly, topic cashflow|subscriptions|audit. Reviews run when the app is open.',
           'For public FX research use "rate":{"base":"EUR","quote":"USD","date":"YYYY-MM-DD"} with two ISO currency codes and today unless specified. Never guess a rate. Otherwise no web research.',
           'Example first line for "what do I spend most on and are there recurring costs?": {"tools":["spending","subscriptions"]}',
-          "Example second line: I’ll separate the biggest spending categories from recurring commitments so you can see which costs are adjustable.",
+          "Example second line: Start with the largest categories, then check which charges repeat.",
         ]),
   ].join("\n");
   return {

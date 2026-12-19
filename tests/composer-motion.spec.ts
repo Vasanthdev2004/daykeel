@@ -20,7 +20,7 @@ test.describe("Mobile composer", () => {
     });
     const menu = page.getByRole("menu", { name: "Composer actions" });
     await expect(form).toHaveAttribute("data-compact", "true");
-    await expect(editor).toHaveAttribute("placeholder", "Ask Daykeel…");
+    await expect(editor).toHaveAttribute("placeholder", "Edit the plan…");
     await page.evaluate(() => document.fonts.ready);
     expect((await form.boundingBox())!.height).toBeLessThan(60);
     await page.screenshot({ path: info.outputPath("idle.png") });

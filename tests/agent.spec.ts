@@ -4,8 +4,12 @@ import { AxeBuilder } from "@axe-core/playwright";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 const transcript = (p: Page) => p.locator("[data-agent-turn]");
-const field = (p: Page) => p.getByLabel("Message finance assistant");
-const start = (p: Page) => button(p, "Open finance chat").click();
+const field = (p: Page) => p.getByLabel("Message Daykeel");
+const start = (p: Page) =>
+  p
+    .locator("header")
+    .getByRole("button", { name: "Ask Daykeel", exact: true })
+    .click();
 const snapshot = (p: Page) =>
   p.evaluate(() => localStorage.getItem("what-if.demo.v1"));
 const send = async (p: Page, question: string) => {
@@ -60,7 +64,12 @@ test("conversation carries context but only shares selected financial results on
   const before = await snapshot(p);
   await chat(p, "What are the biggest costs? Show a donut.");
   await expect(transcript(p)).toContainText("Equipment");
-  await expect(transcript(p).locator("[data-series=categories]")).toBeVisible();
+  // Without category rules the requested category donut has one slice, so
+  // the merchant donut stands in for it.
+  await expect(transcript(p).locator("[data-series=merchants]")).toBeVisible();
+  await expect(transcript(p).locator("[data-series=categories]")).toHaveCount(
+    0,
+  );
   await p.screenshot({ path: info.outputPath("chat.png") });
   await button(p, "Explain results").click();
   await p.getByRole("switch", { name: "Include detailed rows" }).click();
@@ -81,7 +90,7 @@ test("conversation carries context but only shares selected financial results on
   await start(p);
   await expect(transcript(p)).toHaveCount(2);
   await button(p, "Clear conversation").click();
-  await button(p, "Clear chat").click();
+  await button(p, "Clear messages").click();
   await expect(transcript(p)).toHaveCount(0);
 });
 
@@ -97,7 +106,7 @@ test("automatic explanations share only derived metrics and expire when leaving 
     );
   });
   await personal(p);
-  await button(p, "Chat permissions").click();
+  await button(p, "Sharing permissions").click();
   await p.getByRole("switch", { name: "Explain totals automatically" }).click();
   await button(p, "Done").click();
   await chat(p, "Check spending");
@@ -269,7 +278,7 @@ test("live Codex investigates a fictional ledger, follows up and proposes a bill
   );
   await expect(transcript(p)).toContainText("Spending");
   await p.screenshot({ path: info.outputPath("live-spending.png") });
-  await button(p, "Chat permissions").click();
+  await button(p, "Sharing permissions").click();
   await p.getByRole("switch", { name: "Explain totals automatically" }).click();
   await button(p, "Done").click();
   await chat(
@@ -279,7 +288,7 @@ test("live Codex investigates a fictional ledger, follows up and proposes a bill
   await expect(transcript(p).last()).toContainText("Lowest balance");
   await expect(transcript(p).last()).toContainText("Model interpretation");
   await p.screenshot({ path: info.outputPath("live-analysis.png") });
-  await button(p, "Chat permissions").click();
+  await button(p, "Sharing permissions").click();
   await p.getByRole("switch", { name: "Explain totals automatically" }).click();
   await button(p, "Done").click();
   await chat(p, "Add a planned bill for $75 called Hosting on 2027-04-10.");
