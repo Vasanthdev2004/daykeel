@@ -47,15 +47,54 @@ export function Heading({
   );
 }
 
-// a paragraph whose words light up one by one while the section is pinned
-export function Words({ text }: { text: string }) {
+// A paragraph that reads itself in while the section is pinned (components/Motion.tsx): each word
+// rises out of a blur, and the parts between the words pop in beside them. A part is plain text, a
+// picture from /public/art, a small balance line that draws itself, or a word set as a button.
+// `tight` drops the space after a part, for the punctuation that follows it.
+export type Part = string | { img: string; tight?: boolean } | { spark: true; tight?: boolean } | { pill: string; tight?: boolean };
+
+export function Words({ parts }: { parts: Part[] }) {
   return (
     <span aria-hidden="true">
-      {text.split(" ").map((w, i) => (
-        <span key={i}>
-          <span className="wd">{w}</span>{" "}
-        </span>
-      ))}
+      {parts.map((part, i) => {
+        if (typeof part === "string")
+          return part
+            .split(" ")
+            .filter(Boolean)
+            .map((w, j) => (
+              <span key={`${i}-${j}`}>
+                <span className="wd">{w}</span>{" "}
+              </span>
+            ));
+        const gap = part.tight ? "" : " ";
+        if ("img" in part)
+          return (
+            <span key={i}>
+              <span className="wd wd--chip">
+                <img src={`/art/${part.img}.webp`} alt="" width={96} height={96} loading="lazy" draggable={false} />
+              </span>
+              {gap}
+            </span>
+          );
+        if ("spark" in part)
+          return (
+            <span key={i}>
+              <span className="wd wd--chip wd--spark">
+                <svg viewBox="0 0 64 28" aria-hidden="true">
+                  <path d="M2 23H62" className="wd-spark__reserve" />
+                  <path d="M2 9H17V19H33V13H45V5H62" className="wd-spark__line" pathLength={1} data-draw="" />
+                </svg>
+              </span>
+              {gap}
+            </span>
+          );
+        return (
+          <span key={i}>
+            <span className="wd wd--pill">{part.pill}</span>
+            {gap}
+          </span>
+        );
+      })}
     </span>
   );
 }

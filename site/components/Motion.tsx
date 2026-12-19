@@ -168,15 +168,38 @@ export default function Motion() {
       gsap.to(".v-progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
     });
 
+    /* ------------------------------------------------------------ the paragraph that reads itself in */
+    // Each word rises out of a blur and carries a short blue highlight, like a reading head. The
+    // pictures between the words pop in at their turn, the small balance line draws, and the last
+    // words land as a button. One timeline, scrubbed by the scroll, so it also plays backwards.
+    const readIn = (scrollTrigger: ScrollTrigger.Vars) => {
+      const tl = gsap.timeline({ scrollTrigger, defaults: { ease: "power2.out" } });
+      all(".v-what .wd").forEach((el, i) => {
+        const t = i * 0.1;
+        if (el.matches(".wd--chip, .wd--pill")) {
+          const pill = el.matches(".wd--pill");
+          tl.fromTo(
+            el,
+            { opacity: 0, scale: pill ? 0.6 : 0.15, rotation: pill ? 0 : -28 },
+            { opacity: 1, scale: 1, rotation: 0, duration: 0.6, ease: "back.out(2.2)" },
+            t,
+          );
+          const line = el.querySelector("[data-draw]");
+          if (line) tl.fromTo(line, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: "none" }, t + 0.15);
+          return;
+        }
+        const rise = parseFloat(getComputedStyle(el).fontSize) * 0.3;
+        tl.fromTo(el, { opacity: 0.13, y: rise, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.42 }, t)
+          .to(el, { "--hl": 1, duration: 0.1, ease: "none" }, t)
+          .to(el, { "--hl": 0, duration: 0.75, ease: "none" }, t + 0.12);
+      });
+      gsap.from(".v-what__label", { opacity: 0, x: -24, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: ".v-what", start: "top 72%", once: true } });
+      return tl;
+    };
+
     /* ------------------------------------------------------------ pinned scenes: desktop only */
     mm.add("(min-width: 1024px) and (min-height: 620px)", () => {
-      gsap.to(".v-what .wd", {
-        opacity: 1,
-        duration: 0.3,
-        ease: "none",
-        stagger: 0.09,
-        scrollTrigger: { trigger: ".v-what", start: "top top", end: "+=130%", pin: true, scrub: 0.4 },
-      });
+      readIn({ trigger: ".v-what", start: "top top", end: "+=170%", pin: true, scrub: 0.5 });
 
       const how = document.querySelector<HTMLElement>(".v-how");
       const steps = all(".v-step");
@@ -215,13 +238,7 @@ export default function Motion() {
       }
     });
     mm.add("(max-width: 1023px), (max-height: 619px)", () => {
-      gsap.to(".v-what .wd", {
-        opacity: 1,
-        duration: 0.3,
-        ease: "none",
-        stagger: 0.09,
-        scrollTrigger: { trigger: ".v-what__p", start: "top 82%", end: "bottom 48%", scrub: 0.4 },
-      });
+      readIn({ trigger: ".v-what__p", start: "top 85%", end: "bottom 55%", scrub: 0.5 });
     });
 
     // a soft light follows the pointer across the dark cards

@@ -3,7 +3,7 @@ import AnswersDemo from "@/components/AnswersDemo";
 import Motion from "@/components/Motion";
 import Nav from "@/components/Nav";
 import { CopyCmd, Faq, Stat } from "@/components/Bits";
-import { Heading, Split, Words } from "@/components/Split";
+import { Heading, Split, Words, type Part } from "@/components/Split";
 import {
   AskComposer,
   BuildArt,
@@ -35,6 +35,25 @@ const MAIN = "Get Daykeel on GitHub";
 
 const ABOUT =
   "Daykeel is a cash-flow planner that runs on your own computer. Import a CSV or type in your bills and invoices, then ask a question in plain words. Daykeel works out your balance for every day ahead and answers with live charts, linked rows and next steps. Your plan changes only when you choose Approve change.";
+
+// the same sentence in parts, for the reveal: the pictures and the button sit between its words
+const ABOUT_PARTS: Part[] = [
+  "Daykeel",
+  { img: "boat" },
+  "is a cash-flow planner that runs on your own",
+  { img: "ic-device" },
+  "computer. Import a CSV",
+  { img: "stack" },
+  "or type in your bills and invoices, then ask",
+  { img: "ic-voice" },
+  "a question in plain words. Daykeel works out your balance for every day ahead",
+  { img: "day-20" },
+  "and answers with live charts",
+  { spark: true, tight: true },
+  ", linked rows and next steps. Your plan changes only when you choose",
+  { pill: "Approve change", tight: true },
+  ".",
+];
 
 const Arrow = () => (
   <span className="v-btn__chip" aria-hidden="true">
@@ -217,7 +236,7 @@ export default function Page() {
               </h2>
               <p className="v-what__p">
                 <span className="v-sr">{ABOUT}</span>
-                <Words text={ABOUT} />
+                <Words parts={ABOUT_PARTS} />
               </p>
             </div>
           </section>

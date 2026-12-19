@@ -690,3 +690,17 @@ html[data-theme="dark"] { --d-accent: #b9cbff; --d-ring: #8fb0ff; }
   .v-row b, .v-row p { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .v-row__ic { transition: none; } .v-row:hover .v-row__ic { transform: none; } }
+
+/* ---------------------------------------------------------------- the paragraph that reads itself in
+   Words are blocks so they can rise; --hl is the blue reading highlight Motion.tsx runs across them. */
+.v-what__p .wd { display: inline-block; --hl: 0; color: color-mix(in oklab, var(--v-blue) calc(var(--hl) * 100%), currentColor); will-change: transform, opacity; }
+.v-what__p .wd--chip { height: 0.94em; vertical-align: -0.13em; margin-inline: 0.04em; color: inherit; }
+.v-what__p .wd--chip img { height: 100%; width: auto; display: block; filter: drop-shadow(0 0.07em 0.09em rgb(5 10 22 / 0.28)); }
+.v-what__p .wd--spark { height: 0.74em; vertical-align: -0.04em; padding: 0.09em 0.14em; border-radius: 0.2em; background: color-mix(in oklab, var(--v-ink) 8%, transparent); box-sizing: border-box; }
+.v-what__p .wd--spark svg { height: 100%; width: auto; display: block; overflow: visible; }
+.wd-spark__reserve { fill: none; stroke: #17a35a; stroke-width: 1.6; stroke-dasharray: 3 3; }
+.wd-spark__line { fill: none; stroke: var(--v-blue); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.v-what__p .wd--pill { padding: 0.02em 0.3em 0.07em; border-radius: 0.3em; background: var(--v-ink); color: var(--v-bg); white-space: nowrap; }
+html.anim:not(.anim-done) .v-what .wd--chip, html.anim:not(.anim-done) .v-what .wd--pill { opacity: 0; }
+/* the button word sits inside its own line: a little smaller, so it clears the lines above and below */
+.v-what__p .wd--pill { font-size: 0.84em; line-height: 1; padding: 0.1em 0.36em 0.14em; vertical-align: 0.05em; border-radius: 0.34em; }
