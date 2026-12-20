@@ -1,0 +1,69 @@
+name: iOS device archive
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      OPENUI_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm --prefix mobile ci
+      - name: Archive unsigned Release for iPhone and iPad
+        run: npm run build:ios:device
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ios-device-unsigned
+          path: mobile/build/ios-device/Daykeel-iOS-Device-unsigned.xcarchive.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build the matching Release configuration for Simulator
+        working-directory: mobile
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios-simulator build
+      - name: Check that the app launches on iPhone and iPad
+        working-directory: mobile
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          app=build/ios-simulator/Build/Products/Release-iphonesimulator/App.app
+          for model in iPhone iPad; do
+            device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime in reversed(sorted(devices))
+                     if ".iOS-" in runtime for d in devices[runtime]
+                     if d["name"].startswith(sys.argv[1])))
+          ' "$model")
+            xcrun simctl bootstatus "$device" -b
+            xcrun simctl install "$device" "$app"
+            launch=$(xcrun simctl launch "$device" app.whatif.studio)
+            echo "$model $launch"
+            sleep 10
+            xcrun simctl io "$device" screenshot "build/$model.png"
+            kill -0 "${launch##* }"
+            xcrun simctl shutdown "$device"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ios-launch-screens
+          path: |
+            mobile/build/iPhone.png
+            mobile/build/iPad.png
+          if-no-files-found: warn
+          retention-days: 7

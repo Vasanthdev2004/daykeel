@@ -35,6 +35,12 @@ npm run build:ios
 
 This builds the unsigned simulator app at `mobile/build/ios/Build/Products/Debug-iphonesimulator/App.app`. To open Xcode, run `npm --prefix mobile run ios`. Select the App scheme and a simulator, then run. For a physical device or archive, set the Apple development team and a bundle identifier available to that team. App Store release also requires a distribution profile and review of privacy declarations.
 
+### Prepare an iPhone and iPad build for signing
+
+Run the **iOS device archive** workflow under GitHub Actions, or run `npm run build:ios:device` on a Mac after installing the dependencies above. This uses the Release configuration and the iPhoneOS SDK, checks the ARM64 executable, and saves `mobile/build/ios-device/Daykeel-iOS-Device-unsigned.xcarchive.zip`. Download the archive artifact before it expires. The workflow also builds the same configuration separately for Simulator and captures an iPhone and iPad launch.
+
+The unsigned archive cannot be installed directly. For TestFlight, open the same revision in Xcode after syncing the web assets, select your Apple Developer team under **Signing & Capabilities** and confirm the team owns the bundle identifier. Set an unused build number, archive for a generic iOS device with signing enabled, then validate and distribute through App Store Connect. See [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases). Keep signing credentials out of Git.
+
 ## Connect to your desktop
 
 Follow the [pairing instructions](../README.md#use-the-desktop-from-your-phone) on a private network. On the phone, open **+ → Connect to desktop** or scan the computer’s QR code. Compare the six digits before approving the request on the computer. Choose **Desktop** in the composer to check the connected provider and disconnect. The phone uses the selected desktop model for this session, including an existing computer sign-in. Usage counts against that model’s allowance.

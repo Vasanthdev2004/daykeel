@@ -11,6 +11,7 @@
     "sync": "node scripts/check-web.mjs && cap sync",
     "build:android": "node scripts/check-web.mjs && cap sync android && node scripts/android.mjs",
     "build:ios": "node scripts/check-web.mjs && cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build",
+    "build:ios:device": "node scripts/check-web.mjs && cap sync ios && bash scripts/ios-device.sh",
     "android": "cap open android",
     "ios": "cap open ios"
   },

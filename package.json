@@ -18,6 +18,7 @@
     "build:mac": "npm run build:desktop && npm --prefix desktop run package:mac",
     "build:android": "npm run build:mobile && npm --prefix mobile run build:android",
     "build:ios": "npm run build:mobile && npm --prefix mobile run build:ios",
+    "build:ios:device": "npm run build:mobile && npm --prefix mobile run build:ios:device",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
