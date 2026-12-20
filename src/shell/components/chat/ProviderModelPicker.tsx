@@ -817,7 +817,7 @@ export function ProviderModelPicker({
     ? found.map((row) => row.key)
     : blocks.flatMap((block) => block.entries.map((entry) => entry.key));
   // A long list renders a page at a time, so a 284-model connection costs
-  // one page to open, search or clear. T3 virtualizes this list instead.
+  // one page to open, search or clear.
   // Each provider and each search starts again at one page. A provider's
   // current model always renders, so the pane can show and highlight it.
   const pageKey = `${pane}\n${terms.join(" ")}`;

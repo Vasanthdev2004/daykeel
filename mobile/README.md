@@ -53,4 +53,4 @@ For a smoke test, pair with a disposable Studio sample. Change the payment date 
 
 Daykeel keeps the original app identifier `app.whatif.studio`, the `whatif://pair` link scheme and the existing storage keys. To preserve saved decisions and credentials, install updates over the existing app using the same signing identity.
 
-The adaptive icon and tablet settings follow T3 Tools Inc. `apps/mobile/app.config.ts` at `0cf50e1`. The mark comes from [the project icon](../src/app/icon.svg). See [source notices](../README.md#sources) and [LICENSE.shell](../LICENSE.shell).
+The adaptive icon and tablet settings follow `apps/mobile/app.config.ts` at `0cf50e1`. The mark comes from [the project icon](../src/app/icon.svg). See [source notices](../README.md#sources) and [LICENSE.shell](../third-party/LICENSE.shell).

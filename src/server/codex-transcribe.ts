@@ -1,5 +1,5 @@
 /* The app-server session mirrors codex-stream.ts. Dictation reaches Codex as a
- * localAudio input item, as T3 Code sends it from apps/server/src/
+ * localAudio input item, following apps/server/src/
  * orchestration-v2/Adapters/CodexAdapter.ts @ c4905e1. MIT, see LICENSE.shell.
  * One ephemeral thread and one turn per recording.
  */

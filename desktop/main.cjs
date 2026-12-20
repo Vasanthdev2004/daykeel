@@ -1,5 +1,5 @@
 /* Adapted from T3 Tools Inc. apps/desktop/src/window/{DesktopWindow,
- * RemoteRequestHeaders}.ts @ 0cf50e1. MIT, see ../LICENSE.shell. */
+ * RemoteRequestHeaders}.ts @ 0cf50e1. MIT, see ../third-party/LICENSE.shell. */
 const {
   app,
   BrowserWindow,

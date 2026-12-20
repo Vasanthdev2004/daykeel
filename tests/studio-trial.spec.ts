@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -127,6 +127,21 @@ test("the single-file trial and consent-aware feedback work offline", async ({
   await context.setOffline(true);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto(url);
+  const notices = await page
+    .locator("#third-party-notices")
+    .evaluate((node) => (node as HTMLTemplateElement).content.textContent);
+  const upstream = (await readdir("third-party")).filter((f) =>
+    f.startsWith("LICENSE."),
+  );
+  for (const file of [
+    "LICENSE",
+    "NOTICE",
+    ...upstream.map((f) => "third-party/" + f),
+  ]) {
+    // The HTML parser normalizes Windows line endings in template content.
+    const source = await readFile(file, "utf8");
+    expect(notices, file).toContain(source.replace(/\r\n?/g, "\n").trim());
+  }
   await expect(button(page, "Move payment to Mar 19")).toBeInViewport();
   await negotiate(page);
   await button(page, "Give feedback").click();

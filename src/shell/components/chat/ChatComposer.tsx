@@ -161,7 +161,7 @@ export function ChatComposer({
   const listening =
     voice.state.phase !== "idle" && voice.state.phase !== "error";
   const voiceError = voice.state.phase === "error" ? voice.state.error : null;
-  // Like T3's mobile ThreadComposer, the editor can stay one line while focus
+  // On mobile, the editor can stay on one line while focus
   // reveals the surrounding controls. Keep disclosures visible during dictation
   // and whenever automatic sharing of financial totals is enabled.
   const collapsed = compact && !editing;

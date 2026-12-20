@@ -1,5 +1,5 @@
 // Adapted from T3 Tools Inc. apps/desktop/src/preload.ts @ 0cf50e1.
-// MIT, see ../LICENSE.shell. Each operation has one fixed channel.
+// MIT, see ../third-party/LICENSE.shell. Each operation has one fixed channel.
 const { contextBridge, ipcRenderer } = require("electron");
 function subscribe(channel, callback) {
   if (typeof callback !== "function")

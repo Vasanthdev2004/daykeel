@@ -1,7 +1,8 @@
 import { build } from "vite";
 import { resolve, join } from "node:path";
-import { readdir, writeFile, copyFile } from "node:fs/promises";
+import { readdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { prepareOcr } from "./prepare-ocr.mjs";
+import noticeFiles from "./notices.cjs";
 
 const native = process.argv[2] === "mobile";
 const outDir = resolve(native ? "mobile/www" : "public/offline");
@@ -40,6 +41,10 @@ if (native) {
     join(outDir, "sample-transactions.csv"),
   );
 } else {
+  const notices = await Promise.all(
+    noticeFiles.map((file) => readFile(file, "utf8")),
+  );
+  await writeFile(join(outDir, "notices.txt"), notices.join("\n\n"));
   const files = await readdir(join(outDir, "assets"));
   await writeFile(
     join(outDir, "assets.json"),

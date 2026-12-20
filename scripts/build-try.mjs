@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "vite";
+import noticeFiles from "./notices.cjs";
 
 // npm starts in site/. Use the app root for Tailwind's source scan.
 process.chdir(resolve(import.meta.dirname, ".."));
@@ -44,17 +45,16 @@ const code = js.code
   .replace(/\r\n?/g, "\n");
 const hash = createHash("sha256").update(code).digest("base64");
 const icon = await readFile("site/public/brand/favicon.svg", "base64");
-const notices = [licenses.source];
-for (const file of (await readdir(".")).filter((name) =>
-  name.startsWith("LICENSE."),
-)) {
-  notices.push(await readFile(file, "utf8"));
-}
+const notices = await Promise.all(
+  noticeFiles.map((file) => readFile(file, "utf8")),
+);
+notices.push(licenses.source);
+const text = notices.join("\n\n").replace(/\r\n?/g, "\n");
 const html = (await readFile("platform/try/index.html", "utf8"))
   .replace("SCRIPT_HASH", hash)
   .replace("ICON_DATA", icon)
   .replace("THIRD_PARTY_NOTICES", () =>
-    notices.join("\n\n").replaceAll("&", "&amp;").replaceAll("<", "&lt;"),
+    text.replaceAll("&", "&amp;").replaceAll("<", "&lt;"),
   )
   .replace("/* SAMPLE_STYLES */", () => css.source)
   .replace("/* SAMPLE_CODE */", () => code);
@@ -62,4 +62,5 @@ const html = (await readFile("platform/try/index.html", "utf8"))
 await mkdir("site/public/try", { recursive: true });
 await mkdir("build", { recursive: true });
 await writeFile("site/public/try/index.html", html);
+await writeFile("site/public/try/notices.txt", text);
 await writeFile("build/daykeel-try.html", html);

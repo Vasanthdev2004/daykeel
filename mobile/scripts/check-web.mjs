@@ -1,5 +1,6 @@
 import { access, copyFile, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import noticeFiles from "../../scripts/notices.cjs";
 
 const local = (name) => new URL("../" + name, import.meta.url);
 const config = JSON.parse(
@@ -47,13 +48,8 @@ notices.add(
   (await readFile(local("www/offline/ocr-notices.txt"), "utf8")).trim(),
 );
 for (const source of [
-  "../LICENSE.shell",
-  "../LICENSE.composer",
-  "../LICENSE.interactions",
-  "../LICENSE.summaries",
+  ...noticeFiles.map((file) => "../" + file),
   "../public/qr-notices.txt",
-  "../LICENSE.visuals",
-  "../LICENSE.starter",
   ...["lang-core", "react-lang", "observability"].map(
     (name) => "../node_modules/@openuidev/" + name + "/LICENSE",
   ),

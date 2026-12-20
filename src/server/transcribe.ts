@@ -1,4 +1,4 @@
-/* Speech request shapes for OpenAI, xAI and OpenRouter follow T3 Code's
+/* Speech request shapes for OpenAI, xAI and OpenRouter follow
  * apps/server/src/speech/CloudSpeech.ts @ c4905e1. MIT, see LICENSE.shell.
  */
 import { type Selection, validModel } from "../lib/providers";

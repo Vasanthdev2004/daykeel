@@ -1,6 +1,7 @@
 // Next standalone can include .env even when outputFileTracingExcludes is set.
 const fs = require("node:fs");
 const path = require("node:path");
+const noticeFiles = require("../scripts/notices.cjs");
 const source = path.resolve(__dirname, "../.next");
 const server = path.join(source, "standalone");
 const stage = path.join(__dirname, "stage");
@@ -46,17 +47,18 @@ const qr = fs
   .match(
     /\/\*\*\s+\* @license QR Code generator[^]*?SPDX-License-Identifier: MIT\s+\*\//,
   )?.[0];
-const terms = fs.readFileSync(path.join(web, "LICENSE.shell"), "utf8");
+const terms = fs.readFileSync(
+  path.join(web, "third-party/LICENSE.shell"),
+  "utf8",
+);
 if (!qr || !terms.includes("Permission is hereby granted"))
   throw new Error("Check the QR Code generator notice before packaging.");
 fs.writeFileSync(
   path.join(stage, "notices/LICENSE.qrcodegen"),
   qr + "\n\n" + terms.slice(terms.indexOf("Permission is hereby granted")),
 );
-for (const name of fs
-  .readdirSync(web)
-  .filter((name) => /^LICENSE\./.test(name)))
-  copy(path.join(web, name), "notices/" + name);
+for (const file of noticeFiles)
+  copy(path.join(web, file), "notices/" + path.basename(file));
 for (const name of [
   "server.js",
   ".next/BUILD_ID",

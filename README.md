@@ -121,6 +121,10 @@ The default browser suite uses simulated provider responses. [Live model tests](
 
 ## Sources
 
-Built by [Vasanth T](https://github.com/Vasanthdev2004) for the **Application** track of [Burn the Chat](https://www.burnthechat.com/). Daykeel is independent of Thesys and T3 Tools. It uses [OpenUI](https://github.com/thesysdev/openui) and incorporates MIT-licensed work from both teams.
+Built by [Vasanth T](https://github.com/Vasanthdev2004) with [OpenUI](https://github.com/thesysdev/openui) for the **Application** track of [Burn the Chat](https://www.burnthechat.com/).
 
 [Source credits and notices](GUIDE.md#sources) · [OpenUI versions and telemetry](GUIDE.md#built-with-openui) · [Brand assets](brand/README.md) · [Sample scenarios](examples/freelancer/README.md)
+
+## License
+
+Daykeel’s original code is available under the [Apache License 2.0](LICENSE). [Third-party components](third-party) and [bundled packages](public/licenses) retain their own licenses.

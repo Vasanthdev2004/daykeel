@@ -1,6 +1,6 @@
 # Shared Daykeel components
 
-These components adapt the workspace shell from T3 Tools Inc. at revision 0cf50e1 under the [MIT license](../../LICENSE.shell). The [development gallery](../app/ui/gallery.tsx) is available at `/ui` while running `npm run dev`. It uses the same components and tokens as the decision workspace.
+These components adapt the workspace shell at revision 0cf50e1 under the [MIT license](../../third-party/LICENSE.shell). The [development gallery](../app/ui/gallery.tsx) is available at `/ui` while running `npm run dev`. It uses the same components and tokens as the decision workspace.
 
 ## Choose a pattern
 

@@ -321,7 +321,7 @@ Models: Providers · Questions
 
 Project: GitHub · README
 
-© 2026 Daykeel. Independent project built with OpenUI; Thesys Inc. and T3 Tools Inc. are not affiliated with it.
+© 2026 Daykeel. Built with OpenUI by Vasanth T.
 
 Product names and logos are trademarks of their owners.
 

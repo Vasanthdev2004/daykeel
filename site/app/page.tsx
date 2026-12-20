@@ -698,7 +698,7 @@ export default function Page() {
         </div>
         <div className="v-wrap">
           <div className="v-foot__legal">
-            <span>&copy; 2026 Daykeel. Independent project built with OpenUI; Thesys Inc. and T3 Tools Inc. are not affiliated with it.</span>
+            <span>&copy; 2026 Daykeel. Built with OpenUI by Vasanth T.</span>
             <span>Product names and logos are trademarks of their owners.</span>
           </div>
         </div>

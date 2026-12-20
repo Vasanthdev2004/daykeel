@@ -12,7 +12,7 @@ Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork 
 
 Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Use Personal or create your own workspaces. Studio and Household contain separate fictional March 2027 examples.
 
-**Independent project.** Daykeel is [built with OpenUI](#built-with-openui) and uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
+Daykeel is [built with OpenUI](#built-with-openui). Its original code is licensed under [Apache 2.0](LICENSE). See [Sources](#sources) for component revisions and third-party licenses.
 
 ## Create a workspace
 
@@ -424,7 +424,9 @@ In development, `react-lang` normally mounts the OpenUI inspector, which loads i
 
 ## Sources
 
-The starting package structure, TypeScript config, ignore patterns and Next.js settings were adapted from the Thesys Inc. starter at `068982d3135664386641faab7f2c31feebb1969f`. See [the starter license](LICENSE.starter).
+The [project notice](NOTICE) covers Daykeel’s original work. Source comments that cite a file such as `LICENSE.shell` refer to the [third-party notices](third-party). Each adapted component retains its upstream terms.
+
+The starting package structure, TypeScript config, ignore patterns and Next.js settings were adapted from the Thesys Inc. starter at `068982d3135664386641faab7f2c31feebb1969f`. See [the starter license](third-party/LICENSE.starter).
 
 ### Cash details, summaries and composer
 
@@ -436,11 +438,11 @@ The starting package structure, TypeScript config, ignore patterns and Next.js s
 | [Prompt Kit](https://github.com/ibelick/prompt-kit/tree/5a9496635cc0e1bf7679fe2a9e35d9b36b99c08a/components/prompt-kit) at `5a94966` | [Growing composer and suggestions](src/shell/components/chat/PromptInput.tsx) |
 | [Tremor](https://github.com/tremorlabs/tremor/tree/ca4d588f47820ff3d514d37fa4ee08a4222dec11/src/components) at `ca4d588` | ProgressBar and BarList adapted for [reserve coverage](src/visuals/charts/FundingBar.tsx) and [spending](src/components/spending.tsx) |
 
-See the [interaction notices](LICENSE.interactions), [composer notices](LICENSE.composer) and [summary notices](LICENSE.summaries). The [cash detail tests](tests/cash-detail.spec.ts) exercise desktop and touch controls, exchange rates, same-day payment order, undo, draft privacy and keyboard focus.
+See the [interaction notices](third-party/LICENSE.interactions), [composer notices](third-party/LICENSE.composer) and [summary notices](third-party/LICENSE.summaries). The [cash detail tests](tests/cash-detail.spec.ts) exercise desktop and touch controls, exchange rates, same-day payment order, undo, draft privacy and keyboard focus.
 
 ### Charts and layout components
 
-The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec487191b83cdc67dfe665b518485098eaeab`. See [the MIT notice](LICENSE.visuals). The step-after curve applies each posting on its own date, preserving ledger order within a day. The reserve line, breach marker and invoice drag handle use the same scales.
+The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec487191b83cdc67dfe665b518485098eaeab`. See [the MIT notice](third-party/LICENSE.visuals). The step-after curve applies each posting on its own date, preserving ledger order within a day. The reserve line, breach marker and invoice drag handle use the same scales.
 
 | Source within `packages` | Daykeel adaptation |
 | --- | --- |
@@ -462,11 +464,11 @@ The chart and dashboard adaptations are based on Thesys Inc. revision `ddaec4871
 
 The [device settings](src/components/devices.tsx) and [invitation reader](src/lib/companion.ts) adapt `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`, `ui/qr-code.tsx` and `apps/mobile/src/features/connection/pairing.ts` at `0cf50e1`. The QR code is generated locally with `qrcode.react`. The desktop and phone use a private pairing protocol specific to Daykeel.
 
-The install metadata and desktop window adapt T3 Tools Inc. revision `0cf50e1`, including `apps/web/index.html`, `apps/web/public/manifest.webmanifest`, `apps/desktop/src/window/{DesktopWindow,RemoteRequestHeaders}.ts` and `apps/mobile/src/components/ui/{SecretTextInput,SecretRevealButton}.tsx`. See the [shell license](LICENSE.shell), [desktop launcher](desktop/main.cjs) and [provider controls](src/shell/components/settings/ProviderAuthenticationSection.tsx). Mobile uses the same OpenUI runtime, dashboard and charts described above. The [device transport](src/lib/device.ts) forwards streamed bytes to the same preview parser and validates the result before a decision can be saved.
+The install metadata and desktop window adapt files at revision `0cf50e1`, including `apps/web/index.html`, `apps/web/public/manifest.webmanifest`, `apps/desktop/src/window/{DesktopWindow,RemoteRequestHeaders}.ts` and `apps/mobile/src/components/ui/{SecretTextInput,SecretRevealButton}.tsx`. See the [shell license](third-party/LICENSE.shell), [desktop launcher](desktop/main.cjs) and [provider controls](src/shell/components/settings/ProviderAuthenticationSection.tsx). Mobile uses the same OpenUI runtime, dashboard and charts described above. The [device transport](src/lib/device.ts) forwards streamed bytes to the same preview parser and validates the result before a decision can be saved.
 
 ### Workspace shell
 
-The web shell adapts work from T3 Tools Inc. at `0cf50e1d02a3db09b082ab58bdf5799eaae2e98e`. See [the MIT notice](LICENSE.shell). [Shared components](src/shell) use the original paths relative to `apps/web/src` where applicable.
+The web shell adapts components from revision `0cf50e1d02a3db09b082ab58bdf5799eaae2e98e`. See [the MIT notice](third-party/LICENSE.shell). [Shared components](src/shell) use the original paths relative to `apps/web/src` where applicable.
 
 | Source | Daykeel adaptation |
 | --- | --- |
@@ -495,7 +497,7 @@ The web shell adapts work from T3 Tools Inc. at `0cf50e1d02a3db09b082ab58bdf5799
 | `apps/server/src/provider/{CodexCliAuth,ClaudeAuth}.ts` | [Codex login](src/server/codex-login.ts) uses a short-lived app server. [Local CLI support](src/server/cli.ts) uses the installed tools for status, terminal login and layout generation |
 | `components/ui` | [Shared controls](src/shell/components/ui) including menu, select, tooltip, popover, preview card, switch, toggle, input groups, alert dialog, badges, tables and empty states. Adapted files carry their source path and revision |
 
-The [voice input button](src/shell/components/chat/ComposerSpeechButton.tsx) and [recording status](src/shell/components/chat/VoiceInputPill.tsx) adapt T3 Tools Inc. `apps/web/src/components/chat/{ComposerSpeechButton,VoiceInputPill,VoiceInputErrorPill}.tsx` at `c4905e1895575e0fe27a7509037785843493546a`. The [audio container checks](src/lib/voice.ts) follow `apps/server/src/provider/CodexAudio.ts` at the same revision. See [the MIT notice](LICENSE.shell).
+The [voice input button](src/shell/components/chat/ComposerSpeechButton.tsx) and [recording status](src/shell/components/chat/VoiceInputPill.tsx) adapt `apps/web/src/components/chat/{ComposerSpeechButton,VoiceInputPill,VoiceInputErrorPill}.tsx` at `c4905e1895575e0fe27a7509037785843493546a`. The [audio container checks](src/lib/voice.ts) follow `apps/server/src/provider/CodexAudio.ts` at the same revision. See [the MIT notice](third-party/LICENSE.shell).
 
 Daykeel supplies the financial engine, scenario controls and record bindings. The web shell omits desktop window controls, the embedded terminal and Git integrations.
 

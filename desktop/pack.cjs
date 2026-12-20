@@ -1,7 +1,8 @@
 // Default electron-builder globs skip node_modules under extraResources.
 // Preserve Next's exact standalone dependency tree before signing on both OSes.
 const { accessSync, cpSync } = require("node:fs");
-const { join } = require("node:path");
+const { basename, join } = require("node:path");
+const noticeFiles = require("../scripts/notices.cjs");
 const { listPackage } = require("@electron/asar");
 
 module.exports = async ({ appOutDir, electronPlatformName, packager }) => {
@@ -39,6 +40,7 @@ module.exports = async ({ appOutDir, electronPlatformName, packager }) => {
     "server.js",
     "node_modules/next/dist/server/lib/start-server.js",
     ".next/BUILD_ID",
+    ...noticeFiles.map((file) => "notices/" + basename(file)),
     "notices/LICENSE.qrcode.react",
     "notices/LICENSE.qrcodegen",
     "notices/LICENSE.selfsigned",

@@ -70,8 +70,8 @@ export function cleanText(value: unknown, max = 160) {
 }
 
 // OpenRouter prefixes names with the maker, as in "Anthropic: Claude Opus".
-// The row icon already shows the maker. Pattern from T3 Code
-// packages/provider-core/src/modelShortName.ts @ c4905e1 (MIT).
+// The row icon already shows the maker. Adapted from
+// packages/provider-core/src/modelShortName.ts @ c4905e1 (MIT, see LICENSE.shell).
 const vendorPrefix = /^[A-Z][\w.&\- ]{0,24}: (?=\S)/;
 export function cleanName(value: unknown) {
   const name = cleanText(value, 80);

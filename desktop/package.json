@@ -3,6 +3,7 @@
   "productName": "Daykeel",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Daykeel cash flow planner with a local financial ledger",
   "author": "Daykeel",
   "main": "main.cjs",
