@@ -7,6 +7,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
+  ClipboardCheck,
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
@@ -49,6 +50,7 @@ import type { ChartStyle } from "@/lib/dashboard-catalog";
 import { TodayBoard, widgets } from "./dashboard";
 import { WhatIf } from "./what-if";
 import { ToolLinks, type TodayTool } from "./today-tools";
+import { scorecardSummary } from "@/lib/scorecard";
 
 // The Today board is an OpenUI program like any decision layout, written on
 // this device from what the ledger holds, and drawn by the same Renderer and
@@ -89,6 +91,7 @@ export function Today({
   keepTrial,
   openPlan,
   openCalendar,
+  openScorecard,
   openTool,
 }: {
   ask: (question: string) => void;
@@ -98,6 +101,7 @@ export function Today({
   keepTrial?: (answer: ReturnType<typeof runTrial>) => void;
   openPlan: () => void;
   openCalendar?: () => void;
+  openScorecard: () => void;
   openTool: (id: TodayTool) => void;
 }) {
   const { book, l, p, f, baseline, t, show, notify, accountName, manage } =
@@ -108,6 +112,31 @@ export function Today({
   const [showAll, setShowAll] = useState(false);
   const [trying, setTrying] = useState(false);
   const [chosen, choose] = useState<NextStep>();
+  const scores = scorecardSummary(book[book.current]);
+  const scorecard = (
+    <Button
+      variant="ghost"
+      size="multiline"
+      className="min-h-12 w-full justify-start gap-3 px-1 text-left"
+      onClick={openScorecard}
+    >
+      <ClipboardCheck className="size-4.5 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span>Decision scorecard</span>
+        <span className="text-xs font-normal text-muted-foreground">
+          {scores.due
+            ? scores.due + " due for review"
+            : scores.nextReview
+              ? "Next review " +
+                dateLabel(dayNumber(scores.nextReview.date), true)
+              : scores.reviewed
+                ? scores.met + " of " + scores.reviewed + " goals met"
+                : "Track a decision and review its outcome"}
+        </span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+    </Button>
+  );
   const personal = l.space === "Personal";
   const custom = book.activeWorkspace;
   const empty =
@@ -162,6 +191,7 @@ export function Today({
           </Button>
         </Card>
         <ToolLinks open={openTool} />
+        {scorecard}
       </div>
     );
 
@@ -357,7 +387,10 @@ export function Today({
         )}
       </header>
 
-      <ToolLinks open={openTool} />
+      <div>
+        <ToolLinks open={openTool} />
+        {scorecard}
+      </div>
 
       <div className="grid min-w-0 items-start gap-6 @min-[47rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="contents @min-[47rem]:block @min-[47rem]:min-w-0 @min-[47rem]:space-y-6 @min-[47rem]:col-start-2 @min-[47rem]:row-start-1">

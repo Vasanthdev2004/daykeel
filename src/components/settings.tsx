@@ -31,6 +31,7 @@ import type { ProviderState } from "@/lib/providers";
 import { ProviderSettingsPanel } from "@/shell/components/settings/ProviderSettingsPanel";
 import { DevicePanel } from "./devices";
 import { useWork } from "./context";
+import { useVault, VaultControls } from "./vault";
 import { useVoiceSupport } from "./use-voice-input";
 import {
   defaults,
@@ -70,16 +71,20 @@ export function ReportingCurrency({ compact = false }: { compact?: boolean }) {
 
 export function Settings({
   state,
+  storageFailed,
   onProviders,
   initialCategory,
   onClose,
 }: {
   state: ProviderState;
+  storageFailed?: boolean;
   onProviders: (settings: ProviderState) => void;
   initialCategory?: string;
   onClose: () => void;
 }) {
   const { preferences: p, changePreferences: change, openLibrary } = useWork();
+  const vault = useVault();
+  const linked = state.platform === "linked";
   // Keep the same page when a phone rotates past the desktop breakpoint.
   const compact = useMediaQuery(
     "(width < 48rem), (pointer: coarse) and (max-height: 32rem)",
@@ -461,9 +466,23 @@ export function Settings({
           title: "Data on this device",
           rows: [
             {
+              title: "Encrypted vault",
+              description: linked
+                ? "Manage protection for the connected workspace on your desktop."
+                : storageFailed && !vault.enabled
+                  ? "Resolve the local storage error before creating a vault."
+                  : vault.enabled
+                    ? "On · Locks after 15 minutes of inactivity. Locking disconnects paired devices."
+                    : "Protect all workspaces, scorecards, chats and recurring reviews with one password on this device.",
+              control: linked ? undefined : (
+                <VaultControls disabled={!!storageFailed} />
+              ),
+            },
+            {
               title: "Private backup",
-              description:
-                "Download all workspaces or review a saved backup before restoring it.",
+              description: vault.enabled
+                ? "New backups use your vault password. Review any backup before restoring it."
+                : "Download all workspaces or review a saved backup before restoring it.",
               control: (
                 <Button
                   size="sm-touch"
@@ -479,7 +498,9 @@ export function Settings({
               description:
                 state.platform === "linked"
                   ? "Connected workspaces are held in memory on the phone and saved on your desktop."
-                  : "Workspaces are saved locally in plain text. Pairing gives your approved phone access to all desktop workspaces.",
+                  : vault.enabled
+                    ? "Workspaces are encrypted on this device. While unlocked, pairing gives your approved phone access to all desktop workspaces."
+                    : "Workspaces are saved locally in plain text. Pairing gives your approved phone access to all desktop workspaces.",
             },
             {
               title: "Snap & Plan",
@@ -494,7 +515,12 @@ export function Settings({
             {
               title: "Ask Daykeel",
               description:
-                "Your provider gets your question, the date, workspace type and up to six recent turns. Charts, links and suggested next steps are computed on this device. You can share an excerpt once or allow cash flow totals until you leave Ask Daykeel. History is saved in plain text on this device outside backups. On a linked phone, conversations are temporary.",
+                "Your provider gets your question, the date, workspace type and up to six recent turns. Charts, links and suggested next steps are computed on this device. You can share an excerpt once or allow cash flow totals until you leave Ask Daykeel. " +
+                (linked
+                  ? "On a linked phone, conversations are temporary."
+                  : vault.enabled
+                    ? "History stays in the encrypted vault and is excluded from backups."
+                    : "History is saved in plain text on this device outside backups."),
             },
             {
               title: "Layout generation",

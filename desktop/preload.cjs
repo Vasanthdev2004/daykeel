@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("whatIfDesktop", {
   approve: (allow) => ipcRenderer.invoke("pair:approve", allow),
   status: () => ipcRenderer.invoke("pair:status"),
   publish: (snapshot) => ipcRenderer.send("pair:publish", snapshot),
+  clearSnapshot: () => ipcRenderer.send("pair:publish", null),
   resolveWrite: (id, accepted, canonical) =>
     ipcRenderer.send("pair:resolve", id, accepted, canonical),
   onStatus: (callback) => subscribe("pair:state", callback),

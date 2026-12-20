@@ -24,6 +24,7 @@ import {
   SettingsIcon,
   CircleDashed,
   CalendarDays,
+  ClipboardCheck,
   Sun,
 } from "lucide-react";
 import {
@@ -211,6 +212,7 @@ export function ThreadSidebar({
   onToday,
   calendar,
   onCalendar,
+  onScorecard,
   layoutStatus = "Live layouts",
   workspace: w,
   preview,
@@ -232,6 +234,7 @@ export function ThreadSidebar({
   onToday?: () => void;
   calendar?: boolean;
   onCalendar?: () => void;
+  onScorecard: () => void;
   layoutStatus?: string;
   preview: Decision | null;
   onAccounts: () => void;
@@ -293,6 +296,16 @@ export function ThreadSidebar({
   );
   const utilities = (
     <>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          onClick={() => {
+            close();
+            onScorecard();
+          }}
+        >
+          <ClipboardCheck /> Scorecard
+        </SidebarMenuButton>
+      </SidebarMenuItem>
       <SidebarMenuItem>
         <SidebarMenuButton
           onClick={() => {

@@ -76,10 +76,13 @@ module.exports = function connect(contents, origin, token, fixture) {
   ipcMain.on("pair:resolve", (event, id, accepted, canonical) => {
     if (valid(event)) host.resolveWrite(id, accepted, canonical);
   });
-  contents.on("render-process-gone", host.stop);
-  contents.on("destroyed", host.stop);
+  // A new renderer starts locked. Drop its predecessor's workspace as well
+  // as revoking the phone, even when the old renderer crashed.
+  const clearSnapshot = () => host.publish(null);
+  contents.on("render-process-gone", clearSnapshot);
+  contents.on("destroyed", clearSnapshot);
   contents.on("did-start-navigation", (_event, _url, inPlace, main) => {
-    if (main && !inPlace) host.stop();
+    if (main && !inPlace) clearSnapshot();
   });
   return host;
 };

@@ -41,8 +41,11 @@ import { isCurrency, formatAmount } from "./currencies";
 import { solveAdvance } from "./advance";
 import { maximumPrice, offerLimit, solve } from "./solver";
 import { money } from "./money";
+import { ledgerKey, privateStorage } from "./vault-storage";
+import { scorecardSchema, type DecisionScorecard } from "./scorecard";
 
 export type Decision = {
+  scorecard?: DecisionScorecard;
   origin?: string;
   restores?: Version[];
   approved?: Version;
@@ -419,6 +422,7 @@ export function duplicate(w: Workspace, source: Decision, name?: string) {
     approved: undefined,
     restores: undefined,
     notes: undefined,
+    scorecard: undefined,
     id: active,
     name: name || source.name + " · " + counter,
     plan: { ...source.plan, baseRevision: w.ledger.revision },
@@ -527,7 +531,6 @@ export function proposal(
   );
 }
 
-const storageKey = "what-if.demo.v1";
 const day = z.number().int().min(1).max(31);
 const amount = z.bigint().nonnegative();
 const revision = z.number().int().nonnegative();
@@ -647,6 +650,7 @@ const workspaceSchema = z.object({
       code: validCode,
       plan: scenarioSchema,
       origin: z.string().optional(),
+      scorecard: scorecardSchema.optional().catch(undefined),
       notes: z
         .array(
           z.object({
@@ -759,10 +763,10 @@ export function serializeStore(store: Store) {
   return JSON.stringify(store, (_, v) => (typeof v === "bigint" ? v + "n" : v));
 }
 export function save(store: Store) {
-  localStorage.setItem(storageKey, serializeStore(store));
+  privateStorage.setItem(ledgerKey, serializeStore(store));
 }
 export function load(onFirstVisit?: () => void): Store {
-  const raw = localStorage.getItem(storageKey);
+  const raw = privateStorage.getItem(ledgerKey);
   if (!raw) {
     onFirstVisit?.();
     return initial();

@@ -8,7 +8,7 @@ const { companion, privateAddresses } = require("./companion.cjs");
 const ip = "127.0.0.1";
 const selection = { provider: "codex", model: "demo" };
 const sample = { selection, store: '{"name":"example"}' };
-const postCode = { code: "042101", protocol: 4 };
+const postCode = { code: "042101", protocol: 5 };
 async function open(t, options = {}) {
   const host = companion({
     interfaces: () => [ip],
@@ -200,9 +200,19 @@ test("production binds only a selected private IPv4 interface", async () => {
   for (const address of privateAddresses())
     assert.match(address, /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/);
 });
-test("a legacy phone cannot obtain a session that could drop named workspaces", async (t) => {
+test("locking the vault revokes the phone and clears the cached workspace", async (t) => {
+  const { host, post } = await approved(t);
+  assert.equal((await post("/sync", { revision: -1 })).status, 200);
+  host.publish(null);
+  assert.equal(host.status().state, "off");
+  await assert.rejects(post("/sync", { revision: -1 }));
+  await assert.rejects(host.start(ip));
+  host.publish(sample);
+  assert.equal((await host.start(ip)).state, "inviting");
+});
+test("a legacy phone cannot obtain a session that could drop workspaces or scorecards", async (t) => {
   const { host, call, inviteToken } = await open(t);
-  for (const protocol of [undefined, 1, 2, 3, "4", 5]) {
+  for (const protocol of [undefined, 1, 2, 3, 4, "5", 6]) {
     const response = await call("/pair", inviteToken, {
       code: postCode.code,
       protocol,

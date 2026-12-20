@@ -26,6 +26,7 @@ export interface Desktop {
   approve(allow: boolean): Promise<void>;
   status(): Promise<HostStatus>;
   publish(data: { store: string; selection: Selection }): void;
+  clearSnapshot?(): void;
   resolveWrite(id: string, accepted: boolean, canonical?: string): void;
   onStatus(callback: (status: HostStatus) => void): () => void;
   onWrite(callback: (write: HostWrite) => void): () => void;
@@ -43,8 +44,8 @@ export type LinkPlugin = Pick<NativeProvider, "cancel" | "addListener"> & {
 };
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
 // Keep in sync with desktop/companion.cjs. Both peers must preserve every
-// named workspace on each write. Never retry a legacy grant.
-const pairingProtocol = 4;
+// named workspace and decision scorecard on each write. Never retry a legacy grant.
+const pairingProtocol = 5;
 const version = z.number().int().nonnegative().safe();
 const snapshot = z.strictObject({
   revision: version,

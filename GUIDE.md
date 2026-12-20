@@ -129,7 +129,7 @@ By default the selected provider receives your message, date, workspace type and
 
 **Sharing permissions → Explain totals automatically** allows one extra model call after eligible questions. This sends cash flow totals, balances, the reserve and dates for the selected period. The permission ends when you leave Ask Daykeel, change providers or reload. Treat model interpretations as suggestions and check the source figures.
 
-Up to 24 completed turns, including local result snapshots, are saved in plain text per account and decision. **Clear conversation** removes them without changing the ledger. Conversation history and local review schedules are outside workspace backups. On a paired phone, conversations are temporary and use the desktop provider. Approved ledger edits sync as usual.
+Daykeel keeps up to 24 completed turns per account and decision, including local result snapshots. The optional vault encrypts those turns on this device. **Clear conversation** removes them without changing the ledger. Conversation history and local review schedules are outside workspace backups. On a paired phone, conversations are temporary and use the desktop provider. Approved ledger edits sync as usual.
 
 ### Voice input
 
@@ -147,7 +147,7 @@ Voice input works in the browser and the Windows desktop app. Phones don't suppo
 
 Before upgrading, export a backup under **Settings → Data and privacy** and close older tabs. The browser and installed web app now share one editor per browser profile and origin. A second tab waits without loading or writing the ledger. Close the first window and choose **Try again** to open the latest saved version. Web editing requires Web Locks on localhost or HTTPS. A separate browser profile or port has its own data.
 
-All clients run the same decision engine, dashboard renderer and workspace. Data stays in the client that created it. Each application and browser origin has its own storage. To move decisions, use **Settings → Data and privacy → Backup and restore**. Restore replaces the destination workspace data. The backup contains financial details in plain text and excludes provider credentials.
+All clients run the same decision engine, dashboard renderer and workspace. Each installation and browser origin has its own storage. To move decisions, use **Settings → Data and privacy → Backup and restore**. Restore replaces the destination workspace data. Backups exclude provider credentials. A device with the vault enabled encrypts its new backups.
 
 Run `npm ci` at the repository root before the commands below. The native projects have independent lockfiles.
 
@@ -173,7 +173,7 @@ The [desktop app](desktop/README.md) and [phone apps](mobile/README.md) share th
 
 #### Use the desktop from your phone
 
-Update both apps before pairing. Pairing protocol 4 requires both apps to preserve named workspaces on every edit. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
+Update both apps before pairing. Pairing protocol 5 requires both apps to preserve scorecards and named workspaces on every edit. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open in the updated app.
 
 1. Open Daykeel on your computer and check **Settings → Providers**. Select **ChatGPT · Codex** to use the computer’s existing sign-in. Keep the computer awake and both devices on one trusted private network.
 2. On the computer, open **Settings → Devices**, choose the local address that matches your phone’s network and select **Connect phone**. If Windows asks, allow the connection on the private network only.
@@ -276,11 +276,28 @@ Open the decision title menu or use **Ctrl/⌘ K** to find **Decision history**.
 
 Choose **Duplicate scenario**, experiment, then use **Adopt scenario** to review and approve the copy as the original decision's plan. Both decisions remain available. Approval records a separate version on this device and leaves the ledger and bank reconciliations untouched. A changed outcome flags the approved version for review. Resolve missing rates, review changed facts and remove any active FX stress before approving. A local approval records a choice even when the forecast warns of a shortfall. It never executes a payment.
 
+### Decision scorecard
+
+Open **Decision scorecard** from Today, the decision menu or the command palette. On a desktop you can also choose **Scorecard** in the sidebar. Each account has its own scorecard.
+
+1. Choose **Track**. Record your reason, the expected result and a review date. Daykeel freezes the current forecast low, reserve, closing balance and currency. Track a separate copy if you want to compare two choices.
+2. Check Today for due reviews. Choose **Review** and record whether you met the goal, what happened and why. Enter the actual low for the same period to see the difference from the forecast. This entry does not change the ledger.
+3. Choose **View** to see the original figures and your account of the outcome. **Reopen review** keeps the answers as a draft. The scorecard divides goals met by completed reviews only. With no completed reviews it shows a dash.
+
+### Encrypted vault
+
+1. Go to **Settings → Data and privacy → Set up vault** on the device that owns the ledger. Set and confirm a password of at least 12 characters. Save it in a password manager. Daykeel has no password reset.
+2. Choose **Enable encryption**. This moves all workspaces, accounts, scorecards, chats, recurring review schedules and saved reporting rates into one encrypted local record. Existing data stays in plain text until you opt in. A secure context with Web Crypto is required.
+3. Choose **Lock now** in Settings or **Lock vault** in the command palette. The vault also locks at startup and after 15 minutes without activity. Locking ends device sharing. Finish forms before locking, since unsaved form fields are discarded. If storage fills up, unlock in the same window and retry the save or export a backup before closing it.
+4. **Change password** asks for the current password and re-encrypts the device record. Old backups still require their original passwords. Keep a fresh encrypted backup outside the app before clearing site data or uninstalling.
+
+The app uses Web Crypto with AES-256-GCM, a fresh random 96-bit IV per save and PBKDF2-SHA-256 with 600,000 iterations and a random 16-byte salt per password setup. The key stays in memory while unlocked. Protection applies to saved app data. An unlocked session, a paired phone and your chosen model provider can still access the data you share. Device preferences, provider credentials, previously exported files, copied summaries and portable templates are separate. Use a trusted device and protect older unencrypted backups.
+
 ### Templates, summaries and private backups
 
 - Open **Decision templates** from the title menu. A saved template creates a fresh decision using the current workspace’s baseline. Its portable JSON contains a version, a workspace type, registered control names and the selected planning tab when applicable. File import checks the allowed controls and workspace type before showing the preview. Template names, questions, transaction identifiers, notes, dates and amounts stay out of the portable file.
 - **Copy summary** previews a verdict and date. Include amounts only if you want to disclose the closing and lowest balances. The app copies text locally. It does not send it.
-- **Settings → Data and privacy → Backup and restore** downloads all workspaces, including private transactions, source references, saved scenarios, local notes and templates, in a plain-text JSON file. Keep the file private. App preferences and provider credentials are excluded. Restore accepts a Daykeel or legacy What If backup up to 8 MiB, subject to browser storage capacity. It requires a separate confirmation and replaces all workspaces. Automatic rate refresh is switched off on restored accounts. Use session Undo before switching workspaces or reloading to reverse the replacement.
+- **Settings → Data and privacy → Backup and restore** downloads all workspaces, including private transactions, source references, saved scenarios, scorecards, local notes and templates. The JSON file is encrypted when the vault is on and plain text otherwise. Restore accepts up to 8 MiB of decoded backup data, subject to device storage capacity. Choose the file, unlock it with its original password if prompted, then review the contents before confirming replacement of all workspaces. The receiving device’s vault setting determines how the restored data is stored. Restoring clears local conversations and recurring review schedules and switches off automatic rate refresh. Session Undo can recover the previous workspaces before switching or reloading. It cannot recover cleared conversations or schedules.
 
 Notes and approvals are local. This build has no remote collaboration service, user permissions or hosted sharing links.
 
@@ -356,7 +373,7 @@ For ChatGPT sign-in, the installed Codex CLI must support `app-server --listen s
 
 In Personal, the model sees the typed question and any previous layout references. It receives no CSV data, merchant names, selected record IDs, rates or balances unless you include them in your prompt. The sample workspaces also send the purchase and invoice dates and the purchase lock. Text you type may contain private information. Ledger amounts, account data and drafts are not attached. Run this app only on your own machine. The dev and start commands bind to loopback. Keep the server private because it can use local CLI sessions and environment keys. It has no public authentication or per-user quotas.
 
-Workspaces, transaction details, source file names and line numbers, scenarios and pins persist in browser local storage in plain text. Use a private browser profile. The raw CSV file is discarded when you close the import dialog. Session Undo resets when you switch workspaces or reload. Decision history, approved versions, category rules, notes and templates persist separately. No payment is executed and no message is sent. Clearing site data removes the saved state.
+Workspaces, transaction details, source file names and line numbers, scenarios and pins persist in browser local storage. Use a private browser profile and enable the [encrypted vault](#encrypted-vault) to protect them at rest. The raw CSV file is discarded when you close the import dialog. Session Undo resets when you switch workspaces or reload. Decision history, approved versions, category rules, notes and templates persist across reloads. No payment is executed and no message is sent. Clearing site data removes the saved state.
 
 ## Calculation rules
 

@@ -29,7 +29,7 @@ Daykeel answers the next question with a control you can use. Ask for a split pa
 
 ## Try the late invoice
 
-[Open the interactive demo](https://daykeel.vercel.app/try/) or [download the sample ZIP](https://daykeel.vercel.app/downloads/v0.1.0/Daykeel-Try.zip), extract it and open **`daykeel-try.html`** in a browser. It works offline with fictional data. You don’t need an account, an API key or a bank connection.
+[Open the interactive demo](https://daykeel.vercel.app/try/) or [download the sample ZIP](https://daykeel.vercel.app/downloads/v0.1.1/Daykeel-Try.zip), extract it and open **`daykeel-try.html`** in a browser. It works offline with fictional data. You don’t need an account, an API key or a bank connection.
 
 | Try this | Watch what changes |
 | --- | --- |
@@ -88,7 +88,17 @@ Open [localhost](http://127.0.0.1:3000) and choose **Try the late invoice** or *
 
 For a generated layout, connect a model in **Settings → Providers**. In **Studio → Late payment**, ask *“Keep the camera date and show me an invoice split and a draft.”* Open **View layout** to inspect the result. [Provider setup and data sharing](GUIDE.md#layout-generation-and-data)
 
-> Keep the full server private. It can use your local CLI sign-ins and API keys. Workspace data lives in plain text in your browser profile. For a public demo, serve the [static sample](site/README.md) on its own.
+> Keep the full server private. It can use your local CLI sign-ins and API keys. For a public demo, serve the [static sample](site/README.md) on its own.
+
+## Follow up on a decision
+
+Open **Today → Decision scorecard**. Record why you chose a plan, what you expect and when to check back. Daykeel saves the forecast low, reserve and closing balance at that moment. When you review the decision, enter what happened and optionally the lowest balance you saw. The scorecard compares it with the original forecast, even if you changed the plan later. Only reviewed outcomes count toward your success rate.
+
+## Protect your workspaces
+
+Open **Settings → Data and privacy → Set up vault** to encrypt all workspaces, scorecards, conversations and review schedules on this device. Encryption is optional. Until you enable it, local workspace data and backups are plain text. An enabled vault locks after 15 minutes of inactivity and encrypts new workspace backups with your vault password.
+
+Keep your password safe. Daykeel cannot reset it. See [vault and backup instructions](GUIDE.md#encrypted-vault) before moving devices or changing passwords.
 
 ## Desktop and mobile
 

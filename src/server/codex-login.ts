@@ -92,7 +92,7 @@ export function chatGptLogin(request: Request) {
         id: 1,
         method: "initialize",
         params: {
-          clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.0" },
+          clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.1" },
         },
       });
     },

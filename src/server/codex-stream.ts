@@ -224,7 +224,7 @@ export async function streamCodexLayout(
         method: "initialize",
         id: 1,
         params: {
-          clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.0" },
+          clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.1" },
         },
       });
     });

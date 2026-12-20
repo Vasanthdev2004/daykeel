@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { chatPrefix as prefix, privateStorage } from "./vault-storage";
 import {
   agentInput,
   agentLimit,
@@ -65,11 +66,10 @@ const turn = z.strictObject({
 });
 export type AgentTurn = z.infer<typeof turn>;
 const transcript = z.array(turn).max(24);
-const prefix = "daykeel.chat.v1.";
 
 // Conversations are local snapshots. A stored action is never an approval capability.
 export function loadChat(scope: string): AgentTurn[] {
-  const raw = localStorage.getItem(prefix + scope);
+  const raw = privateStorage.getItem(prefix + scope);
   if (!raw) return [];
   return transcript.parse(JSON.parse(raw)).map((item) => {
     // Older snapshots kept the date alone. Recover the explicit unit so
@@ -84,15 +84,15 @@ export function loadChat(scope: string): AgentTurn[] {
   });
 }
 export function saveChat(scope: string, turns: AgentTurn[]) {
-  if (!turns.length) return localStorage.removeItem(prefix + scope);
-  localStorage.setItem(
+  if (!turns.length) return privateStorage.removeItem(prefix + scope);
+  privateStorage.setItem(
     prefix + scope,
     JSON.stringify(transcript.parse(turns.slice(-24))),
   );
 }
 export function clearChats(scope = "") {
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith(prefix + scope)) localStorage.removeItem(key);
+  for (const key of privateStorage.keys()) {
+    if (key.startsWith(prefix + scope)) privateStorage.removeItem(key);
   }
 }
 

@@ -12,9 +12,9 @@ const { isIPv4 } = require("node:net");
 const { once } = require("node:events");
 
 const LIMIT = 12 * 1024 * 1024;
-// Keep in sync with src/lib/companion.ts. Older phones would drop named
-// workspaces on the next whole-store write, even for an unrelated edit.
-const pairingProtocol = 4;
+// Keep in sync with src/lib/companion.ts. Older phones would drop scorecards
+// or named workspaces on a whole-store write, even for an unrelated edit.
+const pairingProtocol = 5;
 const DAY = 24 * 60 * 60 * 1000;
 const secret = () => randomBytes(32).toString("hex");
 

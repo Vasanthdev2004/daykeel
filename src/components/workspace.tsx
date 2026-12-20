@@ -69,6 +69,8 @@ import {
   Smartphone,
   CalendarDays,
   CalendarRange,
+  ClipboardCheck,
+  LockKeyhole,
 } from "lucide-react";
 import {
   CommandPalette,
@@ -88,6 +90,9 @@ import { ActionButton } from "@/shell/components/ui/action-button";
 import { closeOpenPopups } from "@/shell/components/ui/open-popups";
 import { TooltipProvider } from "@/shell/components/ui/tooltip";
 import { LibraryDialog } from "./library";
+import { Scorecard } from "./scorecard";
+import { useVault } from "./vault";
+import { flushVault, hasVault, stageVaultLedger } from "@/lib/vault-storage";
 import { HistoryDialog } from "./history";
 import { trackEdit, hasAccountAmounts } from "../lib/history";
 import { Settings } from "./settings";
@@ -211,6 +216,7 @@ function WorkspaceView({
   saving?: boolean;
 }) {
   const [providerState, setProviders] = useState(initialProviders);
+  const vault = useVault();
   const modelLabel = useActiveModelLabel(providerState);
   const [sharing, setSharing] = useState(false);
   const devices =
@@ -266,6 +272,7 @@ function WorkspaceView({
   const calendar = home === "calendar";
   const [panel, setPanel] = useState<
     | "history"
+    | "scorecard"
     | "templates"
     | "backup"
     | "dashboard"
@@ -278,6 +285,10 @@ function WorkspaceView({
     cancel();
     setHistoryInitial(initial);
     setPanel("history");
+  }
+  function openScorecard() {
+    cancel();
+    setPanel("scorecard");
   }
   function openLibrary(type: "templates" | "backup") {
     cancel();
@@ -305,7 +316,7 @@ function WorkspaceView({
     restore,
   } = usePreferences(ready, notify);
   const [settings, openSettings] = useState<
-    false | "General" | "Providers" | "Devices"
+    false | "General" | "Providers" | "Devices" | "Data and privacy"
   >(false);
   const [generation, setGeneration] = useState<{
     received: boolean;
@@ -548,12 +559,27 @@ function WorkspaceView({
         remote.edit(store);
         return;
       }
+      let active = true;
       try {
         save(store);
-        window.whatIfDesktop?.publish({
-          store: serializeStore(store),
-          selection: providerState.active,
-        });
+        const publish = () => {
+          if (active)
+            window.whatIfDesktop?.publish({
+              store: serializeStore(store),
+              selection: providerState.active,
+            });
+        };
+        if (hasVault())
+          void flushVault().then(
+            () => {
+              if (hasVault()) publish();
+            },
+            () => void window.whatIfDesktop?.stop(),
+          );
+        else publish();
+        return () => {
+          active = false;
+        };
       } catch {
         void window.whatIfDesktop?.stop();
         queueMicrotask(() => setFailed(true));
@@ -561,7 +587,7 @@ function WorkspaceView({
     }
   }, [store, ready, failed, remote, providerState.active]);
   const receiveWrite = useEffectEvent(
-    ({ id, before, store: raw }: HostWrite) => {
+    async ({ id, before, store: raw }: HostWrite) => {
       const host = window.whatIfDesktop;
       if (!host) return;
       if (
@@ -582,7 +608,8 @@ function WorkspaceView({
       let next: Store;
       try {
         next = parseStore(raw);
-        save(next);
+        if (hasVault()) await stageVaultLedger(serializeStore(next), false);
+        else save(next);
       } catch {
         host.resolveWrite(id, false);
         return;
@@ -1171,6 +1198,18 @@ function WorkspaceView({
       icon: CalendarRange,
       run: openCalendar,
     },
+    {
+      id: "scorecard",
+      label: "Decision scorecard",
+      icon: ClipboardCheck,
+      run: openScorecard,
+    },
+    {
+      id: "vault",
+      label: vault.enabled ? "Lock vault" : "Encrypted vault",
+      icon: LockKeyhole,
+      run: vault.enabled ? vault.lock : () => openSettings("Data and privacy"),
+    },
     ...todayTools.map((tool) => ({
       ...tool,
       group: "Planning tools",
@@ -1472,6 +1511,7 @@ function WorkspaceView({
               onToday={openToday}
               calendar={calendar && !chat.active}
               onCalendar={openCalendar}
+              onScorecard={openScorecard}
               layoutStatus={
                 remote
                   ? "Desktop linked"
@@ -1539,6 +1579,9 @@ function WorkspaceView({
                     <History />
                     Decision history
                   </MenuItem>
+                  <MenuItem onClick={openScorecard}>
+                    <ClipboardCheck /> Decision scorecard
+                  </MenuItem>
                   <MenuItem onClick={() => openHistory("approve")}>
                     <ShieldCheck />
                     {t.origin ? "Adopt scenario" : "Approve plan"}
@@ -1550,6 +1593,11 @@ function WorkspaceView({
                   <MenuItem onClick={() => setPalette(true)}>
                     <Search /> All commands
                   </MenuItem>
+                  {vault.enabled && (
+                    <MenuItem onClick={vault.lock}>
+                      <LockKeyhole /> Lock vault
+                    </MenuItem>
+                  )}
                   {compact && !!history.length && (
                     <MenuItem onClick={() => openSettings("General")}>
                       <SettingsIcon /> Settings
@@ -1730,6 +1778,7 @@ function WorkspaceView({
                       ask={askFromToday}
                       openPlan={openPlanView}
                       openCalendar={openCalendar}
+                      openScorecard={openScorecard}
                     />
                   ) : calendar && !preview ? (
                     <CashCalendar openPlan={openPlanView} tryCopy={tryInCopy} />
@@ -1926,6 +1975,7 @@ function WorkspaceView({
           <Settings
             key={settings}
             state={providerState}
+            storageFailed={failed}
             initialCategory={settings === "General" ? undefined : settings}
             onProviders={changeProvider}
             onClose={() => openSettings(false)}
@@ -1960,34 +2010,50 @@ function WorkspaceView({
           <LibraryDialog
             mode={panel}
             onClose={() => setPanel(null)}
-            onCommit={(next, replace) => {
-              if (replace) {
-                if (remote) {
-                  notify("Restore a backup on the desktop.");
-                  return false;
-                }
-                // localStorage replaces one key atomically. Preserve the open book if it fails.
-                try {
-                  save(next);
-                } catch {
-                  return false;
-                }
-                setFailed(false);
-                try {
-                  clearChats();
-                  clearAgentReviews();
-                } catch {
-                  notify(
-                    "Couldn’t clear saved conversations and review schedules.",
-                  );
-                }
+            onRestore={async (next) => {
+              if (remote) {
+                notify("Restore a backup on the desktop.");
+                return false;
               }
-              const ok = commitStore(next, true, !!replace);
-              if (ok && (replace || next[store.current].active !== w.active)) {
-                if (!replace) setHome(null);
+              try {
+                if (hasVault())
+                  await stageVaultLedger(serializeStore(next), true);
+                else save(next);
+              } catch {
+                return false;
+              }
+              setFailed(false);
+              try {
+                clearChats();
+                clearAgentReviews();
+              } catch {
+                notify(
+                  "Couldn’t clear saved conversations and review schedules.",
+                );
+              }
+              const ok = commitStore(next, true, true);
+              if (ok) dismiss();
+              return ok;
+            }}
+            onCommit={(next) => {
+              const ok = commitStore(next);
+              if (ok && next[store.current].active !== w.active) {
+                setHome(null);
                 dismiss();
               }
               return ok;
+            }}
+          />
+        )}
+        {panel === "scorecard" && (
+          <Scorecard
+            workspace={w}
+            onUpdate={(next) => commit(next)}
+            onClose={() => setPanel(null)}
+            onSelect={(id) => {
+              setPanel(null);
+              const decision = w.tools.find((item) => item.id === id);
+              if (decision) select(decision);
             }}
           />
         )}

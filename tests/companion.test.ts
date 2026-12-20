@@ -65,7 +65,7 @@ function fixture(
   seed = initial(),
   grant: Awaited<ReturnType<LinkPlugin["request"]>> = {
     status: 200,
-    text: JSON.stringify({ token: sessionToken, protocol: 4 }),
+    text: JSON.stringify({ token: sessionToken, protocol: 5 }),
   },
 ) {
   const calls: Call[] = [];
@@ -143,7 +143,7 @@ test("an invitation alone makes no request and a paired prompt uses the desktop 
     keys: {},
   });
   expect(host.calls[0].token).toBe("2".repeat(64));
-  expect(JSON.parse(host.calls[0].body).protocol).toBe(4);
+  expect(JSON.parse(host.calls[0].body).protocol).toBe(5);
   expect(host.calls[1].token).toBe(sessionToken);
   const decision = session.current.store.Studio.tools[0];
   const result = await generate(
@@ -245,6 +245,7 @@ test("a legacy desktop cannot sync or receive an edit, even if it grants a token
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 1 }) },
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 2 }) },
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 3 }) },
+    { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 4 }) },
   ]) {
     const host = fixture(initial(), grant);
     await connectPhone(parseInvitation(invitation)!);

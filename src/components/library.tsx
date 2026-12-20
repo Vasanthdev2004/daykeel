@@ -12,6 +12,7 @@ import {
   Trash2,
   BookmarkPlus,
   ArrowUpRight,
+  LockKeyhole,
 } from "lucide-react";
 import {
   Dialog,
@@ -25,8 +26,15 @@ import { ActionButton } from "@/shell/components/ui/action-button";
 import { Input } from "@/shell/components/ui/input";
 import { Label } from "@/shell/components/ui/label";
 import { Switch } from "@/shell/components/ui/switch";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/shell/components/ui/alert";
 import { SettingsGroup } from "@/shell/components/settings/SettingsGroup";
 import { useWork } from "./context";
+import { useVault } from "./vault";
+import { isVault, openVault, vaultAvailable } from "@/lib/vault-crypto";
 import {
   parseTemplate,
   templateText,
@@ -45,13 +53,16 @@ import { allWorkspaceAccounts } from "../lib/workspaces";
 import { deviceShare } from "@/lib/transport";
 import { type Store } from "../lib/tools";
 
-function download(text: string, file: string) {
+function download(
+  text: string,
+  file: string,
+  report: (message: string) => void = (message) => window.alert(message),
+) {
   const native = deviceShare(file, text);
   if (native) {
-    void native.catch(() =>
-      window.alert("The export was cancelled or could not be shared."),
+    return native.catch(() =>
+      report("The export was cancelled or could not be shared."),
     );
-    return;
   }
   const url = URL.createObjectURL(
     new Blob([text], { type: "application/json" }),
@@ -65,6 +76,7 @@ function download(text: string, file: string) {
 
 type Props = {
   onCommit: (store: Store, replace?: boolean) => boolean;
+  onRestore?: (store: Store) => Promise<boolean>;
   onClose: () => void;
 };
 export function LibraryDialog({
@@ -102,11 +114,13 @@ function JsonFilePicker({
   id,
   label,
   reading,
+  disabled = reading,
   onFile,
 }: {
   id: string;
   label: string;
   reading: boolean;
+  disabled?: boolean;
   onFile: (file: File) => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -119,7 +133,7 @@ function JsonFilePicker({
       }
       onDragOver={(event) => {
         event.preventDefault();
-        if (reading || !event.dataTransfer.types.includes("Files")) return;
+        if (disabled || !event.dataTransfer.types.includes("Files")) return;
         event.dataTransfer.dropEffect = "copy";
         setOver(true);
       }}
@@ -135,7 +149,7 @@ function JsonFilePicker({
         event.preventDefault();
         setOver(false);
         const file = event.dataTransfer.files[0];
-        if (file && !reading) void onFile(file);
+        if (file && !disabled) void onFile(file);
       }}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -163,11 +177,11 @@ function JsonFilePicker({
         ref={input}
         type="file"
         accept=".json,application/json"
-        disabled={reading}
+        disabled={disabled}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) void onFile(file);
+          if (file && !disabled) void onFile(file);
         }}
       />
       <Button
@@ -175,7 +189,7 @@ function JsonFilePicker({
         size="sm"
         variant="outline"
         aria-describedby={id + "-hint"}
-        disabled={reading}
+        disabled={disabled}
         onClick={() => input.current?.click()}
       >
         {reading ? (
@@ -189,30 +203,167 @@ function JsonFilePicker({
   );
 }
 
-function Backup({ onCommit, onClose }: Props) {
+const encryptedBackup = "daykeel-encrypted-backup";
+// Base64 expands the encrypted payload. Allow room for the tag, header and
+// JSON wrapper, then enforce the original limit on the decoded UTF-8 bytes.
+const maxEncryptedBytes = Math.ceil(maxBackupBytes / 3) * 4 + 4096;
+const invalidBackup =
+  "Choose a valid Daykeel backup with up to 8 MB of workspace data. No data was changed.";
+
+function Backup({ onCommit, onRestore, onClose }: Props) {
   const { book } = useWork();
+  const { enabled, encryptBackup } = useVault();
+  const password = useRef<HTMLInputElement>(null);
+  const [envelope, setEnvelope] = useState("");
   const [candidate, setCandidate] = useState<Store | null>(null);
   const [error, setError] = useState("");
-  const [reading, setReading] = useState(false);
+  const [busy, setBusy] = useState<
+    "export" | "read" | "unlock" | "restore" | null
+  >(null);
   const list = candidate ? allWorkspaceAccounts(candidate) : [];
+
+  function reset() {
+    if (password.current) password.current.value = "";
+    setError("");
+    setCandidate(null);
+    setEnvelope("");
+  }
+
+  async function exportBackup() {
+    if (busy) return;
+    setError("");
+    setBusy("export");
+    try {
+      const plain = backupText(book);
+      if (new Blob([plain]).size > maxBackupBytes) {
+        setError(
+          "This backup exceeds the 8 MB workspace limit. No file was created.",
+        );
+        return;
+      }
+      if (enabled) {
+        const data = await encryptBackup(plain);
+        if (!isVault(data)) throw Error();
+        await download(
+          JSON.stringify({ format: encryptedBackup, version: 1, data }),
+          "daykeel-encrypted-backup.json",
+          setError,
+        );
+      } else {
+        await download(plain, "daykeel-backup.json", setError);
+      }
+    } catch {
+      setError("Couldn’t export your backup. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function review(plain: string) {
+    const next = new Blob([plain]).size <= maxBackupBytes && readBackup(plain);
+    if (!next) {
+      setEnvelope("");
+      setError(invalidBackup);
+      return;
+    }
+    setCandidate(next);
+  }
+
+  async function choose(file: File) {
+    if (busy) return;
+    reset();
+    setBusy("read");
+    try {
+      if (file.size > maxEncryptedBytes) throw Error();
+      const raw = await file.text();
+      // Only accept the portable backup format, never a local vault snapshot.
+      const fileData = JSON.parse(raw);
+      if (fileData?.format === encryptedBackup) {
+        if (
+          fileData.version !== 1 ||
+          typeof fileData.data !== "string" ||
+          !isVault(fileData.data)
+        )
+          throw Error();
+        if (!vaultAvailable()) {
+          setError(
+            "This browser can’t unlock backups here. Open Daykeel on localhost or HTTPS.",
+          );
+          return;
+        }
+        setEnvelope(fileData.data);
+      } else {
+        if (file.size > maxBackupBytes) throw Error();
+        review(raw);
+      }
+    } catch {
+      setError(invalidBackup);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function unlock() {
+    const field = password.current;
+    if (busy || !field?.value) return;
+    const secret = field.value;
+    field.value = "";
+    setBusy("unlock");
+    setError("");
+    try {
+      const { plaintext } = await openVault(envelope, secret);
+      review(plaintext);
+    } catch {
+      setError(
+        "Couldn’t unlock this backup. Check the password or file and try again.",
+      );
+      field.focus();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restore() {
+    if (busy || !candidate) return;
+    setBusy("restore");
+    setError("");
+    try {
+      const restored = onRestore
+        ? await onRestore(candidate)
+        : onCommit(candidate, true);
+      if (!restored) throw Error();
+      onClose();
+    } catch {
+      setError("Couldn’t restore the backup. Your existing data is unchanged.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <>
       <SettingsGroup>
         <div className="space-y-1 px-3 py-2.5">
-          <h3 className="font-medium">Keep your backup private</h3>
+          <h3 className="font-medium">
+            {enabled ? "Encrypted backup" : "Keep your backup private"}
+          </h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The JSON file includes all workspaces, accounts, statements,
-            decisions, templates and notes in plain text. It excludes provider
-            credentials and device preferences.
+            {enabled
+              ? "Keep your current vault password. You’ll need it to open this backup, even if you change your password later."
+              : "This JSON file stores your data in plain text."}{" "}
+            It includes all workspaces, accounts, statements, decisions,
+            templates and notes. It excludes provider credentials and device
+            preferences.
           </p>
         </div>
         <div className="flex justify-end px-3 py-2.5">
           <Button
             variant={candidate ? "outline" : "default"}
             size="sm"
-            onClick={() => download(backupText(book), "daykeel-backup.json")}
+            onClick={exportBackup}
+            disabled={!!busy}
           >
-            <Download />
+            {enabled ? <LockKeyhole /> : <Download />}
             Export workspace backup
           </Button>
         </div>
@@ -221,25 +372,50 @@ function Backup({ onCommit, onClose }: Props) {
         <JsonFilePicker
           id="backup-file"
           label="Restore from a backup"
-          reading={reading}
-          onFile={async (file) => {
-            setCandidate(null);
-            setError("");
-            setReading(true);
-            try {
-              if (file.size > maxBackupBytes) throw Error();
-              const next = readBackup(await file.text());
-              if (!next) throw Error();
-              setCandidate(next);
-            } catch {
-              setError(
-                "Choose a valid Daykeel backup under 8 MB. No data was changed.",
-              );
-            } finally {
-              setReading(false);
-            }
-          }}
+          reading={busy === "read"}
+          disabled={!!busy}
+          onFile={choose}
         />
+        {envelope && !candidate && (
+          <form
+            className="grid gap-2 pt-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void unlock();
+            }}
+          >
+            <Label htmlFor="backup-password">Backup password</Label>
+            <p id="backup-hint" className="text-xs text-muted-foreground">
+              Enter the vault password you used when you exported this file.
+              You’ll review the workspaces before restoring.
+            </p>
+            <Input
+              nativeInput
+              autoFocus
+              id="backup-password"
+              ref={password}
+              type="password"
+              autoComplete="off"
+              aria-describedby="backup-hint"
+              required
+              readOnly={!!busy}
+            />
+            <div className="flex flex-wrap justify-end gap-2 max-sm:*:grow">
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={reset}
+                disabled={!!busy}
+              >
+                Cancel
+              </Button>
+              <Button size="sm" type="submit" disabled={!!busy}>
+                {busy === "unlock" ? "Unlocking…" : "Unlock backup"}
+              </Button>
+            </div>
+          </form>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive-foreground">
             {error}
@@ -252,6 +428,15 @@ function Backup({ onCommit, onClose }: Props) {
             <h3 className="font-medium">
               Replace all workspaces on this device?
             </h3>
+            {envelope && !enabled && (
+              <Alert variant="warning" size="compact" role="alert">
+                <AlertTitle>Vault is off</AlertTitle>
+                <AlertDescription>
+                  This device will store your restored workspaces in plain text.
+                  Cancel and turn on the vault first to keep them encrypted.
+                </AlertDescription>
+              </Alert>
+            )}
             <p>
               {3 + (candidate.otherWorkspaces?.length ?? 0)} workspaces ·{" "}
               {list.length} account{list.length === 1 ? "" : "s"} ·{" "}
@@ -264,6 +449,8 @@ function Backup({ onCommit, onClose }: Props) {
               decisions
             </p>
             <p className="text-xs text-muted-foreground">
+              {enabled &&
+                "Your current vault password will protect the restored workspaces. "}
               This replaces the ledger and reconciliation history too. Automatic
               rate updates will be off. You can undo the restore during this
               session.
@@ -273,25 +460,18 @@ function Backup({ onCommit, onClose }: Props) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setError("");
-                setCandidate(null);
-              }}
+              onClick={reset}
+              disabled={!!busy}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
               size="sm"
-              onClick={() => {
-                if (onCommit(candidate, true)) onClose();
-                else
-                  setError(
-                    "Couldn’t restore the backup. Your existing data is unchanged.",
-                  );
-              }}
+              disabled={!!busy}
+              onClick={restore}
             >
-              Restore all workspaces
+              {busy === "restore" ? "Restoring…" : "Restore all workspaces"}
             </Button>
           </div>
         </SettingsGroup>

@@ -231,7 +231,7 @@ export async function codexTranscribe(
         }
       });
       call("initialize", {
-        clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.0" },
+        clientInfo: { name: "what_if", title: "Daykeel", version: "0.1.1" },
       });
     });
   } finally {

@@ -18,6 +18,7 @@ import { Label } from "@/shell/components/ui/label";
 import { useWork } from "./context";
 import { CurrencyPicker } from "./currency-picker";
 import { Kpis } from "@/visuals/charts/Kpis";
+import { privateStorage, reportPrefix } from "@/lib/vault-storage";
 
 type Quote = {
   currency: string;
@@ -28,7 +29,7 @@ const positive = (rate: string) => !!decimal(rate)?.n;
 
 function loadQuote(key: string, account: string): Quote {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = privateStorage.getItem(key);
     const saved = raw && JSON.parse(raw);
     if (
       typeof saved?.currency === "string" &&
@@ -76,7 +77,7 @@ export function PersonalReport() {
 function Report({ account }: { account: string }) {
   const { f, baseline, notify, fx } = useWork();
   const id = useId();
-  const key = "what-if.personal-report.v1." + account;
+  const key = reportPrefix + account;
   const [{ currency, rate, reference }, setQuote] = useState(() =>
     loadQuote(key, account),
   );
@@ -97,9 +98,9 @@ function Report({ account }: { account: string }) {
     setQuote(next);
     const input = next.rate.trim();
     try {
-      if (next.currency === account) localStorage.removeItem(key);
+      if (next.currency === account) privateStorage.removeItem(key);
       else
-        localStorage.setItem(
+        privateStorage.setItem(
           key,
           JSON.stringify({
             currency: next.currency,

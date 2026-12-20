@@ -12,7 +12,7 @@ import { entries, original } from "./scenarios";
 import type { Store } from "./tools";
 import { dateSchema, dayNumber, isoDay } from "./transactions";
 
-const key = "daykeel.agent-reviews.v1";
+import { privateStorage, reviewsKey as key } from "./vault-storage";
 export const reviewsCleared = "daykeel:reviews-cleared";
 export const topics = ["cashflow", "subscriptions", "audit"] as const;
 export const frequencies = ["daily", "weekly", "monthly"] as const;
@@ -173,7 +173,7 @@ export function runReviews(
 }
 
 export function loadReviews(): ReviewSchedule[] {
-  const raw = localStorage.getItem(key);
+  const raw = privateStorage.getItem(key);
   if (!raw) return [];
   return z.array(scheduleSchema).parse(JSON.parse(raw));
 }
@@ -182,16 +182,16 @@ export function loadReviews(): ReviewSchedule[] {
 // labels and dates, and must never be persisted alongside its schedule.
 export function saveReviews(rules: ReviewSchedule[]) {
   if (rules.length)
-    localStorage.setItem(
+    privateStorage.setItem(
       key,
       JSON.stringify(z.array(scheduleSchema).parse(rules)),
     );
-  else localStorage.removeItem(key);
+  else privateStorage.removeItem(key);
 }
 
 export function clearAgentReviews(scope?: string) {
   if (scope) saveReviews(loadReviews().filter((row) => row.scope !== scope));
-  else localStorage.removeItem(key);
+  else privateStorage.removeItem(key);
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(reviewsCleared));
 }

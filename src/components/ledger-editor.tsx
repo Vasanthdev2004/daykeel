@@ -13,6 +13,8 @@ import {
   EmptyTitle,
 } from "@/shell/components/ui/empty";
 import WorkspaceApp from "./workspace";
+import { VaultGate } from "./vault";
+import { flushVault, forgetVault } from "@/lib/vault-storage";
 
 // The online app and the offline launcher replace the same localStorage record.
 // Mount the workspace only after acquiring the lock, before even its first load.
@@ -38,7 +40,13 @@ export default function LedgerEditor({
     function hide() {
       // A cached page must never resume a mounted editor after giving up its lock.
       flushSync(() => setStatus("opening"));
-      stop();
+      active = false;
+      void flushVault()
+        .catch(() => {})
+        .finally(() => {
+          forgetVault();
+          stop();
+        });
     }
     function restore(event: PageTransitionEvent) {
       if (event.persisted) window.location.reload();
@@ -77,7 +85,11 @@ export default function LedgerEditor({
   }, [mobile]);
 
   if (mobile || status === "editing")
-    return <WorkspaceApp initialProviders={initialProviders} />;
+    return (
+      <VaultGate>
+        <WorkspaceApp initialProviders={initialProviders} />
+      </VaultGate>
+    );
   if (status === "opening") return null;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background">
