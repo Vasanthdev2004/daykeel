@@ -6,6 +6,34 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("h1")).toContainText("camera");
 });
 
+test("tablet sidebar stays clear of the status bar and home indicator", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1032, height: 1376 });
+  const sidebar = page.locator('[data-slot="sidebar-inner"]');
+  const brand = sidebar.getByText("Daykeel", { exact: true });
+  const toggle = page.locator('[data-slot="sidebar-trigger"]');
+  const footer = sidebar.locator('[data-slot="sidebar-footer"]');
+  for (const control of [brand, toggle, footer])
+    await expect(control).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--safe-area-inset-top", "32px");
+    document.documentElement.style.setProperty(
+      "--safe-area-inset-bottom",
+      "20px",
+    );
+  });
+  const logo = (await brand.boundingBox())!;
+  const button = (await toggle.boundingBox())!;
+  const bottom = (await footer.boundingBox())!;
+  expect(logo.y).toBeGreaterThanOrEqual(32);
+  expect(button.y).toBeGreaterThanOrEqual(32);
+  expect(
+    Math.abs(logo.y + logo.height / 2 - button.y - button.height / 2),
+  ).toBeLessThan(2);
+  expect(bottom.y + bottom.height).toBeLessThanOrEqual(1376 - 20);
+});
+
 test("sidebar row shows its preview and swaps the date for pin and menu actions", async ({
   page,
 }) => {

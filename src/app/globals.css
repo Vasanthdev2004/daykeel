@@ -24,7 +24,7 @@
   min-height: 2rem;
   min-width: 2rem;
 }
-/* The outer workspace owns the safe-area padding, including under the tabs. */
+/* The workspace pads the tabs. The fixed tablet sidebar has its own insets. */
 @media (max-width: 767px) {
   [data-work-actions] button {
     min-width: 44px;

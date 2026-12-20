@@ -53,7 +53,8 @@ jobs:
             xcrun simctl install "$device" "$app"
             launch=$(xcrun simctl launch "$device" app.whatif.studio)
             echo "$model $launch"
-            sleep 10
+            # Allow first-boot system banners to clear before capturing the UI.
+            sleep 20
             xcrun simctl io "$device" screenshot "build/$model.png"
             kill -0 "${launch##* }"
             xcrun simctl shutdown "$device"
