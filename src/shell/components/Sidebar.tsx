@@ -9,6 +9,8 @@ import {
   ChevronRight,
   ChevronsUpDown,
   FolderOpen,
+  FolderPlus,
+  Pencil,
   Pin,
   Plus,
   RotateCcw,
@@ -36,14 +38,24 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { CommandPalette, type WorkspaceCommand } from "./CommandPalette";
 import { Button } from "./ui/button";
-import { ChoiceMenu } from "./ui/choices";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuSeparator,
+} from "./ui/menu";
 import { ActionButton } from "./ui/action-button";
 import {
   SidebarDecisionRow,
   type DecisionAction,
 } from "./sidebar/SidebarDecisionRow";
 import type { Decision, Workspace } from "@/lib/tools";
-import type { Space } from "@/lib/ledger";
 
 function SidebarChromeHeader() {
   return (
@@ -66,56 +78,129 @@ function SidebarChromeHeader() {
   );
 }
 
+export type WorkspaceNavigation = {
+  active: string;
+  name: string;
+  items: { value: string; label: string }[];
+  onChange: (id: string) => void;
+  onCreate: () => void;
+  onRename?: () => void;
+};
+
 export function WorkspaceMenu({
-  space,
-  onChange,
+  navigation,
   placement,
+  onSelect,
 }: {
-  space: Space;
-  onChange: (space: Space) => void;
+  navigation: WorkspaceNavigation;
   placement: "header" | "decisions" | "sidebar";
+  onSelect?: () => void;
 }) {
+  const { active, name, items, onChange, onCreate, onRename } = navigation;
+  const example = (id: string) => id === "Studio" || id === "Household";
+  function group(samples: boolean) {
+    return (
+      <MenuGroup>
+        <MenuGroupLabel>
+          {samples ? "Samples" : "Your workspaces"}
+        </MenuGroupLabel>
+        {items
+          .filter(({ value }) => example(value) === samples)
+          .map(({ value, label }) => (
+            <MenuRadioItem
+              key={value}
+              value={value}
+              closeOnClick
+              className="min-h-11 sm:min-h-8"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                {samples ? (
+                  <FolderOpen className="text-muted-foreground" />
+                ) : (
+                  <Wallet className="text-muted-foreground" />
+                )}
+                <span className="min-w-0 flex-1 wrap-anywhere" title={label}>
+                  {label}
+                </span>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          ))}
+      </MenuGroup>
+    );
+  }
   return (
-    <ChoiceMenu<Space>
-      value={space}
-      items={[
-        { label: "Studio", value: "Studio" },
-        { label: "Household", value: "Household" },
-        { label: "Personal", value: "Personal" },
-      ]}
-      onChange={(next) => {
-        if (next !== space) onChange(next);
-      }}
-      trigger={
-        placement !== "sidebar" ? (
-          <Button
-            variant={placement === "decisions" ? "ghost" : "ghost-muted"}
-            size="sm"
-            aria-label={space + " Workspace"}
-            className={
-              placement === "decisions"
-                ? "h-11 min-w-0 gap-1 px-1 text-lg font-semibold sm:h-11 sm:text-lg"
-                : "h-11 min-w-0 gap-1 px-1 sm:h-11"
+    <Menu>
+      <MenuTrigger
+        render={
+          placement !== "sidebar" ? (
+            <Button
+              variant={placement === "decisions" ? "ghost" : "ghost-muted"}
+              size="sm"
+              aria-label={name + " Workspace"}
+              title={name}
+              className={
+                placement === "decisions"
+                  ? "h-11 min-w-0 shrink gap-1 px-1 text-lg font-semibold sm:h-11 sm:text-lg"
+                  : "h-11 min-w-0 shrink gap-1 px-1 sm:h-11"
+              }
+            >
+              <span className="truncate">{name}</span>
+              <ChevronDown className="size-4" />
+            </Button>
+          ) : (
+            <SidebarMenuButton
+              variant="outline"
+              title={name}
+              className="my-1 shrink-0 font-medium text-sidebar-foreground"
+            >
+              {example(active) ? <FolderOpen /> : <Wallet />}
+              <span className="min-w-0 truncate">{name}</span>{" "}
+              <span className="ms-auto shrink-0 text-xs font-normal text-muted-foreground">
+                Workspace
+              </span>
+              <ChevronsUpDown className="size-3.5" />
+            </SidebarMenuButton>
+          )
+        }
+      />
+      <MenuPopup align="start" className="w-64">
+        <MenuRadioGroup
+          value={active}
+          onValueChange={(id: string) => {
+            if (id !== active) {
+              onSelect?.();
+              onChange(id);
             }
+          }}
+        >
+          {group(false)}
+          <MenuSeparator />
+          {group(true)}
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem
+          className="min-h-11 sm:min-h-8"
+          onClick={() => {
+            onSelect?.();
+            onCreate();
+          }}
+        >
+          <FolderPlus /> New workspace
+        </MenuItem>
+        {onRename && (
+          <MenuItem
+            className="min-h-11 sm:min-h-8"
+            onClick={() => {
+              onSelect?.();
+              onRename();
+            }}
           >
-            <span className="truncate">{space}</span>
-            <ChevronDown className="size-4" />
-          </Button>
-        ) : (
-          <SidebarMenuButton
-            variant="outline"
-            className="my-1 shrink-0 font-medium text-sidebar-foreground"
-          >
-            {space === "Personal" ? <Wallet /> : <FolderOpen />}
-            {space}
-            <span className="ms-auto text-xs font-normal text-muted-foreground">
-              Workspace
-            </span>
-            <ChevronsUpDown className="size-3.5" />
-          </SidebarMenuButton>
-        )
-      }
-    />
+            <Pencil /> Rename workspace
+          </MenuItem>
+        )}
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -134,7 +219,7 @@ export function ThreadSidebar({
   onAccounts,
   onPin,
   onDecisionAction,
-  onChange,
+  navigation,
   onNew,
   decisionCommands,
   onReset,
@@ -154,7 +239,7 @@ export function ThreadSidebar({
   onSelect: (d: Decision) => void;
   onPin: (d: Decision) => void;
   onDecisionAction?: (action: DecisionAction, decision: Decision) => void;
-  onChange: (space: Space) => void;
+  navigation: WorkspaceNavigation;
   onNew: () => void;
   decisionCommands: WorkspaceCommand[];
   onReset: () => void;
@@ -166,6 +251,11 @@ export function ThreadSidebar({
   const pinned = w.tools.filter((t) => t.pinned);
   const decisions = w.tools.filter((t) => !t.pinned);
   const close = () => setOpenMobile(false);
+  const resetLabel = navigation.onRename
+    ? "Reset account in " + navigation.name
+    : w.ledger.space === "Personal"
+      ? "Reset personal ledger"
+      : "Reset sample data";
   function row(thread: Decision) {
     return (
       <SidebarDecisionRow
@@ -194,10 +284,9 @@ export function ThreadSidebar({
   const workspaceMenu = (
     <WorkspaceMenu
       placement={isMobile ? "decisions" : "sidebar"}
-      space={w.ledger.space}
-      onChange={(space) => {
+      navigation={navigation}
+      onSelect={() => {
         collapse(false);
-        onChange(space);
         close();
       }}
     />
@@ -209,7 +298,7 @@ export function ThreadSidebar({
           onClick={() => {
             close();
             if (w.ledger.space === "Personal") onManage("list");
-            else onChange("Personal");
+            else navigation.onChange("Personal");
           }}
         >
           <Wallet />
@@ -281,7 +370,7 @@ export function ThreadSidebar({
       {searching && (
         <CommandPalette
           commands={decisionCommands}
-          decisionSpace={w.ledger.space}
+          decisionSpace={navigation.name}
           onClose={() => setSearching(false)}
           onSelect={close}
         />
@@ -414,23 +503,19 @@ export function ThreadSidebar({
       </SidebarContent>
       <SidebarFooter className="gap-1! border-t border-sidebar-border">
         <SidebarMenuButton
-          title={
-            w.ledger.space === "Personal"
-              ? "Reset personal ledger"
-              : "Reset sample data"
-          }
-          aria-label={
-            w.ledger.space === "Personal"
-              ? "Reset personal ledger"
-              : "Reset sample data"
-          }
+          title={resetLabel}
+          aria-label={resetLabel}
           onClick={() => {
             close();
             onReset();
           }}
         >
           <Database />
-          {w.ledger.space === "Personal" ? "Personal ledger" : "Sample data"}
+          {w.ledger.space === "Personal"
+            ? navigation.onRename
+              ? "Reset account"
+              : "Personal ledger"
+            : "Sample data"}
           <RotateCcw className="ml-auto size-3.5!" />
         </SidebarMenuButton>
         <SidebarMenu className="flex-row flex-wrap items-center">

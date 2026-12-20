@@ -82,7 +82,7 @@ export function ChatHeader({
             ariaLabel="Decision breadcrumb"
             className="flex-1 overflow-clip [overflow-clip-margin:2px]"
           >
-            <WorkspaceBreadcrumbItem className="hidden! xl:flex!">
+            <WorkspaceBreadcrumbItem className="hidden! max-w-[40%] xl:flex!">
               <Button
                 variant="ghost-muted"
                 size="sm"
@@ -91,7 +91,9 @@ export function ChatHeader({
                 className="min-w-0 max-w-full px-1"
               >
                 <Folder className="size-3.5" />
-                <WorkspaceBreadcrumbText>{space}</WorkspaceBreadcrumbText>
+                <WorkspaceBreadcrumbText title={space}>
+                  {space}
+                </WorkspaceBreadcrumbText>
               </Button>
             </WorkspaceBreadcrumbItem>
             <WorkspaceBreadcrumbSeparator className="hidden! xl:flex!" />

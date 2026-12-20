@@ -9,6 +9,12 @@ import {
   type LinkPlugin,
 } from "../src/lib/companion";
 import { initial, parseStore, serializeStore } from "../src/lib/tools";
+import {
+  createWorkspace,
+  selectWorkspace,
+  workspaceId,
+  workspaceName,
+} from "../src/lib/workspaces";
 import { generate } from "../src/lib/generate";
 import { post } from "../src/lib/transport";
 import { layout } from "../src/lib/layout-language";
@@ -59,7 +65,7 @@ function fixture(
   seed = initial(),
   grant: Awaited<ReturnType<LinkPlugin["request"]>> = {
     status: 200,
-    text: JSON.stringify({ token: sessionToken, protocol: 3 }),
+    text: JSON.stringify({ token: sessionToken, protocol: 4 }),
   },
 ) {
   const calls: Call[] = [];
@@ -137,7 +143,7 @@ test("an invitation alone makes no request and a paired prompt uses the desktop 
     keys: {},
   });
   expect(host.calls[0].token).toBe("2".repeat(64));
-  expect(JSON.parse(host.calls[0].body).protocol).toBe(3);
+  expect(JSON.parse(host.calls[0].body).protocol).toBe(4);
   expect(host.calls[1].token).toBe(sessionToken);
   const decision = session.current.store.Studio.tools[0];
   const result = await generate(
@@ -200,12 +206,45 @@ test("invoice limits and basket items survive desktop sync and an unrelated phon
   expect(saved.Personal.tools[0].plan.basket).toEqual(basket);
 });
 
+test("switching workspaces from a phone preserves inactive account groups on desktop", async () => {
+  vi.useFakeTimers();
+  const home = createWorkspace(initial(), {
+    name: "Home",
+    currency: "INR",
+    opening: 140000n,
+    reserve: 10000n,
+  })!;
+  const work = createWorkspace(home, {
+    name: "Work",
+    currency: "EUR",
+    opening: 60000n,
+    reserve: 0n,
+  })!;
+  const host = fixture(work);
+  await connectPhone(parseInvitation(invitation)!);
+  const session = getPhone().session!;
+  session.subscribe(vi.fn());
+  expect(workspaceName(session.current.store)).toBe("Work");
+  session.edit(selectWorkspace(session.current.store, workspaceId(home)));
+  await vi.advanceTimersByTimeAsync(100);
+  const result = parseStore(JSON.stringify(host.book()));
+  expect(workspaceName(result)).toBe("Home");
+  expect(result.Personal.ledger).toEqual(home.Personal.ledger);
+  expect(selectWorkspace(result, workspaceId(work)).Personal.ledger).toEqual(
+    work.Personal.ledger,
+  );
+  expect(selectWorkspace(result, "Personal").Personal).toEqual(
+    initial().Personal,
+  );
+});
+
 test("a legacy desktop cannot sync or receive an edit, even if it grants a token", async () => {
   for (const grant of [
     { status: 400 },
     { status: 200, text: JSON.stringify({ token: sessionToken }) },
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 1 }) },
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 2 }) },
+    { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 3 }) },
   ]) {
     const host = fixture(initial(), grant);
     await connectPhone(parseInvitation(invitation)!);

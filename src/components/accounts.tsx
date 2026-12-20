@@ -82,6 +82,7 @@ export function AccountDialog({
         <DialogHeader className="shrink-0 pr-12">
           <DialogTitle>Accounts and transfers</DialogTitle>
           <DialogDescription className="truncate">
+            {book.activeWorkspace && book.activeWorkspace.name + " · "}
             {accountName} · {book.Personal.ledger.accountCurrency}
           </DialogDescription>
         </DialogHeader>

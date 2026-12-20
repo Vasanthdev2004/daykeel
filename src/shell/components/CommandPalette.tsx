@@ -130,9 +130,14 @@ export function CommandPalette({
           </div>
           {decisionSpace && results && (
             <CommandListHeading className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-0.5">
-              <FolderOpen className="size-3.5" />
-              {decisionSpace}
-              <span role="status" className="ms-auto font-normal tabular-nums">
+              <FolderOpen className="size-3.5 shrink-0" />
+              <span className="truncate" title={decisionSpace}>
+                {decisionSpace}
+              </span>
+              <span
+                role="status"
+                className="ms-auto shrink-0 font-normal tabular-nums"
+              >
                 {results.length}{" "}
                 {term
                   ? results.length === 1

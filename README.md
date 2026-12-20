@@ -8,9 +8,19 @@ What if you finish March with $3,000 and still come up $300 short on rent? Try a
 
 Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork files](brand/README.md). The app keeps its previous identifiers so existing What If workspaces, pairing links and backups remain usable. Install an update on the same device or reopen the same browser origin to keep your data.
 
-Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Personal holds your own entries. Studio and Household contain separate fictional March 2027 examples.
+Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Use Personal or create your own workspaces. Studio and Household contain separate fictional March 2027 examples.
 
 **Independent project.** Daykeel is [built with OpenUI](#built-with-openui) and uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
+
+## Create a workspace
+
+Choose **New workspace** on your first visit to Today. Later, open the workspace menu in the desktop sidebar or tap the workspace name on Today or Decisions on your phone. You can also search for **New workspace** with Ctrl+K or ⌘K.
+
+Name it, choose the currency for your first account and optionally enter an opening balance and a reserve. Both amounts default to zero. Choose **Create workspace** to open Today with a blank ledger. Add a transaction or import a CSV to get started.
+
+Use separate workspaces for a side business and a trip, for example. Each has its own accounts, transactions, decisions and templates. Keep related accounts in one workspace if you need transfers between them. The workspace menu lets you switch between them or rename a workspace you created. Your existing Personal ledger stays available.
+
+Workspace data stays on this device. A backup includes every workspace, and a paired phone can access all workspaces on the connected desktop.
 
 ## Try the late invoice
 
@@ -159,7 +169,7 @@ The [desktop app](desktop/README.md) and [phone apps](mobile/README.md) share th
 
 #### Use the desktop from your phone
 
-Update both apps before pairing. Pairing protocol 3 requires both apps to preserve basket purchases and invoice limits. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
+Update both apps before pairing. Pairing protocol 4 requires both apps to preserve named workspaces on every edit. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
 
 1. Open Daykeel on your computer and check **Settings → Providers**. Select **ChatGPT · Codex** to use the computer’s existing sign-in. Keep the computer awake and both devices on one trusted private network.
 2. On the computer, open **Settings → Devices**, choose the local address that matches your phone’s network and select **Connect phone**. If Windows asks, allow the connection on the private network only.

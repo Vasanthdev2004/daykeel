@@ -149,6 +149,7 @@ export function AgentReviews({
           <DialogHeader>
             <DialogTitle>Recurring reviews</DialogTitle>
             <DialogDescription className="wrap-anywhere">
+              {book.activeWorkspace && book.activeWorkspace.name + " · "}
               {name} · Reviews check your ledger on this device, excluding
               what-if scenarios. They run while Daykeel is open and catch up
               when you return.

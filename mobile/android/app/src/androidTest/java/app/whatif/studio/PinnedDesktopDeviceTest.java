@@ -35,7 +35,7 @@ public class PinnedDesktopDeviceTest {
         assumeTrue(Build.HARDWARE.equals("ranchu") && host.matches("10\\.0\\.2\\.2:\\d{4,5}"));
         pin = args.getString("pin");
         token = args.getString("token");
-        JSONObject consent = new JSONObject().put("code", "123456").put("protocol", 2);
+        JSONObject consent = new JSONObject().put("code", "123456").put("protocol", 4);
         String incorrect = (pin.charAt(0) == '0' ? "1" : "0") + pin.substring(1);
         try (Response unexpected = PinnedDesktop.open(host, incorrect, token, "pair", consent.toString()).execute()) {
             fail("TLS accepted an incorrect pin");
@@ -43,7 +43,7 @@ public class PinnedDesktopDeviceTest {
             // No HTTP data should have reached the server. The single-use invite still works.
         }
         JSONObject grant = new JSONObject(post("pair", consent, 200));
-        assertEquals(2, grant.getInt("protocol"));
+        assertEquals(4, grant.getInt("protocol"));
         post("pair", consent, 401);
         token = grant.getString("token");
         try {

@@ -41,7 +41,7 @@ import {
   shareSummary,
   startFromTemplate,
 } from "../lib/library";
-import { accounts } from "../lib/accounts";
+import { allWorkspaceAccounts } from "../lib/workspaces";
 import { deviceShare } from "@/lib/transport";
 import { type Store } from "../lib/tools";
 
@@ -194,16 +194,16 @@ function Backup({ onCommit, onClose }: Props) {
   const [candidate, setCandidate] = useState<Store | null>(null);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
-  const list = candidate ? accounts(candidate) : [];
+  const list = candidate ? allWorkspaceAccounts(candidate) : [];
   return (
     <>
       <SettingsGroup>
         <div className="space-y-1 px-3 py-2.5">
           <h3 className="font-medium">Keep your backup private</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The JSON file includes accounts, statements, decisions, templates
-            and notes in plain text. It excludes provider credentials and device
-            preferences.
+            The JSON file includes all workspaces, accounts, statements,
+            decisions, templates and notes in plain text. It excludes provider
+            credentials and device preferences.
           </p>
         </div>
         <div className="flex justify-end px-3 py-2.5">
@@ -253,7 +253,8 @@ function Backup({ onCommit, onClose }: Props) {
               Replace all workspaces on this device?
             </h3>
             <p>
-              {list.length} personal account{list.length === 1 ? "" : "s"} ·{" "}
+              {3 + (candidate.otherWorkspaces?.length ?? 0)} workspaces ·{" "}
+              {list.length} account{list.length === 1 ? "" : "s"} ·{" "}
               {list.reduce((sum, w) => sum + w.ledger.transactions.length, 0)}{" "}
               transactions ·{" "}
               {[...list, candidate.Studio, candidate.Household].reduce(
@@ -410,7 +411,11 @@ function Templates({ onCommit, onClose }: Props) {
         <JsonFilePicker
           id="template-file"
           label={
-            personal ? "Import a Personal template" : "Import a sample template"
+            book.activeWorkspace
+              ? "Import a template"
+              : personal
+                ? "Import a Personal template"
+                : "Import a sample template"
           }
           reading={reading}
           onFile={async (file) => {

@@ -674,7 +674,7 @@ function SharingDetails({
                 Your AI provider receives your prompt and references to the
                 current layout, when available.
                 {personal
-                  ? " Daykeel identifies this as a Personal workspace."
+                  ? " Daykeel sends “Personal” as the workspace type. Your workspace name stays private."
                   : " It also sends the sample purchase and invoice dates and whether the purchase date is locked."}
               </p>
               <p>

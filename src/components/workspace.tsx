@@ -17,6 +17,14 @@ import {
   AlertDialogAction,
 } from "@/shell/components/ui/alert-dialog";
 import { DecisionDialog, type DecisionAction } from "./decision-dialog";
+import { WorkspaceDialog } from "./workspace-dialog";
+import {
+  isCustomWorkspace,
+  selectWorkspace,
+  workspaceId,
+  workspaceName,
+  workspaceOptions,
+} from "../lib/workspaces";
 import {
   useState,
   useRef,
@@ -47,6 +55,8 @@ import {
   Search,
   ReceiptText,
   Folder,
+  FolderPlus,
+  Pencil,
   SquarePen,
   MessageSquare,
   Calculator,
@@ -116,7 +126,7 @@ import {
   type View,
 } from "../lib/layout-language";
 import { forecast } from "../lib/forecast";
-import { type Space, spaces } from "../lib/ledger";
+import { spaces } from "../lib/ledger";
 import { original, type Scenario } from "../lib/scenarios";
 import { Context, type Notice } from "./context";
 
@@ -255,7 +265,13 @@ function WorkspaceView({
   const today = home !== null && home !== "calendar";
   const calendar = home === "calendar";
   const [panel, setPanel] = useState<
-    "history" | "templates" | "backup" | "dashboard" | null
+    | "history"
+    | "templates"
+    | "backup"
+    | "dashboard"
+    | "createWorkspace"
+    | "renameWorkspace"
+    | null
   >(null);
   const [historyInitial, setHistoryInitial] = useState<string>();
   function openHistory(initial?: string) {
@@ -394,8 +410,12 @@ function WorkspaceView({
   const f = forecast(l, shown.plan),
     baseline = forecast(l, original(l));
   const personal = l.space === "Personal";
+  const custom = isCustomWorkspace(store);
   const item = spaces[l.space].item;
   const ledgerName = accountName(store.Personal);
+  const accountLabel = custom
+    ? workspaceName(store) + " · " + ledgerName
+    : ledgerName;
   const contentKey = l.space + ":" + accountId(w) + ":" + t.id;
   const chat = useFinanceChat(
     contentKey,
@@ -552,6 +572,7 @@ function WorkspaceView({
         pending ||
         modal ||
         manager ||
+        accountView ||
         panel ||
         serializeStore(store) !== before
       ) {
@@ -566,12 +587,14 @@ function WorkspaceView({
         host.resolveWrite(id, false);
         return;
       }
+      const changedWorkspace = workspaceId(next) !== workspaceId(store);
       if (
-        next.current !== store.current ||
+        changedWorkspace ||
+        accountId(next[next.current]) !== accountId(w) ||
         next[next.current].active !== w.active
       )
         dismiss();
-      setHistory((h) => [...h.slice(-39), store]);
+      setHistory((h) => (changedWorkspace ? [] : [...h.slice(-39), store]));
       setStore(next);
       host.resolveWrite(id, true, serializeStore(next));
     },
@@ -590,7 +613,15 @@ function WorkspaceView({
     };
   }, [ready]);
   const editingOnPhone = useEffectEvent(
-    () => !!(modal || panel || pending || manager || gesture.current),
+    () =>
+      !!(
+        modal ||
+        panel ||
+        pending ||
+        manager ||
+        accountView ||
+        gesture.current
+      ),
   );
   const receiveDesktop = useEffectEvent(
     (next: Store, providers: ProviderState, conflict: boolean) => {
@@ -599,10 +630,12 @@ function WorkspaceView({
       setHistory([]);
       setPending(null);
       setManager(null);
+      setAccountView(null);
       setModal(null);
       setPanel(null);
       if (
-        next.current !== store.current ||
+        workspaceId(next) !== workspaceId(store) ||
+        accountId(next[next.current]) !== accountId(w) ||
         next[next.current].active !== w.active
       )
         dismiss();
@@ -713,11 +746,24 @@ function WorkspaceView({
     setReview(next);
     setInspector(true);
   }
-  function switchSpace(space: Space) {
+  function enterWorkspace(next: Store) {
     cancel();
-    setStore({ ...store, current: space });
+    setStore(next);
+    gesture.current = null;
     setHistory([]);
     dismiss();
+  }
+  function switchSpace(id: string) {
+    const next = selectWorkspace(store, id);
+    if (next !== store) enterWorkspace(next);
+  }
+  function newWorkspace() {
+    cancel();
+    setPanel("createWorkspace");
+  }
+  function renameCurrentWorkspace() {
+    cancel();
+    setPanel("renameWorkspace");
   }
   function undo() {
     cancel();
@@ -1082,12 +1128,23 @@ function WorkspaceView({
               ? " transaction"
               : " transactions") +
             " into " +
-            ledgerName +
+            accountLabel +
             "."
-          : "Personal ledger updated.",
+          : custom
+            ? "Transactions updated."
+            : "Personal ledger updated.",
     });
   }
-  const otherSpace = l.space === "Studio" ? "Household" : "Studio";
+  const selectedWorkspace = workspaceId(store);
+  const workspaces = workspaceOptions(store);
+  const navigation = {
+    active: selectedWorkspace,
+    name: workspaceName(store),
+    items: workspaces,
+    onChange: switchSpace,
+    onCreate: newWorkspace,
+    onRename: custom ? renameCurrentWorkspace : undefined,
+  };
   function compose() {
     cancel();
     chat.close();
@@ -1252,11 +1309,32 @@ function WorkspaceView({
       run: () => tab(true),
     },
     {
-      id: "space",
-      label: "Switch to " + otherSpace,
-      icon: Folder,
-      run: () => switchSpace(otherSpace),
+      id: "new-workspace",
+      label: "New workspace",
+      icon: FolderPlus,
+      run: newWorkspace,
     },
+    ...(custom
+      ? [
+          {
+            id: "rename-workspace",
+            label: "Rename workspace",
+            icon: Pencil,
+            run: renameCurrentWorkspace,
+          },
+        ]
+      : []),
+    ...workspaces
+      .filter(
+        ({ value }) => value !== selectedWorkspace && value !== "Personal",
+      )
+      .map(({ value, label }) => ({
+        id: "workspace-" + value,
+        label: "Switch to " + label,
+        group: "Workspace",
+        icon: Folder,
+        run: () => switchSpace(value),
+      })),
     {
       id: "settings",
       label: "Settings",
@@ -1410,7 +1488,7 @@ function WorkspaceView({
               preview={preview}
               onManage={manage}
               onAccounts={() => openAccounts()}
-              onChange={switchSpace}
+              navigation={navigation}
               onNew={() => setModal("new")}
               decisionCommands={decisionCommands}
               onReset={() => setModal("reset")}
@@ -1424,7 +1502,7 @@ function WorkspaceView({
           <SidebarInset className={maximized ? "hidden" : undefined}>
             <ChatHeader
               key={contentKey}
-              space={l.space}
+              space={navigation.name}
               section={
                 chat.active
                   ? "Ask Daykeel"
@@ -1437,11 +1515,7 @@ function WorkspaceView({
               title={t.name}
               workspaceMenu={
                 compact && (home || chat.active) ? (
-                  <WorkspaceMenu
-                    space={l.space}
-                    onChange={switchSpace}
-                    placement="header"
-                  />
+                  <WorkspaceMenu navigation={navigation} placement="header" />
                 ) : null
               }
               rename={(name) => update({ name })}
@@ -1641,6 +1715,7 @@ function WorkspaceView({
                     />
                   ) : home === "today" && !preview ? (
                     <Today
+                      newWorkspace={newWorkspace}
                       welcome={firstVisit && !remote}
                       dismissWelcome={() => setFirstVisit(false)}
                       keepTrial={
@@ -1866,6 +1941,21 @@ function WorkspaceView({
             }}
           />
         )}
+        {(panel === "createWorkspace" || panel === "renameWorkspace") && (
+          <WorkspaceDialog
+            book={store}
+            mode={panel === "createWorkspace" ? "create" : "rename"}
+            onClose={() => setPanel(null)}
+            onSave={(next) => {
+              if (panel === "createWorkspace") {
+                enterWorkspace(next);
+                setHome("today");
+                setFirstVisit(false);
+              } else if (!commitStore(next)) return;
+              setPanel(null);
+            }}
+          />
+        )}
         {(panel === "templates" || panel === "backup") && (
           <LibraryDialog
             mode={panel}
@@ -1982,7 +2072,7 @@ function WorkspaceView({
                   <DialogHeader>
                     <DialogTitle>Import CSV</DialogTitle>
                     <DialogDescription>
-                      Review transactions before adding them to {ledgerName}.
+                      Review transactions before adding them to {accountLabel}.
                       Your file stays on this device.
                     </DialogDescription>
                   </DialogHeader>
@@ -2020,7 +2110,7 @@ function WorkspaceView({
                 </>
               ) : (
                 <Transactions
-                  accountName={ledgerName}
+                  accountName={accountLabel}
                   onTransfers={() => openAccounts("transfer")}
                   accountCurrency={store.Personal.ledger.accountCurrency}
                   initial={manager}
@@ -2044,7 +2134,7 @@ function WorkspaceView({
               <AlertDialogHeader>
                 <AlertDialogTitle>
                   {modal === "reset"
-                    ? "Reset " + (personal ? ledgerName : l.space) + "?"
+                    ? "Reset " + (personal ? accountLabel : l.space) + "?"
                     : "Discard scenario?"}
                 </AlertDialogTitle>
                 <AlertDialogDescription>

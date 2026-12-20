@@ -1,8 +1,8 @@
-import { accounts } from "./accounts";
 import {
   duplicate,
   parseStore,
   serializeStore,
+  storedAccountGroups,
   workspace,
   type Store,
 } from "./tools";
@@ -48,8 +48,9 @@ export function readBackup(raw: string) {
       return null;
     const store = parseStore(JSON.stringify(data.store));
     if (!preserved(data.store, JSON.parse(serializeStore(store)))) return null;
-    const list = accounts(store);
-    if (list.length > 8) return null;
+    const groups = storedAccountGroups(store);
+    if (groups.some(({ accounts }) => accounts.length > 8)) return null;
+    const list = groups.flatMap(({ accounts }) => accounts);
     for (const w of list) w.ledger.autoRates = false;
     for (const w of [store.Studio, store.Household, ...list]) {
       if (

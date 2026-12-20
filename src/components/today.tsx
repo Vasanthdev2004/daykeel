@@ -11,6 +11,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   Camera,
+  FolderPlus,
+  FileUp,
+  Wallet,
   X,
 } from "lucide-react";
 import { Button, InlineButton } from "@/shell/components/ui/button";
@@ -80,6 +83,7 @@ const personalKinds: Record<string, string> = {
 
 export function Today({
   ask,
+  newWorkspace,
   welcome,
   dismissWelcome,
   keepTrial,
@@ -88,6 +92,7 @@ export function Today({
   openTool,
 }: {
   ask: (question: string) => void;
+  newWorkspace: () => void;
   welcome: boolean;
   dismissWelcome: () => void;
   keepTrial?: (answer: ReturnType<typeof runTrial>) => void;
@@ -104,6 +109,13 @@ export function Today({
   const [trying, setTrying] = useState(false);
   const [chosen, choose] = useState<NextStep>();
   const personal = l.space === "Personal";
+  const custom = book.activeWorkspace;
+  const empty =
+    !!custom &&
+    l.transactions.length === 0 &&
+    !p.price &&
+    !p.basket?.length &&
+    !p.personal?.planning;
   const intro = welcome && l.space === "Studio" && l.revision === 0;
   const iso = personal ? localDay() : sampleToday;
   const now = personal ? dayNumber(iso) : 1;
@@ -162,6 +174,7 @@ export function Today({
   );
   const breach = later.find((point) => point.balance < l.reserve);
   const short = !!breach;
+  const onboarding = empty && !short;
   const coming = series.filter(
     (point) => point.day > now && point.day <= now + ahead && point.delta,
   );
@@ -200,12 +213,14 @@ export function Today({
             <h2 className="max-w-md text-balance text-xl leading-tight font-semibold tracking-tight @xl:text-2xl">
               I’ll end March with $3,000. Could I still miss rent?
             </h2>
-            <Button
-              className="min-h-11 @xl:min-h-9"
-              onClick={() => setTrying(true)}
-            >
-              Try the late invoice <ArrowRight />
-            </Button>
+            <div className="flex w-full flex-wrap gap-2 @lg:w-auto max-md:[&_button]:min-h-11 @max-[25rem]:[&_button]:w-full">
+              <Button onClick={() => setTrying(true)}>
+                Try the late invoice <ArrowRight />
+              </Button>
+              <Button variant="outline" onClick={newWorkspace}>
+                <FolderPlus /> New workspace
+              </Button>
+            </div>
           </div>
         </Card>
       )}
@@ -256,9 +271,15 @@ export function Today({
         </div>
         <div className="grid items-center gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] @xl:gap-6">
           <div className="min-w-0">
-            <p className="truncate text-sm text-muted-foreground">
-              Cash today · {personal ? accountName : l.space} ·{" "}
-              {l.accountCurrency}
+            <p className="flex gap-1 text-sm text-muted-foreground">
+              <span className="shrink-0">Cash today ·</span>{" "}
+              <span className="truncate">
+                {custom && (
+                  <span className="max-md:hidden">{custom.name} · </span>
+                )}
+                {personal ? accountName : l.space}
+              </span>{" "}
+              <span className="shrink-0">· {l.accountCurrency}</span>
             </p>
             <p
               className="mt-1 text-[clamp(2rem,10cqi,3rem)] leading-[1.08] font-semibold tracking-[-0.035em] tabular-nums wrap-anywhere"
@@ -272,35 +293,47 @@ export function Today({
             data-today-status={short ? "short" : "holds"}
             controlAlignment="first-line"
           >
-            {short ? (
+            {onboarding ? (
+              <Wallet />
+            ) : short ? (
               <ShieldAlert className="bad" />
             ) : (
               <ShieldCheck className="good" />
             )}
             <AlertTitle className="text-[15px]">
-              {short
-                ? "You run short on " + when(breach!.day) + "."
-                : "Your " + money(l.reserve) + " reserve holds."}
+              {onboarding
+                ? "Add your first transaction"
+                : short
+                  ? "You run short on " + when(breach!.day) + "."
+                  : "Your " + money(l.reserve) + " reserve holds."}
             </AlertTitle>
             <AlertDescription className="gap-1 tabular-nums wrap-anywhere">
-              <p>
-                Lowest{" "}
-                <InlineButton
-                  tone="muted"
-                  className="underline decoration-dotted underline-offset-4 [--inline-button-white-space:normal]"
-                  onClick={() => show(low.day)}
-                >
-                  {money(low.balance)} on {when(low.day)}
-                </InlineButton>
-                {short
-                  ? ", " +
-                    money(l.reserve - low.balance) +
-                    " below your " +
-                    money(l.reserve) +
-                    " reserve."
-                  : "."}
-              </p>
-              {short && (steps.length > 0 || dials.length > 0) && (
+              {onboarding ? (
+                <p>
+                  Start with a bill, income or a bank export.
+                  {l.reserve > 0n &&
+                    " Your reserve is " + money(l.reserve) + "."}
+                </p>
+              ) : (
+                <p>
+                  Lowest{" "}
+                  <InlineButton
+                    tone="muted"
+                    className="underline decoration-dotted underline-offset-4 [--inline-button-white-space:normal]"
+                    onClick={() => show(low.day)}
+                  >
+                    {money(low.balance)} on {when(low.day)}
+                  </InlineButton>
+                  {short
+                    ? ", " +
+                      money(l.reserve - low.balance) +
+                      " below your " +
+                      money(l.reserve) +
+                      " reserve."
+                    : "."}
+                </p>
+              )}
+              {!empty && short && (steps.length > 0 || dials.length > 0) && (
                 <InlineButton
                   touchTarget="padded"
                   className="self-start"
@@ -312,6 +345,16 @@ export function Today({
             </AlertDescription>
           </Alert>
         </div>
+        {empty && (
+          <div className="flex flex-wrap gap-2 max-md:[&_button]:min-h-11">
+            <Button onClick={() => manage("add")}>
+              <Plus /> Add transaction
+            </Button>
+            <Button variant="outline" onClick={() => manage("import")}>
+              <FileUp /> Import CSV
+            </Button>
+          </div>
+        )}
       </header>
 
       <ToolLinks open={openTool} />
@@ -414,7 +457,7 @@ export function Today({
                 </EmptyDescription>
               </Empty>
             )}
-            {personal && (
+            {personal && !empty && (
               <Button
                 variant="outline"
                 className="mt-2 min-h-11 w-full"

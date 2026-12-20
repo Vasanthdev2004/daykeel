@@ -64,11 +64,19 @@ export type Workspace = {
   active: string;
   counter: number;
 };
-export type Store = {
+// The current real workspace uses the original v1 account slots. A switch
+// parks the whole group, including its active account and local templates.
+type AccountGroup = {
   templates?: Template[];
-  current: Space;
   Personal: Workspace;
   otherAccounts?: Workspace[];
+};
+type WorkspaceIdentity = { id: string; name: string };
+export type StoredWorkspace = WorkspaceIdentity & AccountGroup;
+export type Store = AccountGroup & {
+  current: Space;
+  activeWorkspace?: WorkspaceIdentity;
+  otherWorkspaces?: StoredWorkspace[];
   Studio: Workspace;
   Household: Workspace;
 };
@@ -662,7 +670,7 @@ const workspaceSchema = z.object({
     }),
   ),
 });
-const stored = z.object({
+const accountFields = {
   templates: z
     .array(
       z
@@ -677,12 +685,76 @@ const stored = z.object({
     .max(30)
     .optional()
     .catch(undefined),
+  Personal: workspaceSchema,
+  otherAccounts: z.array(workspaceSchema).optional(),
+};
+const customId = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  );
+const groupName = z.string().trim().min(1).max(42);
+export const workspaceNameKey = (name: string) =>
+  name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+const stored = z.object({
+  ...accountFields,
   current: space,
   Personal: workspaceSchema.default(() => workspace("Personal")),
-  otherAccounts: z.array(workspaceSchema).optional(),
+  activeWorkspace: z.object({ id: customId, name: groupName }).optional(),
+  otherWorkspaces: z
+    .array(
+      z.object({
+        id: z.union([customId, z.literal("Personal")]),
+        name: groupName,
+        ...accountFields,
+      }),
+    )
+    .optional(),
   Studio: workspaceSchema,
   Household: workspaceSchema,
 });
+
+// Only persistence and backup validation should walk inactive accounts.
+// Normal account operations, transfers and AI queries stay within one group.
+export function storedAccountGroups(store: Store) {
+  const selected = store.activeWorkspace ?? {
+    id: "Personal",
+    name: "Personal",
+  };
+  return [
+    { ...selected, accounts: [store.Personal, ...(store.otherAccounts ?? [])] },
+    ...(store.otherWorkspaces ?? []).map(
+      ({ id, name, Personal, otherAccounts }) => ({
+        id,
+        name,
+        accounts: [Personal, ...(otherAccounts ?? [])],
+      }),
+    ),
+  ];
+}
+
+function validateWorkspaceGroups(store: Store) {
+  if (store.activeWorkspace && store.current !== "Personal")
+    throw Error("Invalid workspace selection");
+  const ids = new Set<string>();
+  const names = new Set(Object.keys(spaces).map(workspaceNameKey));
+  const groups = storedAccountGroups(store);
+  for (const { id, name, accounts } of groups) {
+    if (ids.has(id)) throw Error("Duplicate workspace");
+    ids.add(id);
+    if (id === "Personal") {
+      if (name !== "Personal") throw Error("Invalid Personal workspace");
+    } else {
+      const key = workspaceNameKey(name);
+      if (names.has(key)) throw Error("Duplicate workspace name");
+      names.add(key);
+      if (accounts.some((w) => !customId.safeParse(w.ledger.accountId).success))
+        throw Error("Invalid workspace account");
+    }
+  }
+  if (!ids.has("Personal")) throw Error("Missing Personal workspace");
+  return groups;
+}
 export function serializeStore(store: Store) {
   return JSON.stringify(store, (_, v) => (typeof v === "bigint" ? v + "n" : v));
 }
@@ -716,9 +788,18 @@ export function parseStore(raw: string): Store {
         : v,
     ),
   );
-  const personal = [s.Personal, ...(s.otherAccounts ?? [])];
+  const groups = validateWorkspaceGroups(s);
+  const personal = groups.flatMap(({ accounts }) => accounts);
   const ids = new Set(personal.map((w) => w.ledger.accountId ?? "primary"));
   if (ids.size !== personal.length) throw Error("Duplicate account");
+  for (const { accounts } of groups) repairAccounts(accounts);
+  validateDecisions(s, personal);
+  return s;
+}
+
+// A transfer requires two legs within the same workspace. A matching ID in
+// another workspace must never make an incomplete pair appear valid.
+function repairAccounts(personal: Workspace[]) {
   const transfers = new Map<
     string,
     {
@@ -764,6 +845,9 @@ export function parseStore(raw: string): Store {
       }
     }
   }
+}
+
+function validateDecisions(s: Store, personal: Workspace[]) {
   for (const w of [s.Studio, s.Household, ...personal]) {
     const key =
       w === s.Studio ? "Studio" : w === s.Household ? "Household" : "Personal";
@@ -822,5 +906,4 @@ export function parseStore(raw: string): Store {
         throw Error("Invalid saved payment");
     }
   }
-  return s;
 }

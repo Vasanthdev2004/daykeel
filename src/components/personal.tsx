@@ -52,7 +52,7 @@ import { answer } from "@/lib/tools";
 import { useWork, Input as AmountInput } from "./context";
 
 export function PersonalVerdict({ children }: { children: ReactNode }) {
-  const { t, l, p, f, show, manage, edit, paired } = useWork();
+  const { book, t, l, p, f, show, manage, edit, paired } = useWork();
   const money = (amount: bigint) => formatAmount(amount, l.accountCurrency);
   const empty =
     !l.transactions.length &&
@@ -68,7 +68,11 @@ export function PersonalVerdict({ children }: { children: ReactNode }) {
             <EmptyMedia variant="icon">
               <Wallet />
             </EmptyMedia>
-            <EmptyTitle>Start your personal ledger</EmptyTitle>
+            <EmptyTitle>
+              {book.activeWorkspace
+                ? "Add your first transaction"
+                : "Start your personal ledger"}
+            </EmptyTitle>
             <EmptyDescription>
               Add a payment or import a statement. You can preview a sample CSV
               first.
