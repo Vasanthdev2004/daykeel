@@ -1,7 +1,7 @@
 import { dayNumber, firstDate, receipt } from "./transactions";
 import { forecast, lowFromDebit, type Forecast } from "./forecast";
 import { spaces, type Ledger } from "./ledger";
-import { convert, settle } from "./money";
+import { convert, settle, type Rates } from "./money";
 import { advanceDay, clientLimit, type Scenario } from "./scenarios";
 
 export function solve(ledger: Ledger, plan: Scenario) {
@@ -85,14 +85,31 @@ function priceCeiling(
       .slice(f.series.findIndex((p) => p.id === "purchase"))
       .reduce((min, p) => (p.balance < min ? p.balance : min), f.final) -
     ledger.reserve;
-  const fits = (price: bigint) => settle(price, "JPY", ledger.rates)! <= room;
-  // The zero-price purchase already verified the quote. One yen above
-  // the converted next cent is strictly outside the affordable range.
+  // The zero-price purchase already verified the quote.
+  return sampleDebitLimit(room, "JPY", ledger.rates)!;
+}
+
+// Rounding the inverse quote can overspend. Instead, use one unit above the
+// converted next USD cent as an upper bound, then test actual rounded debits.
+export function sampleDebitLimit(
+  room: bigint,
+  unit: "EUR" | "JPY",
+  rates: Rates,
+) {
+  const euros = unit === "EUR";
+  const above = convert(
+    room + 1n,
+    "USD",
+    unit,
+    euros ? rates.eur : rates.jpy,
+    euros,
+  );
+  if (above === null) return null;
   let low = 0n,
-    high = convert(room + 1n, "USD", "JPY", ledger.rates.jpy)! + 1n;
+    high = above + 1n;
   while (low + 1n < high) {
     const mid = (low + high) / 2n;
-    if (fits(mid)) low = mid;
+    if (settle(mid, unit, rates)! <= room) low = mid;
     else high = mid;
   }
   return low;

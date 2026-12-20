@@ -7,7 +7,7 @@ import { settle } from "./money";
 import { schedule } from "./planning";
 import { subscriptions } from "./recurring";
 import { advanceDay, entries, original, type Scenario } from "./scenarios";
-import { offerLimit, solve } from "./solver";
+import { offerLimit, sampleDebitLimit, solve } from "./solver";
 import { merchantKey } from "./spending";
 import type { Store } from "./tools";
 import {
@@ -361,12 +361,34 @@ function accountFacts(
   });
 }
 
+// Personal quotes are tied to individual transactions, never a new debit.
+function sampleSpendingLimit(ledger: Ledger, limit: bigint, unit: string) {
+  if (
+    ledger.space === "Personal" ||
+    ledger.accountCurrency !== "USD" ||
+    (unit !== "EUR" && unit !== "JPY")
+  )
+    return;
+  const max = sampleDebitLimit(limit, unit, ledger.rates);
+  if (max === null) return;
+  const amount = limit > 0n ? max : 0n;
+  return {
+    amount: formatAmount(amount, unit),
+    debit: formatAmount(settle(amount, unit, ledger.rates)!, "USD"),
+    quote:
+      unit === "EUR"
+        ? "1 EUR = " + ledger.rates.eur + " USD"
+        : "1 USD = " + ledger.rates.jpy + " JPY",
+  };
+}
+
 // Additional spending keeps the planned purchase and every other commitment.
 // The limiting balance may be on the requested day or in a later month.
 export function extraSpending(
   ledger: Ledger,
   plan: Scenario,
   date: string,
+  requested = ledger.accountCurrency,
 ): FinanceAnswer {
   const day = dayKey(date, ledger.space === "Personal");
   const currency = ledger.accountCurrency;
@@ -393,6 +415,12 @@ export function extraSpending(
   const money = (value: bigint) => formatAmount(value, currency);
   const lowDate = low.day < day ? date : dateOf(low);
   const when = dateLabel(dayNumber(date), true);
+  const foreign = requested !== currency;
+  const converted = foreign
+    ? sampleSpendingLimit(ledger, limit, requested)
+    : undefined;
+  const amount = converted?.amount ?? money(limit);
+  const missing = foreign && !converted;
   const reason =
     margin < 0n
       ? "Your projected balance" +
@@ -409,15 +437,36 @@ export function extraSpending(
         " from then on." +
         (f.breach ? " An earlier shortfall remains." : "");
   return {
-    title,
-    summary: money(limit) + " extra on " + when + ". " + reason,
+    title: converted ? "Extra spending · " + requested : title,
+    summary:
+      (missing
+        ? "I need a " +
+          requested +
+          " → " +
+          currency +
+          " rate to convert this limit. "
+        : "") +
+      amount +
+      " extra on " +
+      when +
+      ". " +
+      reason,
     facts: [
       {
-        label: "Extra spending limit",
-        value: money(limit),
+        label: missing ? "Limit in account currency" : "Extra spending limit",
+        value: amount,
         detail: date,
         target: { kind: "day", day },
       },
+      ...(converted
+        ? [
+            {
+              label: "Account debit",
+              value: converted.debit,
+              detail: converted.quote,
+            },
+          ]
+        : []),
       {
         label: "Lowest planned balance",
         value: money(low.balance),

@@ -17,7 +17,8 @@ import type { Store } from "./tools";
 import type { Ledger } from "./ledger";
 import type { Scenario } from "./scenarios";
 import type { Selection } from "./providers";
-import { formatAmount } from "./currencies";
+import { formatAmount, isCurrency } from "./currencies";
+import { extraSpendingCurrency } from "./instructions";
 import { dateSchema, settledValue } from "./transactions";
 import { GenerationError, readGeneration } from "./generate";
 import { post } from "./transport";
@@ -58,6 +59,7 @@ const turn = z.strictObject({
   day: z.string().max(10),
   // Resolve "tomorrow" once. A null date marks a pending date clarification.
   extraSpendDate: dateSchema.nullable().optional(),
+  extraSpendCurrency: z.string().refine(isCurrency).optional(),
   // The results were widened from the model's month to the full plan.
   wide: z.literal(true).optional(),
 });
@@ -69,13 +71,17 @@ const prefix = "daykeel.chat.v1.";
 export function loadChat(scope: string): AgentTurn[] {
   const raw = localStorage.getItem(prefix + scope);
   if (!raw) return [];
-  return transcript
-    .parse(JSON.parse(raw))
-    .map((item) =>
-      item.plan.action && !item.outcome
-        ? { ...item, outcome: "expired" as const }
-        : item,
-    );
+  return transcript.parse(JSON.parse(raw)).map((item) => {
+    // Older snapshots kept the date alone. Recover the explicit unit so
+    // "Update results" can correct the answer without rewriting history.
+    if (item.extraSpendDate !== undefined && !item.extraSpendCurrency) {
+      const unit = extraSpendingCurrency(item.question);
+      if (unit) item.extraSpendCurrency = unit;
+    }
+    return item.plan.action && !item.outcome
+      ? { ...item, outcome: "expired" as const }
+      : item;
+  });
 }
 export function saveChat(scope: string, turns: AgentTurn[]) {
   if (!turns.length) return localStorage.removeItem(prefix + scope);
@@ -142,9 +148,11 @@ export function runTools(
   plan: Scenario,
   request: AgentPlan,
   extraSpendDate?: string,
+  extraSpendCurrency?: string,
 ) {
   const ledger = book[book.current].ledger;
-  if (extraSpendDate) return [extraSpending(ledger, plan, extraSpendDate)];
+  if (extraSpendDate)
+    return [extraSpending(ledger, plan, extraSpendDate, extraSpendCurrency)];
   const results = request.tools.map((tool) =>
     queryFinance(ledger, plan, tool, request.month, book),
   );
@@ -161,6 +169,7 @@ export function rerunTools(book: Store, plan: Scenario, item: AgentTurn) {
     plan,
     item.wide ? { ...item.plan, month: undefined } : item.plan,
     item.extraSpendDate ?? undefined,
+    item.extraSpendCurrency,
   );
 }
 

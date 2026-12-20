@@ -787,6 +787,26 @@ function normalized(question: string) {
     .trim();
 }
 
+// Read a currency only where the user names the spending unit. The question
+// may also mention a reserve, bill or purchase in a different currency.
+function spendingUnit(word?: string) {
+  const unit = unitCode(word?.replace(/^(euro|dollar|pound)$/, "$1s"));
+  return typeof unit === "string" && isCurrency(unit) ? unit : undefined;
+}
+
+// Keep the quantity, "in …" and short follow-up paths on the same token.
+function spendingQuestion(question: string) {
+  return normalized(question).replace(/\bu\.?s\.? dollars?\b/g, "usd");
+}
+
+function quantityUnit(q: string) {
+  return spendingUnit(
+    q.match(
+      /\bhow (?:many|much) (?:(?:extra|additional|more) )?(?:in )?((?:ca|a|cn|nz|hk|s)?\p{Sc}(?!\d)|[a-z]+\b)/u,
+    )?.[1],
+  );
+}
+
 // A dated spending question asks about a new debit. An undated budget
 // question can still refer to the purchase already in the decision.
 // undefined leaves other questions to the agent, null asks for one date.
@@ -795,7 +815,7 @@ export function extraSpendingDate(
   anchor: string,
   followUp = false,
 ) {
-  const q = normalized(question)
+  const q = spendingQuestion(question)
     .replace(/\b([a-z]{3})\. (?=\d)/g, "$1 ")
     .replace(/, (?=\d{4}\b)/g, " ");
   // A short reply such as "What about the 20th?" can supply another day,
@@ -809,13 +829,8 @@ export function extraSpendingDate(
         "",
       );
   // "How many" can count days or items as well as currency units.
-  const countedCurrency = unitCode(
-    q.match(
-      /\bhow many (?:(?:extra|additional|more) )?([a-z]+\b|\p{Sc})/u,
-    )?.[1],
-  );
   const asksLimit =
-    (countedCurrency ||
+    (quantityUnit(q) ||
       /\b(?:how much|maximum|max|limit|room|safe|available|what (?:extra|more))\b/.test(
         q,
       )) &&
@@ -846,6 +861,48 @@ export function extraSpendingDate(
               : 0),
       );
   return dateSchema.safeParse(date).success ? date : null;
+}
+
+function inCurrency(q: string) {
+  for (const match of q.matchAll(
+    /\bin ((?:ca|a|cn|nz|hk|s)?\p{Sc}(?!\d)|[a-z]+\b)/gu,
+  )) {
+    const currency = spendingUnit(match[1]);
+    if (currency) return { currency, phrase: match[0] };
+  }
+}
+
+export function extraSpendingCurrency(question: string) {
+  const q = spendingQuestion(question);
+  return quantityUnit(q) ?? inCurrency(q)?.currency;
+}
+
+export function extraSpendingRequest(
+  question: string,
+  anchor: string,
+  previous?: { extraSpendDate?: string | null; extraSpendCurrency?: string },
+) {
+  const q = spendingQuestion(question);
+  const date = extraSpendingDate(q, anchor);
+  if (date !== undefined) return { date, currency: extraSpendingCurrency(q) };
+  if (previous?.extraSpendDate === undefined) return;
+
+  // Only a short follow-up inherits context. A fresh question defaults to
+  // the account currency even if the previous answer used another unit.
+  const short = q.match(/^(?:(?:what|how) about )?(?:in )?(\S+?)[?!.]*$/);
+  const unit = spendingUnit(short?.[1]);
+  if (unit) return { date: previous.extraSpendDate, currency: unit };
+  const named = inCurrency(q);
+  const next = extraSpendingDate(
+    named ? q.replace(named.phrase, "") : q,
+    anchor,
+    true,
+  );
+  if (next !== undefined)
+    return {
+      date: next,
+      currency: named?.currency ?? previous.extraSpendCurrency,
+    };
 }
 
 export function mentionsClientLimit(question: string) {

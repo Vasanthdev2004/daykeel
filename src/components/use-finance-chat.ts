@@ -12,7 +12,7 @@ import {
 import { localDay } from "@/lib/agent-actions";
 import type { AgentPlan } from "@/lib/agent-protocol";
 import { queryFinance } from "@/lib/agent-queries";
-import { extraSpendingDate } from "@/lib/instructions";
+import { extraSpendingRequest } from "@/lib/instructions";
 import type { Store, Decision } from "@/lib/tools";
 import type { Selection } from "@/lib/providers";
 import type { Notice } from "./context";
@@ -118,13 +118,14 @@ export function useFinanceChat(
     show("");
     // The model's purchase budget replaces a purchase. A dated, additional
     // debit is a separate local calculation, including on a day with no rows.
-    const date = excerpt
+    const spending = excerpt
       ? undefined
-      : extraSpendingDate(
+      : extraSpendingRequest(
           question,
           input.personal ? input.today : "2027-03-01",
-          prior.at(-1)?.extraSpendDate !== undefined,
+          prior.at(-1),
         );
+    const date = spending?.date;
     const reply: { plan: AgentPlan; text: string } =
       date === undefined
         ? await consult(input, signal, show)
@@ -145,7 +146,13 @@ export function useFinanceChat(
       );
       return;
     }
-    const results = runTools(book, t.plan, reply.plan, date ?? undefined);
+    const results = runTools(
+      book,
+      t.plan,
+      reply.plan,
+      date ?? undefined,
+      spending?.currency,
+    );
     let analysis: string | undefined;
     if (auto && !date && !reply.plan.action && reply.plan.tools.length) {
       const totals = queryFinance(ledger, t.plan, "cashflow", reply.plan.month);
@@ -185,6 +192,7 @@ export function useFinanceChat(
           revision: ledger.revision,
           ...reply,
           extraSpendDate: date,
+          extraSpendCurrency: spending?.currency,
           ...(reply.plan.continuation && (!current || !latest?.plan.clarify)
             ? { outcome: "expired" as const }
             : {}),
