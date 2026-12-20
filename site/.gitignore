@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+/public/try/
 next-env.d.ts
 *.tsbuildinfo
 .taste-skill/chrome-*/

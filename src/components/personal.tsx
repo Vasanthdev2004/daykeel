@@ -12,7 +12,7 @@ import {
   Wallet,
   ArrowRight,
 } from "lucide-react";
-import { TimelineUserMessageRow } from "@/shell/components/chat/TimelineUserMessageRow";
+import type { ReactNode } from "react";
 import { Button, InlineButton } from "@/shell/components/ui/button";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import { Input } from "@/shell/components/ui/input";
@@ -51,8 +51,8 @@ import { blocks } from "@/lib/layout-language";
 import { answer } from "@/lib/tools";
 import { useWork, Input as AmountInput } from "./context";
 
-export function PersonalVerdict() {
-  const { t, l, p, f, editQuestion, show, manage, edit, paired } = useWork();
+export function PersonalVerdict({ children }: { children: ReactNode }) {
+  const { t, l, p, f, show, manage, edit, paired } = useWork();
   const money = (amount: bigint) => formatAmount(amount, l.accountCurrency);
   const empty =
     !l.transactions.length &&
@@ -61,44 +61,47 @@ export function PersonalVerdict() {
     f.series.length <= 1;
   if (empty)
     return (
-      <Empty size="compact">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Wallet />
-          </EmptyMedia>
-          <EmptyTitle>Start your personal ledger</EmptyTitle>
-          <EmptyDescription>
-            Add a payment or import a statement. You can preview a sample CSV
-            first.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent className="@container gap-3">
-          <div className="grid w-full gap-2 @min-[17rem]:w-auto @min-[17rem]:grid-cols-[auto_auto]">
-            <Button
-              size="sm-touch"
-              className="text-sm"
-              onClick={() => manage("import")}
-            >
-              <FileUp />
-              Import CSV
-            </Button>
-            <Button
-              size="sm-touch"
-              className="text-sm"
-              variant="outline"
-              onClick={() => manage("add")}
-            >
-              <Plus />
-              Add transaction
-            </Button>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            {paired
-              ? "Entries are saved on your connected desktop."
-              : "Entries are saved on this device."}
-          </span>
-        </EmptyContent>
-      </Empty>
+      <>
+        {t.generated && children}
+        <Empty size="compact">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Wallet />
+            </EmptyMedia>
+            <EmptyTitle>Start your personal ledger</EmptyTitle>
+            <EmptyDescription>
+              Add a payment or import a statement. You can preview a sample CSV
+              first.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="@container gap-3">
+            <div className="grid w-full gap-2 @min-[17rem]:w-auto @min-[17rem]:grid-cols-[auto_auto]">
+              <Button
+                size="sm-touch"
+                className="text-sm"
+                onClick={() => manage("import")}
+              >
+                <FileUp />
+                Import CSV
+              </Button>
+              <Button
+                size="sm-touch"
+                className="text-sm"
+                variant="outline"
+                onClick={() => manage("add")}
+              >
+                <Plus />
+                Add transaction
+              </Button>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {paired
+                ? "Entries are saved on your connected desktop."
+                : "Entries are saved on this device."}
+            </span>
+          </EmptyContent>
+        </Empty>
+      </>
     );
   const risk = f.blocked || f.breach;
   const planning = p.personal?.planning;
@@ -115,10 +118,7 @@ export function PersonalVerdict() {
       .join(" · ");
   return (
     <>
-      <TimelineUserMessageRow
-        question={t.lastPrompt || t.question}
-        onEdit={editQuestion}
-      />
+      {children}
       <Alert
         role="status"
         variant={risk ? "error" : "success"}

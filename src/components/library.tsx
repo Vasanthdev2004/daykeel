@@ -33,8 +33,7 @@ import {
   templateLimit,
   type Template,
 } from "../lib/history";
-import { chartLabels, seriesLabels } from "../lib/dashboard-catalog";
-import type { Dataset } from "../lib/dashboard-data";
+import { layoutSummary } from "../lib/layout-summary";
 import {
   backupText,
   readBackup,
@@ -44,63 +43,8 @@ import {
 } from "../lib/library";
 import { accounts } from "../lib/accounts";
 import { deviceShare } from "@/lib/transport";
-import { inspectLayout, type Block } from "../lib/layout-language";
 import { type Store } from "../lib/tools";
 
-const names: Record<Block, string> = {
-  verdict: "Verdict",
-  change: "Changes",
-  chart: "Timeline",
-  options: "Options",
-  split: "Split",
-  price: "Price",
-  counter: "Counteroffer",
-  proof: "Proof",
-  draft: "Draft",
-  ledger: "Ledger",
-  accounts: "Accounts",
-  reconcile: "Statements",
-  subscriptions: "Subscriptions",
-  collection: "Payment timing",
-  spending: "Spending",
-  budget: "Budget",
-  planner: "Future plans",
-  history: "History",
-};
-function controls(code: string, focus?: Template["focus"]) {
-  const parsed = inspectLayout(code);
-  if (parsed?.widgets.size) {
-    const labels = [...parsed.widgets.values()].map(({ name, values }) =>
-      name === "Chart"
-        ? seriesLabels[values[0] as Dataset] +
-          " (" +
-          chartLabels[values[1] as keyof typeof chartLabels] +
-          ")"
-        : name === "Form"
-          ? "Scenario form"
-          : name === "Metric"
-            ? "Metrics"
-            : name === "FilterBar"
-              ? "Filters"
-              : null,
-    );
-    return ["Dashboard", ...new Set(labels.filter(Boolean))].join(" · ");
-  }
-  return parsed?.names
-    .filter((k) => k !== "change")
-    .map((k) =>
-      k === "planner" && focus
-        ? {
-            fx: "FX stress",
-            leave: "Unpaid leave",
-            debt: "Debt",
-            hiring: "Hiring",
-            savings: "Savings",
-          }[focus]
-        : names[k],
-    )
-    .join(" · ");
-}
 function download(text: string, file: string) {
   const native = deviceShare(file, text);
   if (native) {
@@ -406,7 +350,7 @@ function Templates({ onCommit, onClose }: Props) {
             {imported ? "Imported layout" : "Current layout"}
           </Label>
           <p className="text-xs text-muted-foreground">
-            {code && controls(code, focus)}
+            {code && layoutSummary(code, focus).full}
           </p>
           <Input
             size="sm"
@@ -511,7 +455,7 @@ function Templates({ onCommit, onClose }: Props) {
                 <span className="min-w-0">
                   <span className="block text-sm wrap-anywhere">{x.name}</span>
                   <span className="block truncate text-xs font-normal text-muted-foreground">
-                    {controls(x.code, x.focus)}
+                    {layoutSummary(x.code, x.focus).full}
                   </span>
                 </span>
                 <ArrowUpRight className="ml-auto shrink-0" />

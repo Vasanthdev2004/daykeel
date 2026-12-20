@@ -25,6 +25,7 @@ export type Notice = string | { success: string };
 
 type Work = {
   paired: boolean;
+  streaming: boolean;
   draftPaused: boolean;
   confirmTerms: () => void;
   fx: ReturnType<typeof import("./automatic-rates").useAutomaticRates>;

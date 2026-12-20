@@ -146,7 +146,7 @@ export default function Page() {
   return (
     <>
       <div className="v-progress" aria-hidden="true" />
-      <Nav repo={REPO} />
+      <Nav />
 
       <main id="main">
         <div className="v">
@@ -168,12 +168,12 @@ export default function Page() {
                 <Split text="freelancers" />
               </h1>
               <p className="v-hero__lead" data-load="">
-                Ask if a purchase or a late invoice leaves enough cash. Daykeel works out every day ahead on your own computer and
-                answers with charts you can click.
+                You finish March with $3,000. Why are you $300 short when rent is due March 12?
+                Try a photographer&rsquo;s plan in your browser. No sign-in or API key needed.
               </p>
               <div className="v-hero__cta" data-load="">
-                <a className="v-btn" href={REPO}>
-                  {MAIN}
+                <a className="v-btn" href="/try/">
+                  Try the late invoice
                   <Arrow />
                 </a>
                 <a className="v-btn v-btn--ghost" href="#how">
@@ -641,6 +641,9 @@ export default function Page() {
             <div>
               <h3>Product</h3>
               <ul>
+                <li>
+                  <a href="/try/">Try the late invoice</a>
+                </li>
                 <li>
                   <a href="#how">How it works</a>
                 </li>

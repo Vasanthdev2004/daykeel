@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3110",
-    "build": "next build",
+    "build:try": "node ../scripts/build-try.mjs",
+    "dev": "npm run build:try && next dev --hostname 127.0.0.1 --port 3110",
+    "build": "npm run build:try && next build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -14,7 +14,7 @@ const LINKS: [string, string][] = [
   ["Questions", "#faq"],
 ];
 
-export default function Nav({ repo }: { repo: string }) {
+export default function Nav() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -40,11 +40,8 @@ export default function Nav({ repo }: { repo: string }) {
       </nav>
       <div className="v-nav__end">
         <ThemeToggle />
-        <a className="v-btn v-btn--sm" href={repo} aria-label="Get Daykeel on GitHub">
-          <i className="v-gh" aria-hidden="true" />
-          <span>
-            <span className="v-nav__long">Get Daykeel on </span>GitHub
-          </span>
+        <a className="v-btn v-btn--sm" href="/try/" aria-label="Try Daykeel">
+          Try <span>Daykeel</span>
         </a>
         <button
           className="v-nav__menu"

@@ -47,7 +47,7 @@ export function LiveActivityRow({
   const label = received
     ? progress?.chat
       ? "Writing reply…"
-      : "Updating layout…"
+      : "Rendering UI…"
     : "Generating with " + model + "…";
 
   return (

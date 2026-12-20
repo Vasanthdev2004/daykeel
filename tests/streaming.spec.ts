@@ -75,6 +75,8 @@ test("progressive dashboard reveals bound children and rolls back a bad nested e
     'root = Decision([verdict, board])\nverdict = VerdictBanner("purchase")\nboard = Dashboard([a, b])\na = Row([low, end])\nlow = Metric("lowest")\n';
   await start("Create a dashboard");
   await content(head);
+  const source = article.locator("[data-plan-layout]");
+  await expect(source).toContainText("1 metric");
   await expect(article.locator("[data-metric=lowest]")).toContainText("$2,500");
   await expect(article.locator("[data-metric=closing]")).toHaveCount(0);
   await expect(article).toHaveAttribute("inert", "");
@@ -83,11 +85,15 @@ test("progressive dashboard reveals bound children and rolls back a bad nested e
     "$3,000",
   );
   await expect(article.locator("[data-chart]")).toHaveCount(0);
+  await expect(source).toContainText("2 metrics");
+  await expect(source).not.toContainText("chart");
   await content('ut")');
+  await expect(source).toContainText("2 metrics · 1 chart");
   await expect(article.locator("[data-chart=donut]")).toBeVisible();
   expect(await state()).toBe(initial);
   await finish();
   await expect(article).toHaveAttribute("data-layout-phase", "ready");
+  await expect(button("View layout")).toHaveCount(1);
   await expect.poll(state).not.toBe(initial);
   const saved = await state();
   await start("Switch the donut to a bar");
@@ -104,6 +110,52 @@ test("progressive dashboard reveals bound children and rolls back a bad nested e
   await button("Stop generation").click();
   await expect(article.locator("form")).toHaveCount(0);
   expect(await state()).toBe(saved);
+});
+
+test("a phone shows only resolved OpenUI controls, with the inspected program matching the committed plan", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const { article, start, content, finish, button, control } = await open(page);
+  const source = article.locator("[data-plan-layout]");
+  await expect(source).toHaveCount(0);
+  await start();
+  const [root, verdict, options, chart] = layout("options").split("\n");
+  await content([root, verdict, options.slice(0, -3)].join("\n"));
+  await expect(source).toHaveAttribute("data-plan-layout", "streaming");
+  await expect(source).toContainText("Building with OpenUI");
+  await expect(source).toContainText("Verdict");
+  await expect(source).not.toContainText("Options");
+  await content(options.slice(-3) + "\n" + chart);
+  await expect(source).toContainText("Verdict · Options · Timeline");
+  await expect(source.locator("button")).toHaveCount(0);
+  await finish();
+  await expect(source).toContainText("OpenUI · Local calculations");
+  await expect(button("View layout")).toBeInViewport();
+  await page.screenshot({
+    path: info.outputPath("phone-layout.png"),
+    animations: "disabled",
+  });
+  await button("View layout").click();
+  const dialog = page.getByRole("dialog", { name: "Layout program" });
+  await expect(dialog).toContainText("calculates the amounts on your device");
+  await expect(dialog.locator("pre")).toHaveText(layout("options"));
+  await expect(dialog).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("phone-program.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await start("Keep the camera date");
+  await content(
+    'root = Decision([verdict, split, chart])\nsplit = SplitEditor("invoice")',
+  );
+  await expect(source).toContainText("Verdict · Split · Timeline");
+  await button("Stop generation").click();
+  await expect(source).toContainText("Verdict · Options · Timeline");
+  await button("View layout").click();
+  await expect(dialog.locator("pre")).toHaveText(layout("options"));
+  expect(await control.evaluate((c) => c.calls())).toBe(2);
 });
 
 test("The renderer previews real blocks in order and commits only on DONE, including a follow-up edit", async ({

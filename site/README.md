@@ -2,8 +2,8 @@
 
 The landing page for Daykeel, the local cash-flow planner in the parent folder. It is a separate
 Next.js app (Next 16.5.3, React 19.3.1) built as a static export, so `npm run build` writes a plain
-site to `out/` that any static host can serve. It does not share code, packages or build output with
-the app.
+site to `out/` that any static host can serve. The standalone `/try/` page bundles the app's
+interactive Studio sample with the app's OpenUI runtime, styles and local calculations.
 
 The page was built with the taste-skill kit (tasteskill 2.5.1, MIT, licence in `public/assets/LICENSE`).
 Only the kit files this page loads are kept in `public/assets/`: `system.css`, `system.js`, the `ui/` and
@@ -14,14 +14,31 @@ motion live in `public/v3.css` and `components/Motion.tsx`.
 
 ## Run it
 
+Use Node 24 or newer. Install both sets of dependencies from the repository root.
+
 ```sh
-npm install
-npm run dev      # http://127.0.0.1:3110
-npm run build    # static export in out/
+npm ci
+npm --prefix site ci
+npm --prefix site run dev      # http://127.0.0.1:3110
+npm --prefix site run build    # static export in site/out/
 ```
 
-`out/` links its files from the site root (`/assets/...`), so serve it from its own folder, for
-example `npx serve out`, rather than opening `out/index.html` from disk.
+Serve the exported folder at the root of a static host with directory indexes enabled.
+For example, run `npx serve site/out` and open `/try/`. The local Daykeel server stays private.
+
+### Try the late invoice
+
+Both commands above build the demo once at startup. To refresh just the demo during development,
+run `npm --prefix site run build:try` and reload `/try/`. This writes two copies of the same document.
+
+- `site/public/try/index.html` is copied into the static export when you run the site build.
+- `build/daykeel-try.html` opens directly from disk. It embeds its scripts, styles, fonts, logos and
+  license notices, and leaves out the home link when opened as a local file.
+
+The sample uses fictional March 2027 figures and preset OpenUI layouts. It needs no account or API key.
+It has no access to the app's ledger or providers. Its content security policy blocks network requests.
+The hosted sample shares the site's theme preference. Its feedback form lets visitors save or copy
+their own answers without submitting them.
 
 ## What is on the page
 
@@ -39,9 +56,9 @@ example `npx serve out`, rather than opening `out/index.html` from disk.
 | Questions | Six questions answered from the README, as an accordion |
 | Close | The four commands that run Daykeel, with a copy button, and the paper boat |
 
-Every figure comes from the app's fictional Studio sample (March 2027) or the parent README. The
-main action, **Get Daykeel on GitHub**, links to https://github.com/Vasanthdev2004/daykeel. That
-repository has to be public before the page is shared.
+The primary action **Try the late invoice** opens `/try/`. The setup and source links still
+point to https://github.com/Vasanthdev2004/daykeel. Verify access to that repository before
+publishing the complete landing page.
 
 ## Credits
 
@@ -73,7 +90,7 @@ Photographs: none. The page shows only the product's own interface.
 - **Repository.** The GitHub repository is private at the time of writing; every GitHub link on the
   page leads there.
 
-## Stand-ins
+## Illustrations on the landing page
 
 - The app windows on the page are HTML and SVG rebuilt from the app's screenshots, not screenshots
   or the running app. Their figures are the app's fictional Studio sample.

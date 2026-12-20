@@ -16,7 +16,7 @@ import { Label } from "@/shell/components/ui/label";
 import { SettingResetButton } from "@/shell/components/settings/settingsLayout";
 import { Slider } from "@/shell/components/ui/slider";
 import { ButtonGroup } from "@/shell/components/ui/group";
-import { useId, type ComponentType } from "react";
+import { useId, type ComponentType, type ReactNode } from "react";
 import {
   Check,
   CircleCheck,
@@ -45,7 +45,7 @@ import { SpendingInsights } from "./spending";
 import { SubscriptionWatch } from "./subscriptions";
 import { PersonalChart } from "./personal-chart";
 import { Timeline } from "./timeline";
-import { board, widgets } from "./dashboard";
+import { board, PlanLayout, widgets } from "./dashboard";
 import { isDashboard } from "@/lib/dashboard-catalog";
 import { balanceOn, forecast } from "../lib/forecast";
 import { money, settle } from "../lib/money";
@@ -53,33 +53,39 @@ import { maximumPrice, solve } from "../lib/solver";
 import { spaces } from "../lib/ledger";
 import { advanceDay, tryDate } from "../lib/scenarios";
 import { displayCode, proposal } from "../lib/tools";
-import { blocks, layout, type Block } from "../lib/layout-language";
+import { blocks, layout } from "../lib/layout-language";
+import { bind } from "./decision-block";
 
 function DecisionVerdict() {
-  const { t, l, editQuestion } = useWork();
-  // The offer pairs the proposed price and its forecast in one live region.
-  if (t.code.includes(blocks.counter))
-    return (
-      <div className="mb-4">
-        <TimelineUserMessageRow
-          question={t.lastPrompt || t.question}
-          onEdit={editQuestion}
-        />
-      </div>
-    );
-  return l.space === "Personal" ? <PersonalVerdict /> : <Verdict />;
-}
-
-function Verdict() {
-  const { p, t, l, f, show, editQuestion, edit } = useWork();
-  const b = !f.blocked && f.breach;
-  const isPrice = t.code.includes("PriceControl");
-  return (
+  const { t, l, streaming, editQuestion } = useWork();
+  const question = (
     <>
       <TimelineUserMessageRow
         question={t.lastPrompt || t.question}
         onEdit={editQuestion}
       />
+      {t.generated && (
+        <PlanLayout code={displayCode(t, l)} streaming={streaming} />
+      )}
+    </>
+  );
+  // The offer pairs the proposed price and its forecast in one live region.
+  if (t.code.includes(blocks.counter))
+    return <div className="mb-4">{question}</div>;
+  return l.space === "Personal" ? (
+    <PersonalVerdict>{question}</PersonalVerdict>
+  ) : (
+    <Verdict>{question}</Verdict>
+  );
+}
+
+function Verdict({ children }: { children: ReactNode }) {
+  const { p, t, l, f, show, edit } = useWork();
+  const b = !f.blocked && f.breach;
+  const isPrice = t.code.includes("PriceControl");
+  return (
+    <>
+      {children}
       <Alert
         className="verdict my-5 border-none bg-transparent px-0 py-0 dark:bg-transparent"
         variant={b || f.blocked ? "error" : "success"}
@@ -555,15 +561,6 @@ function Draft() {
   return <ClientRequest text={text} key={text} />;
 }
 
-function bind(key: Block, Component: ComponentType) {
-  const [name, id] = blocks[key].split(/\("|"\)/);
-  return defineComponent({
-    name,
-    description: name + " for " + id,
-    props: z.object({ id: z.literal(id) }),
-    component: ({ props }) => (props.id === id ? <Component /> : null),
-  });
-}
 function byWorkspace(Sample: ComponentType, Personal: ComponentType) {
   return function BoundBlock() {
     const { l } = useWork();
@@ -628,8 +625,8 @@ function PendingChart() {
 // Each program passed validate() or previewLayout(), so it holds allowlisted
 // components and catalog strings only. Without onAction or toolProvider, the
 // Renderer has nothing to call.
-export function Surface({ streaming }: { streaming: boolean }) {
-  const { t, l, draftPaused, confirmTerms, edit } = useWork();
+export function Surface() {
+  const { t, l, streaming, draftPaused, confirmTerms, edit } = useWork();
   return (
     <>
       {draftPaused && !streaming && (

@@ -216,6 +216,7 @@ function WorkspaceView({
         : "Connect phone";
   const [store, setStore] = useState(initial);
   const [ready, setReady] = useState(false);
+  const [firstVisit, setFirstVisit] = useState(false);
   const [failed, setFailed] = useState(false);
   const [history, setHistory] = useState<Store[]>([]);
   // Keep a readable decision column alongside the sidebar on tablets.
@@ -505,7 +506,7 @@ function WorkspaceView({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        setStore(remote?.current.store ?? load());
+        setStore(remote?.current.store ?? load(() => setFirstVisit(true)));
       } catch {
         setFailed(true);
         notify(
@@ -928,6 +929,25 @@ function WorkspaceView({
     planned.current = { id: next.active, question: q };
     dismiss();
   }
+  function keepTrial({ plan, code }: Pick<Decision, "plan" | "code">) {
+    const source = workspace("Studio").tools[0];
+    const next = duplicate(
+      w,
+      {
+        ...source,
+        seen: l.revision,
+        plan,
+        code,
+        question: "Can I cover rent after buying the camera?",
+      },
+      "Camera and rent",
+    );
+    if (commit(next)) {
+      setFirstVisit(false);
+      setHome(null);
+      dismiss();
+    }
+  }
   // A stress test from Ask Daykeel opens as a copy. The open decision keeps
   // its plan.
   function tryInCopy(patch: Partial<Scenario>, name: string) {
@@ -1325,6 +1345,7 @@ function WorkspaceView({
           l,
           book: store,
           paired: !!remote,
+          streaming: !!preview,
           draftPaused: waiting || paused.includes(contentKey),
           confirmTerms,
           openHistory,
@@ -1620,6 +1641,16 @@ function WorkspaceView({
                     />
                   ) : home === "today" && !preview ? (
                     <Today
+                      welcome={firstVisit && !remote}
+                      dismissWelcome={() => setFirstVisit(false)}
+                      keepTrial={
+                        l.space === "Studio" &&
+                        !remote &&
+                        !failed &&
+                        l.revision === 0
+                          ? keepTrial
+                          : undefined
+                      }
                       openTool={openTodayView}
                       ask={askFromToday}
                       openPlan={openPlanView}
@@ -1633,7 +1664,7 @@ function WorkspaceView({
                     !preview ? (
                     <TodayToolView tool={home} back={openToday} top={top} />
                   ) : (
-                    <Surface streaming={!!preview} />
+                    <Surface />
                   )}
                 </motion.div>
               </article>

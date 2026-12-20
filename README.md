@@ -2,6 +2,8 @@
 
 **Cash flow, day by day.**
 
+What if you finish March with $3,000 and still come up $300 short on rent? Try a photographer’s late invoice, change the client’s offer, then test the camera budget down to the last yen.
+
 ![Daykeel sailboat and wordmark](brand/social/link-preview.png)
 
 Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork files](brand/README.md). The app keeps its previous identifiers so existing What If workspaces, pairing links and backups remain usable. Install an update on the same device or reopen the same browser origin to keep your data.
@@ -9,6 +11,21 @@ Open the [brand guide](brand/Daykeel-Guide.pdf) or browse the [logo and artwork 
 Try a purchase against a dated cash ledger, compare payment schedules and keep a decision that updates when a bill arrives. Personal holds your own entries. Studio and Household contain separate fictional March 2027 examples.
 
 **Independent project.** Daykeel is [built with OpenUI](#built-with-openui) and uses MIT-licensed work from T3 Tools Inc. and Thesys Inc. Neither company is affiliated with or endorses this project. See [Sources](#sources) for revisions and licenses.
+
+## Try the late invoice
+
+On first launch, choose **Try the late invoice** at the top of Today. On later visits, look below **Ask Daykeel** on Today. The sample has its own fictional Studio ledger. Closing it discards the experiment. In an unchanged local Studio workspace, **Save a copy in Studio** opens the result as a separate decision.
+
+For a single file you can open offline or share with a tester, run the following from the repository root with Node 24 or newer.
+
+```sh
+npm ci
+npm --prefix site run build:try
+```
+
+Open `build/daykeel-try.html` in a browser. No server, account or API key is needed. The [landing page](site/README.md) also serves this file at `/try/`. **Give feedback** lets a participant copy or download answers locally. See the [in-person test guide](docs/freelancer-test.md) for the tasks and consent wording.
+
+**What OpenUI does.** The offline sample renders preset OpenUI programs with the same component IDs and finance engine as the app. In a connected plan, ask “Client pays 2 weeks late” and then “Keep the camera date.” Watch the controls appear as the model writes each layout. **View layout** shows the program Daykeel rendered. Amounts and the one-yen check are calculated on the device.
 
 ## Run locally
 

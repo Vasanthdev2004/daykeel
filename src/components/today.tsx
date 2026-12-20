@@ -10,8 +10,18 @@ import {
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
+  Camera,
+  X,
 } from "lucide-react";
 import { Button, InlineButton } from "@/shell/components/ui/button";
+import {
+  Dialog,
+  DialogPopup,
+  DialogTitle,
+  DialogDescription,
+} from "@/shell/components/ui/dialog";
+import { StudioTrial } from "./try-daykeel";
+import type { runTrial } from "@/lib/studio-trial";
 import {
   Alert,
   AlertDescription,
@@ -70,11 +80,17 @@ const personalKinds: Record<string, string> = {
 
 export function Today({
   ask,
+  welcome,
+  dismissWelcome,
+  keepTrial,
   openPlan,
   openCalendar,
   openTool,
 }: {
   ask: (question: string) => void;
+  welcome: boolean;
+  dismissWelcome: () => void;
+  keepTrial?: (answer: ReturnType<typeof runTrial>) => void;
   openPlan: () => void;
   openCalendar?: () => void;
   openTool: (id: TodayTool) => void;
@@ -85,8 +101,10 @@ export function Today({
     {},
   );
   const [showAll, setShowAll] = useState(false);
+  const [trying, setTrying] = useState(false);
   const [chosen, choose] = useState<NextStep>();
   const personal = l.space === "Personal";
+  const intro = welcome && l.space === "Studio" && l.revision === 0;
   const iso = personal ? localDay() : sampleToday;
   const now = personal ? dayNumber(iso) : 1;
   const money = (n: bigint) => formatAmount(n, l.accountCurrency);
@@ -162,6 +180,58 @@ export function Today({
 
   return (
     <div className="@container space-y-4 @xl:space-y-5" data-today="">
+      {intro && (
+        <Card
+          title="Studio sample"
+          badge={<Camera className="size-4 text-muted-foreground" />}
+          className="[&_[data-slot=card-content]]:mt-2"
+          actions={
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Dismiss sample"
+              onClick={dismissWelcome}
+            >
+              <X />
+            </Button>
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="max-w-md text-balance text-xl leading-tight font-semibold tracking-tight @xl:text-2xl">
+              I’ll end March with $3,000. Could I still miss rent?
+            </h2>
+            <Button
+              className="min-h-11 @xl:min-h-9"
+              onClick={() => setTrying(true)}
+            >
+              Try the late invoice <ArrowRight />
+            </Button>
+          </div>
+        </Card>
+      )}
+      {trying && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setTrying(false);
+          }}
+        >
+          <DialogPopup className="max-w-2xl">
+            <div className="flex items-center gap-2 px-5 py-4 pe-14">
+              <Camera className="size-4 text-muted-foreground" />
+              <DialogTitle className="text-sm font-medium">
+                Studio sample · March 2027
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Explore a fictional late invoice without changing your plan.
+              </DialogDescription>
+            </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-6">
+              <StudioTrial onKeep={keepTrial} />
+            </div>
+          </DialogPopup>
+        </Dialog>
+      )}
       <header className="space-y-5">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
@@ -433,6 +503,15 @@ export function Today({
                 </Button>
               ))}
             </SettingsGroup>
+            {!intro && (
+              <Button
+                variant="outline"
+                size="sm-touch"
+                onClick={() => setTrying(true)}
+              >
+                <Camera /> Try the late invoice
+              </Button>
+            )}
           </section>
         </div>
         <section

@@ -4,7 +4,13 @@
  * filters/FilterBar and metrics/Kpis @ ddaec48, and T3 Tools Inc.
  * components/chat/ProposedPlanCard.tsx and ui/menu.tsx @ 0cf50e1.
  * MIT, see LICENSE.visuals and LICENSE.shell. */
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { z } from "zod/v4";
 import {
   ArrowDownRight,
@@ -15,6 +21,7 @@ import {
   ChevronDown,
   Filter,
   LayoutDashboard,
+  PanelsTopLeft,
   RotateCcw,
   TableProperties,
 } from "lucide-react";
@@ -39,8 +46,10 @@ import {
 } from "@/lib/dashboard-data";
 import { formatAmount } from "@/lib/currencies";
 import { validate } from "@/lib/layout-language";
+import { layoutSummary } from "@/lib/layout-summary";
 import { Card } from "@/shell/components/ui/card";
 import { Button } from "@/shell/components/ui/button";
+import { Spinner } from "@/shell/components/ui/spinner";
 import { ChoiceMenu } from "@/shell/components/ui/choices";
 import {
   Dialog,
@@ -321,7 +330,7 @@ export function DataView({
   );
 }
 
-function ProgramView({ code }: { code: string }) {
+function ProgramView({ code, summary }: { code: string; summary?: string }) {
   const today = useContext(TodayBoard);
   const [open, setOpen] = useState(false);
   return (
@@ -341,16 +350,52 @@ function ProgramView({ code }: { code: string }) {
           <DialogDescription>
             {today
               ? "Daykeel builds this dashboard on your device from your ledger. Chart changes here only affect Today."
-              : "The model can choose these components and their order. Values come from your local ledger. This view includes any chart changes you made."}
+              : summary
+                ? "The AI picked the controls for your question. Daykeel calculates the amounts on your device. This OpenUI program includes any changes you made."
+                : "This OpenUI dashboard uses your local ledger. The program includes any chart changes you made."}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-auto px-5 pb-5">
+          {summary && <p className="mb-3 text-sm font-medium">{summary}</p>}
           <pre className="rounded-xl border border-border/60 bg-muted/40 p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap select-text">
             {code}
           </pre>
         </div>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+// Follow the same resolved program as the renderer, never raw model tokens.
+// The program stays inspectable after local edits, including chart changes.
+export function PlanLayout({
+  code,
+  streaming,
+}: {
+  code: string;
+  streaming: boolean;
+}) {
+  const { brief, full } = useMemo(() => layoutSummary(code), [code]);
+  return (
+    <div
+      data-plan-layout={streaming ? "streaming" : "ready"}
+      className="mt-3 flex min-h-10 items-center gap-2 text-xs text-muted-foreground"
+    >
+      {streaming ? (
+        <Spinner size="sm" className="shrink-0" />
+      ) : (
+        <PanelsTopLeft className="size-3.5 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="font-medium text-secondary-label">
+          {streaming ? "Building with OpenUI" : "OpenUI · Local calculations"}
+        </div>
+        <div className="truncate" title={full}>
+          {brief}
+        </div>
+      </div>
+      {!streaming && <ProgramView code={code} summary={full} />}
+    </div>
   );
 }
 
@@ -371,7 +416,9 @@ function Dashboard({ children }: { children: ReactNode }) {
             <LayoutDashboard className="size-4 text-icon-muted" />
             Dashboard
           </h2>
-          <ProgramView code={today?.program ?? t.code} />
+          {(today || !t.generated) && (
+            <ProgramView code={today?.program ?? t.code} />
+          )}
         </div>
         {children}
       </div>

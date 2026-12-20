@@ -689,9 +689,12 @@ export function serializeStore(store: Store) {
 export function save(store: Store) {
   localStorage.setItem(storageKey, serializeStore(store));
 }
-export function load(): Store {
+export function load(onFirstVisit?: () => void): Store {
   const raw = localStorage.getItem(storageKey);
-  if (!raw) return initial();
+  if (!raw) {
+    onFirstVisit?.();
+    return initial();
+  }
   return parseStore(raw);
 }
 export function parseStore(raw: string): Store {
