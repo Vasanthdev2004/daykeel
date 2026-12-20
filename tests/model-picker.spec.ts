@@ -277,7 +277,7 @@ const railCatalogs: Record<string, object[]> = {
   ],
 };
 
-async function mockRail(page: Page) {
+async function mockRail(page: Page, catalogs = railCatalogs) {
   const calls: { action: string; provider: string; model?: string }[] = [];
   const remote: string[] = [];
   page.on("request", (r) => {
@@ -287,7 +287,7 @@ async function mockRail(page: Page) {
     const data = route.request().postDataJSON();
     calls.push(data);
     if (data.action === "status") {
-      const catalog = railCatalogs[data.provider] as { id: string }[];
+      const catalog = catalogs[data.provider] as { id: string }[];
       await route.fulfill({
         json: {
           installed: true,
@@ -1104,7 +1104,91 @@ test("a saved alias marks its listed model, and a refused switch says so", async
   });
 });
 
-test("a double click on a connection opens it in place and never picks a model", async ({
+for (const width of [1440, 390]) {
+  test.describe(`connection at the bottom · ${width}px`, () => {
+    const phone = width === 390;
+    test.use({ viewport: { width, height: 844 }, hasTouch: phone });
+    test("expanding OpenRouter reveals its first models without a second scroll", async ({
+      page,
+    }, info) => {
+      const { calls } = await mockRail(page, {
+        ...railCatalogs,
+        opencode: [
+          ...Array.from({ length: 20 }, (_, i) => ({
+            id: `ollama-cloud/cloud-${i}`,
+            group: "Ollama Cloud",
+          })),
+          // This first name wraps on narrow screens.
+          {
+            ...openRouterRows[0],
+            name: "Model 0 With A Long Display Name (free)",
+          },
+          ...openRouterRows.slice(1),
+        ],
+      });
+      const press = (row: Locator) => (phone ? row.tap() : row.click());
+      await press(picker(page));
+      await expect(page.getByText("Checking…")).toBeHidden();
+      await press(tab(page, "OpenCode"));
+      const toggle = heading(page, "OpenRouter");
+      await isOpen(toggle, false);
+      const pane = popup(page).locator('[data-slot="scroll-area-viewport"]');
+      await pane.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      await press(toggle);
+      await isOpen(toggle, true);
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      const rows = page.getByRole("option", { name: /^Model \d/ });
+      await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      await expect(rows.nth(2)).toBeInViewport({ ratio: 1 });
+      await popup(page).screenshot({ path: info.outputPath("expanded.png") });
+      expect(calls.filter((c) => c.action === "select")).toEqual([]);
+      await press(rows.first());
+      await expect(popup(page)).toBeHidden();
+      expect(calls.at(-1)).toEqual({
+        action: "select",
+        provider: "opencode",
+        model: openRouterRows[0].id,
+      });
+    });
+  });
+}
+
+test("Enter on Show more reveals older models and keeps the highlight on the toggle", async ({
+  page,
+}) => {
+  await mockRail(page, {
+    ...railCatalogs,
+    claude: [
+      ...Array.from({ length: 15 }, (_, i) => ({ id: `claude-model-${i}` })),
+      { id: "claude-opus-4-8", name: "Opus 4.8", legacy: true },
+    ],
+  });
+  await picker(page).click();
+  await expect(page.getByText("Checking…")).toBeHidden();
+  await tab(page, "Claude Code").click();
+  await search(page).press("End");
+  const more = page.getByRole("option", { name: /^Show 1 more/ });
+  await expect(more).toHaveAttribute("data-highlighted");
+  await expect(more).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("option", { name: /^Show less/ }),
+  ).toHaveAttribute("data-highlighted");
+  await expect(page.getByRole("option", { name: /^Opus 4\.8/ })).toBeInViewport(
+    { ratio: 1 },
+  );
+});
+
+// The last model now sits under the original press. A second click or tap
+// there must still leave the connection open without switching models.
+const lastOllamaModel = (page: Page) =>
+  page
+    .getByRole("group", { name: "Ollama Cloud via OpenCode" })
+    .getByRole("option")
+    .last();
+
+test("a double click on a connection opens it and never picks a model", async ({
   page,
 }) => {
   const { calls } = await mockRail(page);
@@ -1116,7 +1200,7 @@ test("a double click on a connection opens it in place and never picks a model",
   const at = (await ollama.boundingBox())!.y;
   await ollama.dblclick();
   await isOpen(ollama, true);
-  expect((await ollama.boundingBox())!.y).toBeCloseTo(at, 0);
+  expect((await lastOllamaModel(page).boundingBox())!.y).toBeCloseTo(at, 0);
   await expect(popup(page)).toBeVisible();
   expect(calls.filter((c) => c.action === "select")).toEqual([]);
 });
@@ -1148,7 +1232,10 @@ test.describe("double tap", () => {
     }
     await page.waitForTimeout(300);
     await isOpen(ollama, true);
-    expect((await ollama.boundingBox())!.y).toBeCloseTo(box.y, 0);
+    expect((await lastOllamaModel(page).boundingBox())!.y).toBeCloseTo(
+      box.y,
+      0,
+    );
     await expect(popup(page)).toBeVisible();
     expect(calls.filter((c) => c.action === "select")).toEqual([]);
   });

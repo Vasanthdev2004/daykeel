@@ -287,10 +287,8 @@ function catalogTabs(
   return tabs;
 }
 
-/** What one provider's pane lists, given the rows the user opened or
-    closed. A toggle keeps its place and only adds or removes the rows below
-    it, so the highlight, and the row under a finger that taps twice, stay
-    on the toggle the user pressed. */
+/** A toggle keeps its list index and only adds or removes the rows below
+    it, so the keyboard highlight stays on the toggle the user pressed. */
 function tabBlocks(
   tab: Tab,
   toggled: ReadonlySet<string>,
@@ -379,6 +377,25 @@ function offsetIn(viewport: HTMLElement, el: HTMLElement) {
   const frame = viewport.getBoundingClientRect();
   const scale = frame.height / viewport.offsetHeight || 1;
   return (el.getBoundingClientRect().top - frame.top) / scale;
+}
+
+// Leave the heading in place when possible. At the bottom, make room for
+// the first few models, including any names that wrap on a narrow screen.
+function toggleTop(viewport: HTMLElement, toggle: HTMLElement, top: number) {
+  if (toggle.dataset.expanded !== "true") return top;
+  let room = viewport.clientHeight - toggle.offsetHeight - 4;
+  let row = toggle.nextElementSibling;
+  for (let i = 0; i < 3 && row instanceof HTMLElement; i++) {
+    if (row.hasAttribute("data-model-toggle")) break;
+    room -= row.offsetHeight;
+    row = row.nextElementSibling;
+  }
+  // Keep "Show less" clear of its connection's sticky heading.
+  const header = toggle.parentElement?.querySelector<HTMLElement>(
+    "[data-model-section-toggle]",
+  );
+  const minTop = header && header !== toggle ? header.offsetHeight : 0;
+  return Math.min(top, Math.max(minTop, room));
 }
 
 /** Keeps wheel and touch scrolling over the picker from moving the page
@@ -718,7 +735,7 @@ export function ProviderModelPicker({
   const [tab, setTab] = useState<Provider>();
   // Sections and "Show more" rows the user opened or closed this time.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(noToggles);
-  // The toggle just pressed and its place in the pane, held there.
+  // The toggle just pressed and its place in the pane before the list changes.
   const pressedToggle = useRef<{ key: string; top: number }>(undefined);
   // When and where a pointer last pressed a toggle, so the second press of
   // a double tap or click never undoes it or picks a model.
@@ -918,9 +935,8 @@ export function ProviderModelPicker({
     revealed.current = false;
   }, [pane, phone]);
 
-  // A pressed toggle stays where it was, as in T3's
-  // toggleSubProviderSection: opening adds rows below it, and closing a
-  // connection whose heading was held at the top keeps the heading there.
+  // Scroll only the model pane. Closing a connection from its sticky
+  // heading keeps that heading at the top of the pane.
   useLayoutEffect(() => {
     const pressed = pressedToggle.current;
     if (!pressed) return;
@@ -930,7 +946,8 @@ export function ProviderModelPicker({
       `[data-model-toggle="${CSS.escape(pressed.key)}"]`,
     );
     if (viewport && toggle)
-      viewport.scrollTop += offsetIn(viewport, toggle) - pressed.top;
+      viewport.scrollTop +=
+        offsetIn(viewport, toggle) - toggleTop(viewport, toggle, pressed.top);
   });
 
   // Shows the current model when its provider's list arrives after the pane
