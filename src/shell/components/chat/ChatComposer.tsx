@@ -11,7 +11,9 @@ import {
   CalendarDays,
   LayoutDashboard,
   ChevronsUpDown,
-  Ellipsis,
+  FolderOpen,
+  Info,
+  Square,
   SquarePen,
   Smartphone,
   Monitor,
@@ -23,6 +25,12 @@ import {
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { Button } from "../ui/button";
 import { ChoiceMenu } from "../ui/choices";
+import {
+  Popover,
+  PopoverPopup,
+  PopoverTitle,
+  PopoverTrigger,
+} from "../ui/popover";
 import { MenuSeparator, MenuItem } from "../ui/menu";
 import { useWork, type Notice } from "@/components/context";
 import { accountId, accountName, accounts } from "@/lib/accounts";
@@ -119,7 +127,8 @@ export function ChatComposer({
   // The post-interrupt guard prevents a second click from immediately resubmitting.
   const { book, chooseAccount, openAccounts, preferences } = useWork();
   const lastStop = useRef(0);
-  const narrow = useMediaQuery({ max: 500 });
+  const narrow = useMediaQuery("max-sm");
+  const personal = w.ledger.space === "Personal";
   const modelLabel = useActiveModelLabel(providerState);
   // Spaces alone keep it compact, so the one a held Space types before
   // push-to-talk takes over doesn't resize the composer.
@@ -173,8 +182,71 @@ export function ChatComposer({
   function submit(q: string) {
     if (!listening) send(q);
   }
+  const counter = value.length >= 440 && (
+    <span className="tabular-nums" aria-live="polite">
+      {value.length} / {maxQuestion}
+    </span>
+  );
+  const assumptions = (
+    <ComposerControl
+      size="xs"
+      className="max-sm:h-9 max-sm:min-w-11 max-sm:px-1 max-sm:text-xs max-sm:@max-[340px]/composer-surface:px-0"
+      onClick={edit}
+      aria-label="Edit assumptions"
+    >
+      <ComposerControlIcon
+        icon={SlidersHorizontal}
+        size="xs"
+        className="max-sm:size-3.5"
+      />
+      {(!narrow || (!personal && !counter)) && (
+        <span
+          data-composer-control-label
+          className="@max-[275px]/composer-surface:hidden"
+        >
+          Assumptions
+        </span>
+      )}
+    </ComposerControl>
+  );
+  const decisions = (
+    <ChoiceMenu
+      side="top"
+      value={t.id}
+      items={w.tools.map((d) => ({ value: d.id, label: d.name }))}
+      onChange={(id) => {
+        const decision = w.tools.find((d) => d.id === id);
+        if (decision) select(decision);
+      }}
+      trigger={
+        <ComposerControl
+          size="xs"
+          aria-label={"Switch decision · " + t.name}
+          className="min-w-8 max-w-48 shrink data-popup-open:bg-accent max-sm:h-9 max-sm:min-w-11 max-sm:px-1 max-sm:text-xs"
+        >
+          <span
+            data-composer-control-label
+            className="truncate @max-[420px]/composer-surface:hidden"
+          >
+            {t.name}
+          </span>
+          <FolderOpen className="size-4 @min-[420px]/composer-surface:hidden" />
+          {narrow && !personal && (
+            <span className="@max-[350px]/composer-surface:hidden @min-[420px]/composer-surface:hidden">
+              Decision
+            </span>
+          )}
+          <ChevronsUpDown className="size-3.5 @max-[420px]/composer-surface:hidden" />
+        </ComposerControl>
+      }
+    >
+      <MenuItem onClick={onNew}>
+        <SquarePen /> New decision
+      </MenuItem>
+    </ChoiceMenu>
+  );
   return (
-    <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1">
+    <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1 max-sm:pb-1">
       <ComposerSurface.Shell contextRow>
         {voiceShown && (
           <ComposerSpeechNotice
@@ -338,80 +410,8 @@ export function ChatComposer({
                     <Kbd className="ml-auto">Ctrl K</Kbd>
                   </MenuItem>
                 </MorphingActions>
-                <ComposerControl
-                  size="xs"
-                  className={compact ? "size-11 px-0" : undefined}
-                  onClick={edit}
-                  aria-label="Edit assumptions"
-                >
-                  <ComposerControlIcon
-                    icon={SlidersHorizontal}
-                    size={compact ? "sm" : "xs"}
-                    className={compact ? "size-4" : undefined}
-                  />
-                  <span
-                    data-composer-control-label
-                    className={
-                      compact
-                        ? "hidden"
-                        : "@max-[275px]/composer-surface:hidden"
-                    }
-                  >
-                    Assumptions
-                  </span>
-                </ComposerControl>
-                <ChoiceMenu
-                  side="top"
-                  value={t.id}
-                  items={w.tools.map((d) => ({ value: d.id, label: d.name }))}
-                  onChange={(id) => {
-                    const decision = w.tools.find((d) => d.id === id);
-                    if (decision) select(decision);
-                  }}
-                  trigger={
-                    <ComposerControl
-                      size="xs"
-                      aria-label={"Switch decision · " + t.name}
-                      className={
-                        compact
-                          ? "size-11 px-0"
-                          : "min-w-0 max-w-48 shrink data-popup-open:bg-accent @max-[400px]/composer-surface:min-w-8"
-                      }
-                    >
-                      <span
-                        data-composer-control-label
-                        className={
-                          compact
-                            ? "hidden"
-                            : "truncate @max-[400px]/composer-surface:hidden"
-                        }
-                      >
-                        {t.name}
-                      </span>
-                      <ChevronsUpDown
-                        data-composer-control-chevron
-                        className={
-                          compact
-                            ? "hidden"
-                            : "@max-[400px]/composer-surface:hidden"
-                        }
-                      />
-                      <ComposerControlIcon
-                        icon={Ellipsis}
-                        size="sm"
-                        className={
-                          compact
-                            ? "size-4"
-                            : "@min-[400px]/composer-surface:hidden"
-                        }
-                      />
-                    </ComposerControl>
-                  }
-                >
-                  <MenuItem onClick={onNew}>
-                    <SquarePen /> New decision
-                  </MenuItem>
-                </ChoiceMenu>
+                {!narrow && assumptions}
+                {!narrow && decisions}
                 {providerState.platform === "linked" ? (
                   <Button
                     variant="ghost-muted"
@@ -461,8 +461,7 @@ export function ChatComposer({
               {voiceShown && (
                 <ComposerSpeechButton
                   state={voice.state}
-                  compact={compact}
-                  className="ms-auto"
+                  className="ms-auto max-sm:size-11"
                   unavailable={unavailable}
                   holdToTalk={holdToTalk}
                   onStart={voice.start}
@@ -474,12 +473,10 @@ export function ChatComposer({
                   {waiting ? (
                     <TooltipTrigger
                       render={
-                        <button
-                          type="button"
-                          className={
-                            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none" +
-                            " size-9 sm:size-8"
-                          }
+                        <Button
+                          size="icon"
+                          variant="destructive"
+                          className="rounded-full"
                           aria-label="Stop generation"
                           onPointerDown={(e) => e.preventDefault()}
                           onClick={() => {
@@ -489,22 +486,15 @@ export function ChatComposer({
                         />
                       }
                     >
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 12 12"
-                        fill="currentColor"
-                        aria-hidden="true"
-                      >
-                        <rect x="2" y="2" width="8" height="8" rx="1.5" />
-                      </svg>
+                      <Square className="size-2.5 fill-current" />
                     </TooltipTrigger>
                   ) : (
                     <TooltipTrigger
                       render={
-                        <button
+                        <Button
                           type="submit"
-                          className="relative isolate flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
+                          size="icon"
+                          className="rounded-full border-transparent bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
                           disabled={!value.trim() || listening}
                           aria-label="Ask"
                         />
@@ -525,19 +515,13 @@ export function ChatComposer({
             </div>
           </form>
         </ComposerSurface.Host>
-        <ComposerSurface.ContextStrip className="justify-between text-xs @max-[370px]/composer-surface:text-[11px] @max-[335px]/composer-surface:gap-1 @max-[335px]/composer-surface:px-0.5 @max-[335px]/composer-surface:tracking-tight">
-          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-            {w.ledger.space !== "Personal" && (
-              <CalendarDays
-                className="shrink-0 @max-[335px]/composer-surface:hidden"
-                size={13}
-              />
-            )}
-            {value.length >= 440 ? (
-              <span className="tabular-nums" aria-live="polite">
-                {value.length} / 500
-              </span>
-            ) : w.ledger.space === "Personal" ? (
+        <ComposerSurface.ContextStrip className="justify-between gap-1 pt-1 text-xs max-sm:px-0">
+          <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+            {narrow && assumptions}
+            {narrow && counter}
+            {!narrow && !personal && <CalendarDays size={13} />}
+            {!narrow && (counter || (!personal && "Mar 2027 · USD"))}
+            {personal && !counter && (
               <ChoiceMenu
                 value={accountId(w)}
                 onChange={chooseAccount}
@@ -550,7 +534,7 @@ export function ChatComposer({
                   <Button
                     variant="ghost-muted"
                     size="xs"
-                    className="min-w-0 max-w-52 shrink gap-1 px-1 text-xs tabular-nums"
+                    className="min-w-0 max-w-52 shrink gap-1 px-1 text-xs tabular-nums max-sm:h-9"
                     aria-label={
                       "Switch account · " +
                       accountName(w) +
@@ -559,7 +543,7 @@ export function ChatComposer({
                     }
                   >
                     <span className="truncate">{accountName(w)}</span>
-                    <span className="shrink-0">
+                    <span className="shrink-0 @max-[370px]/composer-surface:hidden">
                       · {w.ledger.accountCurrency}
                     </span>
                     <ChevronsUpDown className="size-3.5 shrink-0" />
@@ -573,27 +557,103 @@ export function ChatComposer({
                   Reconcile statement
                 </MenuItem>
               </ChoiceMenu>
-            ) : (
-              "Mar 2027 · USD"
             )}
-          </span>
-          <span className="text-right">
-            {chat
-              ? sharingTotals
-                ? "Sends question, recent turns + totals"
-                : "Sends question + recent turns"
-              : providerState.platform === "linked"
-                ? saving
-                  ? "Saving to desktop…"
-                  : "Saved on desktop"
-                : providerState.platform === "offline"
-                  ? "Local calculations only"
-                  : w.ledger.space === "Personal"
-                    ? "Sends prompt and layout IDs"
-                    : "Sends prompt, dates, lock and layout IDs"}
-          </span>
+            {narrow && decisions}
+          </div>
+          {providerState.platform === "offline" ? (
+            <span>Local calculations only</span>
+          ) : !chat && providerState.platform === "linked" ? (
+            <span>{saving ? "Saving to desktop…" : "Saved on desktop"}</span>
+          ) : (
+            <SharingDetails
+              chat={chat}
+              sharingTotals={sharingTotals}
+              personal={personal}
+            />
+          )}
         </ComposerSurface.ContextStrip>
       </ComposerSurface.Shell>
     </div>
+  );
+}
+
+function SharingDetails({
+  chat,
+  sharingTotals,
+  personal,
+}: {
+  chat?: boolean;
+  sharingTotals?: boolean;
+  personal: boolean;
+}) {
+  const summary = chat
+    ? sharingTotals
+      ? "Sends question, recent turns + totals"
+      : "Sends question + recent turns"
+    : personal
+      ? "Sends prompt + layout"
+      : "Sends prompt, dates + layout";
+  const shortSummary = chat
+    ? sharingTotals
+      ? "totals too"
+      : "text + history"
+    : personal
+      ? "text + layout"
+      : "text + dates";
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost-muted"
+            size="xs"
+            className="gap-1.5 px-1 text-xs font-normal max-sm:h-9 @max-[340px]/composer-surface:ps-0"
+          />
+        }
+      >
+        <span className="sr-only">What gets sent · </span>
+        <span className="@max-[480px]/composer-surface:hidden">{summary}</span>
+        <span className="@min-[480px]/composer-surface:hidden">
+          Sends {shortSummary}
+        </span>
+        <Info className="size-3.5" />
+      </PopoverTrigger>
+      <PopoverPopup side="top" align="end" width="md" touchBackdrop>
+        <PopoverTitle>What gets sent</PopoverTitle>
+        <div className="mt-2 space-y-2 text-sm leading-5 text-muted-foreground">
+          {chat ? (
+            <>
+              <p>
+                Your AI provider receives your question, today’s date, the type
+                of workspace and up to six recent exchanges, including tool
+                choices.
+              </p>
+              <p>
+                {sharingTotals
+                  ? "Automatic sharing is on. Follow-ups can include dates, balances, cash flow totals and your reserve."
+                  : "Calculation results stay on your device unless you choose to share them."}
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                Your AI provider receives your prompt and references to the
+                current layout, when available.
+                {personal
+                  ? " Daykeel identifies this as a Personal workspace."
+                  : " It also sends the sample purchase and invoice dates and whether the purchase date is locked."}
+              </p>
+              <p>
+                Questions passed to Ask Daykeel can include recent exchanges.
+              </p>
+            </>
+          )}
+          <p>
+            Daykeel doesn’t attach your ledger. Anything you type is part of the
+            question.
+          </p>
+        </div>
+      </PopoverPopup>
+    </Popover>
   );
 }

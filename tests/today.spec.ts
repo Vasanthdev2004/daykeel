@@ -19,7 +19,49 @@ const sidebar = (p: Page, name: string) =>
 const snapshot = (p: Page) =>
   p.evaluate(() => localStorage.getItem("what-if.demo.v1"));
 
-test("Daykeel opens on Today with the plan at a glance", async ({ page: p }) => {
+test("Today aligns amounts when metric labels wrap on a narrow phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  const values = page.locator(
+    "[data-today-board] [data-metric] > .tabular-nums",
+  );
+  await expect(values).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  const tops = await values.evaluateAll((items) =>
+    items.map((el) => el.getBoundingClientRect().top),
+  );
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+});
+
+test("Today chart changes are local to the displayed dashboard", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  const board = p.locator("[data-today-board]");
+  await expect(
+    board.locator('[data-series="balances"] [data-chart="area"]'),
+  ).toBeVisible();
+  const before = await snapshot(p);
+  await board.getByRole("button", { name: "Balance over time · Area" }).click();
+  await p.getByRole("menuitemradio", { name: "Line", exact: true }).click();
+  await expect(
+    board.locator('[data-series="balances"] [data-chart="line"]'),
+  ).toBeVisible();
+  await board.getByRole("button", { name: "View layout" }).click();
+  const code = p.getByRole("dialog", { name: "Layout program" }).locator("pre");
+  await expect(code).toContainText("root = Dashboard(");
+  await expect(code).toContainText('Chart("balances", "line")');
+  await p.keyboard.press("Escape");
+  await p.getByRole("button", { name: "Open the plan" }).click();
+  await expect(p.locator(".verdict")).toBeVisible();
+  expect(await snapshot(p)).toBe(before);
+});
+
+test("Daykeel opens on Today with the plan at a glance", async ({
+  page: p,
+}) => {
   const errors: string[] = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto("/");
@@ -101,7 +143,9 @@ test("the composer on Today asks Daykeel, and Settings can open on the plan", as
   await p.goto("/");
   await expect(today(p)).toBeVisible();
   await expect(p.getByText("Sends question + recent turns")).toBeVisible();
-  await p.getByLabel("Message Daykeel").fill("When does my balance get lowest?");
+  await p
+    .getByLabel("Message Daykeel")
+    .fill("When does my balance get lowest?");
   await p.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(p.locator("[data-agent-turn]")).toHaveCount(1);
   await expect(today(p)).toHaveCount(0);

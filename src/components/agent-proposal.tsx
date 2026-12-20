@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shell/components/ui/button";
 import { Card } from "@/shell/components/ui/card";
 import { Kpis } from "@/visuals/charts/Kpis";
@@ -35,16 +35,27 @@ export function AgentProposal({
   const { l, p, f, accountName, setLedger, edit, notify } = useWork();
   const [today] = useState(localDay);
   const handled = useRef<FinanceAction | null>(null);
+  const preview = useRef<HTMLElement>(null);
+  // The same review can appear above a dial or below a long answer.
+  // Reveal it once, without moving keyboard focus onto an approval.
+  useEffect(() => {
+    preview.current?.scrollIntoView({ block: "nearest" });
+  }, [question]);
   const proposal = previewAction(l, p, action, question, today);
   if ("error" in proposal)
     return (
-      <Card title="A detail needs checking">
-        <p className="text-sm text-muted-foreground">
-          {proposal.error} Nothing changed.
-        </p>
-        <div className="mt-3 flex justify-end">
+      <Card
+        ref={preview}
+        title="A detail needs checking"
+        className="scroll-mt-16 scroll-mb-3"
+        data-agent-proposal=""
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-40 flex-1 text-sm text-muted-foreground wrap-anywhere">
+            {proposal.error} Nothing changed.
+          </p>
           <Button
-            size="sm"
+            size="sm-touch"
             variant="outline"
             onClick={() => onDone("Dismissed. No change made.", false)}
           >
@@ -92,17 +103,20 @@ export function AgentProposal({
 
   return (
     <Card
+      ref={preview}
       title={proposal.title}
+      data-agent-proposal=""
+      className="scroll-mt-16 scroll-mb-3 [&_[data-slot=card-header]_h3]:whitespace-normal [&_[data-slot=card-header]_h3]:wrap-anywhere"
       badge={
         test ? "Stress test" : proposal.ledgerPatch ? "Ledger" : "Simulation"
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4 wrap-anywhere">
         <div>
-          <p className="text-sm font-medium tabular-nums wrap-anywhere">
+          <p className="text-base font-medium tabular-nums">
             {proposal.detail}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
             {l.space === "Personal" ? accountName : l.space} ·{" "}
             {l.accountCurrency} ·{" "}
             {test
@@ -123,7 +137,11 @@ export function AgentProposal({
               {
                 label: "Projected low",
                 value: money(after.lowest.balance),
-                hint: when(after.lowest.day),
+                hint:
+                  when(after.lowest.day) +
+                  (!f.blocked && f.lowest.balance !== after.lowest.balance
+                    ? " · Was " + money(f.lowest.balance)
+                    : ""),
                 tone: after.breach ? "bad" : "good",
               },
               {
@@ -138,32 +156,36 @@ export function AgentProposal({
           />
         )}
         {!after.blocked && after.breach && (
-          <p className="text-xs text-muted-foreground">
+          <p className="bad text-[13px] tabular-nums">
             First below reserve on {when(after.breach.day)} · maximum shortfall{" "}
             {money(after.gap)}
           </p>
         )}
         {test ? (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3 max-sm:*:grow max-sm:*:text-sm">
             <Button
-              size="sm"
+              size="sm-touch"
               variant={copy && patch ? "outline" : "default"}
               onClick={() => onDone("", false)}
             >
               Keep current plan
             </Button>
             {copy && patch && (
-              <Button size="sm" onClick={() => copy(patch, test.name)}>
+              <Button size="sm-touch" onClick={() => copy(patch, test.name)}>
                 Try in a copy
               </Button>
             )}
           </div>
         ) : (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
-            <Button size="sm" variant="outline" onClick={() => decide(false)}>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3 max-sm:*:grow max-sm:*:text-sm">
+            <Button
+              size="sm-touch"
+              variant="outline"
+              onClick={() => decide(false)}
+            >
               Reject
             </Button>
-            <Button size="sm" onClick={() => decide(true)}>
+            <Button size="sm-touch" onClick={() => decide(true)}>
               Approve change
             </Button>
           </div>

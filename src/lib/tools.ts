@@ -14,6 +14,7 @@ import { isDashboard, previousLayout } from "./dashboard-catalog";
 import { z } from "zod";
 import { sample, spaces, type Ledger, type Space } from "./ledger";
 import {
+  basketSchema,
   clientLimit,
   original,
   rebasePlan,
@@ -524,6 +525,7 @@ const amount = z.bigint().nonnegative();
 const revision = z.number().int().nonnegative();
 const space = z.enum(["Studio", "Household", "Personal"]);
 const scenarioSchema = z.object({
+  basket: basketSchema.optional(),
   offerBase: z
     .object({ price: amount, date: dateSchema.optional() })
     .optional(),
@@ -764,10 +766,14 @@ export function parseStore(raw: string): Store {
       w === s.Studio ? "Studio" : w === s.Household ? "Household" : "Personal";
     if (w.ledger.space !== key || !w.tools.some((t) => t.id === w.active))
       throw Error("Invalid saved workspace");
+    const validBasket = (p: Scenario) =>
+      key === "Personal" ||
+      !p.basket?.some((item) => !item.date.startsWith("2027-03-"));
     const validVersion = (v: Version) => {
       const total = spaces[key].income;
       return (
         !!v.plan.personal === (key === "Personal") &&
+        validBasket(v.plan) &&
         allowedFor(v.code, key === "Personal") &&
         (v.plan.cap ?? total) <= total &&
         v.plan.early <= (v.plan.cap ?? total) &&
@@ -788,6 +794,7 @@ export function parseStore(raw: string): Store {
 
       if (
         !!plan.personal !== (key === "Personal") ||
+        !validBasket(plan) ||
         !allowedFor(code, key === "Personal")
       )
         throw Error("Invalid decision workspace");

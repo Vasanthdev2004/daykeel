@@ -146,7 +146,7 @@ export function LibraryDialog({
               : "Start fresh with the same controls. Exports include only the workspace type and layout."}
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 text-sm">
+        <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 text-sm wrap-anywhere max-sm:[&_button]:min-h-10 max-sm:[&_input]:h-10">
           {backup ? <Backup {...props} /> : <Templates {...props} />}
         </div>
       </DialogPopup>
@@ -204,11 +204,16 @@ function JsonFilePicker({
             {label}
           </Label>
           <p id={id + "-hint"} className="text-xs text-muted-foreground">
-            Drop a JSON file here
+            <span className="pointer-coarse:hidden">Drop a JSON file here</span>
+            <span className="hidden pointer-coarse:inline">
+              Choose a JSON file
+            </span>
           </p>
         </div>
       </div>
-      <input
+      <Input
+        nativeInput
+        className="hidden"
         id={id}
         hidden
         ref={input}
@@ -319,7 +324,7 @@ function Backup({ onCommit, onClose }: Props) {
               session.
             </p>
           </div>
-          <div className="flex flex-wrap justify-end gap-2 p-3">
+          <div className="flex flex-wrap justify-end gap-2 p-3 max-sm:*:grow">
             <Button
               variant="outline"
               size="sm"
@@ -337,7 +342,7 @@ function Backup({ onCommit, onClose }: Props) {
                 if (onCommit(candidate, true)) onClose();
                 else
                   setError(
-                    "This browser could not save the backup. Your old data is unchanged.",
+                    "Couldn’t restore the backup. Your existing data is unchanged.",
                   );
               }}
             >
@@ -360,6 +365,7 @@ function Templates({ onCommit, onClose }: Props) {
     useState<ReturnType<typeof parseTemplate>>(null);
   const [message, setMessage] = useState("");
   const [amounts, setAmounts] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
   const [reading, setReading] = useState(false);
   const raw = templateText(t.code, personal, t.plan.personal?.planning?.focus);
   const layout = imported ?? (raw ? parseTemplate(raw, personal) : null);
@@ -503,7 +509,7 @@ function Templates({ onCommit, onClose }: Props) {
                 onClick={() => startTemplate(x)}
               >
                 <span className="min-w-0">
-                  <span className="block truncate">{x.name}</span>
+                  <span className="block text-sm wrap-anywhere">{x.name}</span>
                   <span className="block truncate text-xs font-normal text-muted-foreground">
                     {controls(x.code, x.focus)}
                   </span>
@@ -512,6 +518,7 @@ function Templates({ onCommit, onClose }: Props) {
               </Button>
               <ActionButton
                 aria-label={"Export " + x.name}
+                className="max-sm:size-10"
                 onClick={() =>
                   download(
                     templateText(x.code, x.personal, x.focus)!,
@@ -523,6 +530,7 @@ function Templates({ onCommit, onClose }: Props) {
               </ActionButton>
               <ActionButton
                 aria-label={"Delete " + x.name}
+                className="max-sm:size-10"
                 onClick={() =>
                   onCommit({ ...book, templates: all.filter((a) => a !== x) })
                 }
@@ -540,7 +548,10 @@ function Templates({ onCommit, onClose }: Props) {
             Include amounts
             <Switch
               checked={amounts}
-              onCheckedChange={setAmounts}
+              onCheckedChange={(checked) => {
+                setCopyStatus("");
+                setAmounts(checked);
+              }}
               aria-label="Include amounts"
             />
           </Label>
@@ -555,9 +566,9 @@ function Templates({ onCommit, onClose }: Props) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(summary);
-              setMessage("Summary copied.");
+              setCopyStatus("Summary copied.");
             } catch {
-              setMessage(
+              setCopyStatus(
                 "Clipboard unavailable. Select and copy the summary text.",
               );
             }
@@ -566,6 +577,11 @@ function Templates({ onCommit, onClose }: Props) {
           <Copy />
           Copy summary
         </Button>
+        {copyStatus && (
+          <p role="status" className="text-right text-sm text-muted-foreground">
+            {copyStatus}
+          </p>
+        )}
       </div>
     </>
   );

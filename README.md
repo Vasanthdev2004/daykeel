@@ -35,6 +35,37 @@ Daykeel opens on **Today**: the open decision as of today, before any question. 
 
 Choose **Today** in the sidebar or press **Ctrl+K** and search for Today. Selecting a decision opens its plan. To open on the plan instead, turn off **Settings → General → Open on Today**. In the samples, today is 1 March 2027.
 
+### Four ways to test a decision
+
+Open any of these tools on **Today** or search by name with **Ctrl+K**. Each uses the current account and decision. All four run locally without a provider key.
+
+**Stress test** checks a purchase against a late payment. Each square combines one purchase date with one payment date. Stripes mean a posting takes cash below the reserve, even if a payment brings it back up the same day. Tap a square, use the date pickers, or move with the arrow keys. The grid starts with up to 13 purchase dates and up to 15 payment dates. If the first purchase date that covers every tested delay is further out, the grid adds that date. A locked purchase has just one row. Personal needs a proposed purchase and an eligible planned receipt.
+
+Try **Studio → Camera purchase → Today → Stress test**. Buying on March 8 can absorb six days of delay on the March 5 invoice. **Protect against a 14-day delay** selects March 20, when every tested payment date keeps the $800 reserve. **Review Mar 20 → Approve change** moves only the purchase. The expected payment stays on March 5.
+
+**Snap & Plan** reads an image of a receipt or a shopping screenshot. Choose a file, drop an image, use the phone camera or select **Try sample receipt** to run the same scanner on a fictional receipt. Check the name, amount, currency and purchase date. Enter a conversion rate for a foreign price. **Check affordability** adds a draft to the basket in account currency. You can correct uncertain results or enter the details manually.
+
+The scanner uses an English Tesseract.js model bundled with the app. Use a clear image up to 12 MB. Photos stay on the device. The workspace and backups contain approved purchase details, never the source image. Android can keep a temporary camera file in its app directory until the next cold launch.
+
+**Can I buy both?** tests up to six extra purchases alongside the existing plan. In the Studio example the lens and tripod each fit on March 2. Together they leave $750, which is $50 below reserve. **Try these dates** moves the tripod to March 6, after the invoice clears. Lock individual dates to keep them fixed. The search minimizes the number of purchases moved, then the total days of delay, and rechecks every posting. No item moves earlier.
+
+**Review basket → Approve change** saves the whole basket to this decision. It appears on Today, Calendar and Financial replay. It stays separate from transactions and the main purchase. Clear the basket and approve removal to undo it later, or use session Undo. Leaving before approval discards the draft.
+
+**Financial replay** plays the month at 1×, 2× or 4×. Drag the chart or slider, skip to an event, or tap a row to see the closing balance and any dip below reserve. **Inspect** opens the calculation. In Personal, the arrows jump between months with cash movements. Playback never changes a decision.
+
+## Calendar
+
+**Calendar** shows the open decision as a month of days. Each day shows its closing balance and what lands on it, and days below your reserve are tinted red. Select a day to open its calculation in the inspector.
+
+Move the purchase or the next expected payment straight on the month:
+
+- **Drag** the item to another day, or choose it under **Drag or pick up** and then select a day. This works with a keyboard and on a phone.
+- Every day it can go to turns **green** where your reserve holds and **red** where it breaks. Point at a day and the whole month redraws for that choice, with its lowest balance and the reserve verdict. **Escape** or **Cancel** puts it back.
+- Dropping the purchase opens the usual proposal card. Nothing changes until you choose **Approve change**, and the item then slides to its new day.
+- A payment can only move later. That is a stress test: it previews the result, **Keep current plan** closes it and **Try in a copy** opens it as a new decision.
+
+Every position is computed on this device with the same checks as a typed request, the same as the what-if dials, so moving never calls a model. Open it from the sidebar, from **Open the calendar** on Today or with **Ctrl+K**. In Personal, the arrows step through the months the plan covers.
+
 ## Ask Daykeel
 
 Choose **Ask Daykeel** in the sidebar or **Ask** beside the open decision. **Plan** returns to the interactive decision. Use the existing provider picker to change models.
@@ -105,11 +136,13 @@ Open the production URL on the same machine in a browser with an install command
 
 ### Desktop and mobile
 
-The [desktop app](desktop/README.md) and [phone apps](mobile/README.md) share the same workspace interface and financial engine. Each installation starts with its own data. On a standalone phone, open **Connect AI** to add your own API provider. For the desktop’s current ledger and model, pair the two apps.
+The [desktop app](desktop/README.md) and [phone apps](mobile/README.md) share the same financial engine.
+
+**On a phone** the workspace is laid out for one hand. The sidebar and header buttons become a tab bar along the bottom: **Today**, **Calendar**, a raised **Ask** button, **Plan**, and **Decisions** for the decision list, workspaces, import and settings. Today and Calendar give the composer's room to the content, and Ask and Plan bring it back. The calendar lists the month's items below the grid. The inspector and day calculations open as bottom sheets. On Android a tab gives a short vibration. Each installation starts with its own data. On a standalone phone, open **Connect AI** to add your own API provider. For the desktop’s current ledger and model, pair the two apps.
 
 #### Use the desktop from your phone
 
-Update both apps before pairing. Pairing protocol 2 requires both apps to understand invoice limits. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
+Update both apps before pairing. Pairing protocol 3 requires both apps to preserve basket purchases and invoice limits. An incompatible app cannot start a new editing session. Existing workspaces and backup files still open.
 
 1. Open Daykeel on your computer and check **Settings → Providers**. Select **ChatGPT · Codex** to use the computer’s existing sign-in. Keep the computer awake and both devices on one trusted private network.
 2. On the computer, open **Settings → Devices**, choose the local address that matches your phone’s network and select **Connect phone**. If Windows asks, allow the connection on the private network only.

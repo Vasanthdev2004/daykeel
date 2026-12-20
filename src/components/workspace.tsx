@@ -16,7 +16,7 @@ import {
   AlertDialogFooter,
   AlertDialogAction,
 } from "@/shell/components/ui/alert-dialog";
-import { Input } from "@/shell/components/ui/input";
+import { DecisionDialog, type DecisionAction } from "./decision-dialog";
 import {
   useState,
   useRef,
@@ -41,6 +41,8 @@ import {
   PinOff,
   Copy,
   Undo2,
+  CircleAlert,
+  CircleCheck,
   GitCompareArrows,
   Search,
   ReceiptText,
@@ -49,7 +51,6 @@ import {
   MessageSquare,
   Calculator,
   Cpu,
-  ArrowUpRight,
   Trash2,
   Wallet,
   LayoutDashboard,
@@ -57,15 +58,18 @@ import {
   SettingsIcon,
   Smartphone,
   CalendarDays,
+  CalendarRange,
 } from "lucide-react";
 import {
   CommandPalette,
   type WorkspaceCommand,
 } from "@/shell/components/CommandPalette";
 import { AppSidebarLayout } from "@/shell/components/AppSidebarLayout";
+import { cn } from "@/shell/lib/utils";
 import { ThreadSidebar } from "@/shell/components/Sidebar";
 import { SidebarInset } from "@/shell/components/ui/sidebar";
 import { MenuItem, MenuSeparator } from "@/shell/components/ui/menu";
+import { ComposerBanner } from "@/shell/components/chat/ComposerBanner";
 import { RightPanelToggle } from "@/shell/components/chat/PanelLayoutControls";
 import { ChatHeader } from "@/shell/components/chat/ChatHeader";
 import { ChatComposer } from "@/shell/components/chat/ChatComposer";
@@ -138,6 +142,9 @@ import { useAutomaticRates } from "./automatic-rates";
 import { Surface } from "./surface";
 import { FinanceChat } from "./finance-chat";
 import { Today } from "./today";
+import { todayTools, TodayToolView, type TodayTool } from "./today-tools";
+import { CashCalendar } from "./cash-calendar";
+import { MobileTabs } from "./mobile-tabs";
 import { useFinanceChat } from "./use-finance-chat";
 import { clearChats } from "@/lib/agent";
 import { AgentReviews } from "./agent-reviews";
@@ -153,7 +160,7 @@ import {
   previousLayout,
 } from "@/lib/dashboard-catalog";
 
-type Modal = "new" | "reset" | "bill" | "copy" | "rename" | "delete" | null;
+type Modal = DecisionAction | "reset" | "delete" | null;
 
 export default function WorkspaceApp({
   initialProviders,
@@ -210,7 +217,9 @@ function WorkspaceView({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [history, setHistory] = useState<Store[]>([]);
-  const sheet = useMediaQuery({ max: 980 });
+  // Keep a readable decision column alongside the sidebar on tablets.
+  const sheet = useMediaQuery({ max: 1152 });
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { width, setWidth, handlers } = useResizableWidth({
     storageKey: "what-if.inspector.width",
     edge: "left",
@@ -236,7 +245,12 @@ function WorkspaceView({
   const [dragging, setDragging] = useState(false);
   // Today is the first view unless Settings say otherwise: the plan at a
   // glance, before any question.
-  const [today, setToday] = useState(false);
+  // Calendar shows the same plan as a month of days.
+  const [home, setHome] = useState<"today" | "calendar" | TodayTool | null>(
+    null,
+  );
+  const today = home !== null && home !== "calendar";
+  const calendar = home === "calendar";
   const [panel, setPanel] = useState<
     "history" | "templates" | "backup" | "dashboard" | null
   >(null);
@@ -265,7 +279,7 @@ function WorkspaceView({
     dashboardOnly: boolean;
     analysis?: boolean;
   } | null>(null);
-  const [commandsOpen, setCommandsOpen] = useState(false);
+  const [palette, setPalette] = useState<"all" | "decisions" | null>(null);
   const {
     preferences,
     change: changePreferences,
@@ -393,7 +407,7 @@ function WorkspaceView({
   );
   function openChat() {
     cancel();
-    setToday(false);
+    setHome(null);
     chat.open();
     setExpanded(false);
     if (sheet) setInspector(false);
@@ -408,14 +422,23 @@ function WorkspaceView({
     top();
   }
   function openToday() {
+    openTodayView("today");
+  }
+  function openTodayView(view: TodayTool | "today") {
     cancel();
     chat.close();
-    setToday(true);
+    setHome(view);
+    top();
+  }
+  function openCalendar() {
+    cancel();
+    chat.close();
+    setHome("calendar");
     top();
   }
   function openPlanView() {
     if (chat.active) closeChat();
-    setToday(false);
+    setHome(null);
     top();
   }
   // From Today the composer asks Ask Daykeel, as a starter question does.
@@ -458,7 +481,7 @@ function WorkspaceView({
         );
       }
       restore();
-      setToday(opensOnToday());
+      setHome(opensOnToday() ? "today" : null);
       setReady(true);
     });
   }, [restore, remote]);
@@ -587,7 +610,7 @@ function WorkspaceView({
         return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCommandsOpen(true);
+        setPalette("all");
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === ",") {
@@ -935,7 +958,7 @@ function WorkspaceView({
                 ];
   const select = (d: Decision) => {
     if (chat.active) closeChat();
-    setToday(false);
+    setHome(null);
     if (d.id === t.id) return;
     commit({ ...w, active: d.id }, false);
     dismiss();
@@ -1018,6 +1041,14 @@ function WorkspaceView({
     chat.close();
     setPanel("dashboard");
   }
+  const decisionCommands: WorkspaceCommand[] = w.tools.map((d) => ({
+    id: "decision-" + d.id,
+    label: d.name,
+    question: d.question,
+    group: "Decision",
+    icon: d.pinned ? Pin : MessageSquare,
+    run: () => select(d),
+  }));
   const commands: WorkspaceCommand[] = [
     {
       id: "today",
@@ -1025,6 +1056,17 @@ function WorkspaceView({
       icon: CalendarDays,
       run: openToday,
     },
+    {
+      id: "calendar",
+      label: "Calendar",
+      icon: CalendarRange,
+      run: openCalendar,
+    },
+    ...todayTools.map((tool) => ({
+      ...tool,
+      group: "Planning tools",
+      run: () => openTodayView(tool.id),
+    })),
     {
       id: "finance-chat",
       label: "Ask Daykeel",
@@ -1126,13 +1168,7 @@ function WorkspaceView({
       icon: Wallet,
       run: () => chooseAccount(accountId(acct)),
     })),
-    ...w.tools.map((d) => ({
-      id: "decision-" + d.id,
-      label: d.name,
-      group: "Decision",
-      icon: d.pinned ? Pin : MessageSquare,
-      run: () => select(d),
-    })),
+    ...decisionCommands,
     {
       id: "new",
       label: "New decision",
@@ -1256,6 +1292,7 @@ function WorkspaceView({
         value={{
           l,
           book: store,
+          paired: !!remote,
           draftPaused: waiting || paused.includes(contentKey),
           confirmTerms,
           openHistory,
@@ -1302,6 +1339,8 @@ function WorkspaceView({
               onChat={openChat}
               today={today && !chat.active}
               onToday={openToday}
+              calendar={calendar && !chat.active}
+              onCalendar={openCalendar}
               layoutStatus={
                 remote
                   ? "Desktop linked"
@@ -1320,6 +1359,7 @@ function WorkspaceView({
               onAccounts={() => openAccounts()}
               onChange={switchSpace}
               onNew={() => setModal("new")}
+              onSearch={() => setPalette("decisions")}
               onReset={() => setModal("reset")}
               onSettings={() => openSettings("General")}
               onSelect={select}
@@ -1332,6 +1372,15 @@ function WorkspaceView({
             <ChatHeader
               key={contentKey}
               space={l.space}
+              section={
+                chat.active
+                  ? "Ask"
+                  : calendar
+                    ? "Calendar"
+                    : today
+                      ? "Today"
+                      : "Plan"
+              }
               title={t.name}
               rename={(name) => update({ name })}
               onEmpty={() => notify("Enter a name for the decision.")}
@@ -1362,7 +1411,7 @@ function WorkspaceView({
                     <PanelsTopLeft />
                     Decision templates
                   </MenuItem>
-                  <MenuItem onClick={() => setCommandsOpen(true)}>
+                  <MenuItem onClick={() => setPalette("all")}>
                     <Search /> All commands
                   </MenuItem>
                   {t.id.startsWith("copy-") && (
@@ -1383,6 +1432,7 @@ function WorkspaceView({
               <ActionButton
                 variant={chat.active ? "secondary" : "ghost"}
                 size="xs"
+                className="max-md:hidden"
                 aria-label={chat.active ? "Return to decision" : "Ask Daykeel"}
                 onClick={chat.active ? closeChat : openChat}
                 hint={
@@ -1396,13 +1446,14 @@ function WorkspaceView({
                 variant="ghost-muted"
                 size="icon-sm"
                 aria-label="Undo"
+                className={!history.length ? "max-md:hidden" : undefined}
                 disabled={!history.length}
                 onClick={undo}
               >
                 <Undo2 />
               </ActionButton>
               <ActionButton
-                className="hidden sm:inline-flex"
+                className="hidden md:inline-flex"
                 aria-label="Decision history"
                 onClick={() => openHistory()}
               >
@@ -1413,8 +1464,8 @@ function WorkspaceView({
                 size="icon-sm"
                 className={
                   t.pinned
-                    ? "hidden sm:inline-flex text-warning-foreground"
-                    : "hidden sm:inline-flex"
+                    ? "hidden md:inline-flex text-warning-foreground"
+                    : "hidden md:inline-flex"
                 }
                 aria-label={t.pinned ? "Unpin decision" : "Pin decision"}
                 onClick={() => pin(t)}
@@ -1426,6 +1477,7 @@ function WorkspaceView({
                 size="xs"
                 aria-label="Compare"
                 hint="Compare with original"
+                className={home || chat.active ? "max-md:hidden" : undefined}
                 onClick={() => tab(true)}
               >
                 <GitCompareArrows />
@@ -1468,6 +1520,9 @@ function WorkspaceView({
                 data-ready-blocks={preview ? readyBlocks : undefined}
                 inert={!!preview}
                 className="finance mx-auto max-w-(--chat-content-max-width) pt-5 pb-6"
+                data-overview={
+                  home === "today" && !chat.active && !preview ? "" : undefined
+                }
               >
                 <AgentReviews
                   key={contentKey}
@@ -1480,99 +1535,184 @@ function WorkspaceView({
                     void send(q, false, undefined, true);
                   }}
                 />
-                {chat.active ? (
-                  <FinanceChat
-                    chat={chat}
-                    paired={!!remote}
-                    model={modelLabel}
-                    review={(request) => setReviews(request ?? true)}
-                    explain={(excerpt) => {
-                      if (chat.latest)
-                        void send(chat.latest.question, false, excerpt);
-                    }}
-                    openPlan={openAsPlan}
-                    ask={(q) => void send(q)}
-                    tryCopy={tryInCopy}
-                  />
-                ) : today && !preview ? (
-                  <Today ask={askFromToday} openPlan={openPlanView} />
-                ) : (
-                  <Surface streaming={!!preview} />
-                )}
+                <motion.div
+                  // Switching views eases the new one in.
+                  key={
+                    chat.active ? "ask" : preview ? "plan" : (home ?? "plan")
+                  }
+                  initial={reduceMotion ? false : { opacity: 0.55, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.16,
+                    ease: "easeOut",
+                  }}
+                >
+                  {chat.active ? (
+                    <FinanceChat
+                      chat={chat}
+                      paired={!!remote}
+                      model={modelLabel}
+                      review={(request) => setReviews(request ?? true)}
+                      explain={(excerpt) => {
+                        if (chat.latest)
+                          void send(chat.latest.question, false, excerpt);
+                      }}
+                      openPlan={openAsPlan}
+                      ask={(q) => void send(q)}
+                      tryCopy={tryInCopy}
+                    />
+                  ) : home === "today" && !preview ? (
+                    <Today
+                      openTool={openTodayView}
+                      ask={askFromToday}
+                      openPlan={openPlanView}
+                      openCalendar={openCalendar}
+                    />
+                  ) : calendar && !preview ? (
+                    <CashCalendar openPlan={openPlanView} tryCopy={tryInCopy} />
+                  ) : home &&
+                    home !== "today" &&
+                    home !== "calendar" &&
+                    !preview ? (
+                    <TodayToolView tool={home} back={openToday} top={top} />
+                  ) : (
+                    <Surface streaming={!!preview} />
+                  )}
+                </motion.div>
               </article>
             </motion.div>
-            <ChatComposer
-              chat={chat.active || today}
-              sharingTotals={chat.auto}
-              t={t}
-              w={w}
-              providerState={providerState}
-              inputRef={inputRef}
-              onProviderChange={changeProvider}
-              onProviders={() => openSettings("Providers")}
-              onCompose={compose}
-              suggestions={
-                preferences.suggestions && !(today && !chat.active)
-                  ? chat.active
-                    ? chat.suggested()
-                    : suggestions
-                  : []
+            {/* On a phone Today and Calendar give the composer's room to the
+                content: the Ask tab is one tap away. */}
+            <div
+              className={cn(
+                "contents",
+                home && !chat.active && "max-md:hidden",
+              )}
+            >
+              <ChatComposer
+                chat={chat.active || home !== null}
+                sharingTotals={chat.auto}
+                t={t}
+                w={w}
+                providerState={providerState}
+                inputRef={inputRef}
+                onProviderChange={changeProvider}
+                onProviders={() => openSettings("Providers")}
+                onCompose={compose}
+                suggestions={
+                  preferences.suggestions && !(home && !chat.active)
+                    ? chat.active
+                      ? chat.suggested()
+                      : suggestions
+                    : []
+                }
+                enterToSend={preferences.enterToSend}
+                voiceAutoSend={preferences.voiceAutoSend}
+                onNew={() => setModal("new")}
+                value={question}
+                change={changeQuestion}
+                waiting={waiting}
+                streamProgress={
+                  generation
+                    ? {
+                        received: chat.active
+                          ? !!chat.draft?.text
+                          : generation.received,
+                        blocks: readyBlocks,
+                        chat: chat.active,
+                      }
+                    : undefined
+                }
+                onStop={cancel}
+                onDevices={devices ? () => openSettings("Devices") : undefined}
+                deviceLabel={deviceLabel}
+                saving={saving}
+                onCommands={() => setPalette("all")}
+                message={
+                  generationError?.message ||
+                  message ||
+                  (failed
+                    ? "Local storage unavailable. Changes are temporary."
+                    : "")
+                }
+                onDismiss={
+                  generationError || message
+                    ? () => {
+                        setGenerationError(null);
+                        notify("");
+                      }
+                    : undefined
+                }
+                retry={
+                  generationError && !generationError.analysis
+                    ? () =>
+                        send(
+                          generationError.prompt,
+                          generationError.dashboardOnly,
+                        )
+                    : undefined
+                }
+                send={
+                  home && !chat.active ? (q: string) => askFromToday(q) : send
+                }
+                select={select}
+                manage={manage}
+                add={() => setModal("bill")}
+                edit={() => tab(false)}
+              />
+            </div>
+            {/* On phones the composer is hidden outside Plan and Ask. Keep
+                approval feedback and storage warnings visible above the tabs. */}
+            {home && !chat.active && (message || failed) && (
+              <ComposerBanner.Root
+                detached
+                role="status"
+                variant={typeof message === "string" ? "warning" : "success"}
+                className="mx-3 mb-2 shrink-0 md:hidden"
+              >
+                <ComposerBanner.Row>
+                  <ComposerBanner.Icon>
+                    {typeof message === "string" ? (
+                      <CircleAlert />
+                    ) : (
+                      <CircleCheck className="text-success-foreground" />
+                    )}
+                  </ComposerBanner.Icon>
+                  <ComposerBanner.Content className="max-h-24 overflow-y-auto wrap-anywhere">
+                    {message
+                      ? typeof message === "string"
+                        ? message
+                        : message.success
+                      : "Local storage unavailable. Changes are temporary."}
+                  </ComposerBanner.Content>
+                  {message && (
+                    <ComposerBanner.Actions>
+                      <ComposerBanner.Dismiss
+                        aria-label="Dismiss message"
+                        onClick={() => notify("")}
+                      />
+                    </ComposerBanner.Actions>
+                  )}
+                </ComposerBanner.Row>
+              </ComposerBanner.Root>
+            )}
+            <MobileTabs
+              active={
+                chat.active
+                  ? "ask"
+                  : today
+                    ? "today"
+                    : calendar
+                      ? "calendar"
+                      : "plan"
               }
-              enterToSend={preferences.enterToSend}
-              voiceAutoSend={preferences.voiceAutoSend}
-              onNew={() => setModal("new")}
-              value={question}
-              change={changeQuestion}
-              waiting={waiting}
-              streamProgress={
-                generation
-                  ? {
-                      received: chat.active
-                        ? !!chat.draft?.text
-                        : generation.received,
-                      blocks: readyBlocks,
-                      chat: chat.active,
-                    }
-                  : undefined
-              }
-              onStop={cancel}
-              onDevices={devices ? () => openSettings("Devices") : undefined}
-              deviceLabel={deviceLabel}
-              saving={saving}
-              onCommands={() => setCommandsOpen(true)}
-              message={
-                generationError?.message ||
-                message ||
-                (failed
-                  ? "Local storage unavailable. Changes are temporary."
-                  : "")
-              }
-              onDismiss={
-                generationError || message
-                  ? () => {
-                      setGenerationError(null);
-                      notify("");
-                    }
-                  : undefined
-              }
-              retry={
-                generationError && !generationError.analysis
-                  ? () =>
-                      send(
-                        generationError.prompt,
-                        generationError.dashboardOnly,
-                      )
-                  : undefined
-              }
-              send={
-                today && !chat.active
-                  ? (q: string) => askFromToday(q)
-                  : send
-              }
-              select={select}
-              manage={manage}
-              add={() => setModal("bill")}
-              edit={() => tab(false)}
+              go={(to) => {
+                if (to === "today") openToday();
+                else if (to === "calendar") openCalendar();
+                else if (to === "ask") {
+                  if (!chat.active) openChat();
+                } else openPlanView();
+              }}
             />
           </SidebarInset>
           {sheet ? (
@@ -1665,8 +1805,10 @@ function WorkspaceView({
                 }
               }
               const ok = commitStore(next, true, !!replace);
-              if (ok && (replace || next[store.current].active !== w.active))
+              if (ok && (replace || next[store.current].active !== w.active)) {
+                if (!replace) setHome(null);
                 dismiss();
+              }
               return ok;
             }}
           />
@@ -1681,10 +1823,11 @@ function WorkspaceView({
             onClose={() => setPanel(null)}
           />
         )}
-        {commandsOpen && (
+        {palette && (
           <CommandPalette
-            commands={commands}
-            onClose={() => setCommandsOpen(false)}
+            commands={palette === "decisions" ? decisionCommands : commands}
+            decisionSpace={palette === "decisions" ? l.space : undefined}
+            onClose={() => setPalette(null)}
           />
         )}
         {accountView && (
@@ -1887,125 +2030,37 @@ function WorkspaceView({
           </AlertDialog>
         ) : (
           modal && (
-            <Dialog
-              open
-              onOpenChange={(open) => {
-                if (!open) setModal(null);
+            <DecisionDialog
+              action={modal}
+              target={target}
+              current={w}
+              close={() => setModal(null)}
+              start={(source, name) => {
+                if (!commit(duplicate(w, source, name))) return;
+                setHome(null);
+                dismiss();
               }}
-            >
-              <DialogPopup className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>
-                    {
-                      {
-                        new: "New decision",
-                        bill: "Add sample bill",
-                        copy: "Duplicate scenario",
-                        rename: "Rename decision",
-                      }[modal]
-                    }
-                  </DialogTitle>
-                </DialogHeader>
-                <div className="px-6 pb-6">
-                  {modal === "new" ? (
-                    <>
-                      <DialogDescription className="mb-4">
-                        {personal
-                          ? "Start from your ledger without scenario changes."
-                          : "Start from the original March sample."}
-                      </DialogDescription>
-                      {workspace(l.space).tools.map((d) => (
-                        <Button
-                          variant="ghost"
-                          size="multiline"
-                          className="w-full justify-between py-3 text-left"
-                          key={d.id}
-                          onClick={() => {
-                            commit(duplicate(w, { ...d, seen: l.revision }));
-                            dismiss();
-                          }}
-                        >
-                          {d.question}
-                          <ArrowUpRight />
-                        </Button>
-                      ))}
-                    </>
-                  ) : modal === "bill" ? (
-                    <>
-                      <DialogDescription className="mb-4">
-                        Add a €200 software renewal on March 9 to {l.space}. All
-                        saved plans here will recalculate.
-                      </DialogDescription>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          commit(updateLedger(w, { renewal: true }));
-                          dismiss();
-                          requestAnimationFrame(() => {
-                            main.current
-                              ?.querySelector<HTMLElement>(
-                                "[data-offer-review]",
-                              )
-                              ?.focus({ preventScroll: true });
-                          });
-                        }}
-                      >
-                        Confirm renewal
-                      </Button>
-                    </>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const name = String(
-                          new FormData(e.currentTarget).get("name"),
-                        ).trim();
-                        if (modal === "rename") {
-                          if (!name) return;
-                          if (name !== target.name) {
-                            commit({
-                              ...w,
-                              tools: w.tools.map((d) =>
-                                d.id === target.id ? { ...d, name } : d,
-                              ),
-                            });
-                          }
-                          setModal(null);
-                          return;
-                        }
-                        commit(duplicate(w, target, name));
-                        dismiss();
-                      }}
-                    >
-                      <DialogDescription className="mb-4">
-                        {modal === "rename"
-                          ? "Choose a name for this decision."
-                          : "Keep this plan intact and try different dates or amounts in a copy."}
-                      </DialogDescription>
-                      <Input
-                        autoFocus
-                        name="name"
-                        aria-label={
-                          modal === "rename" ? "Decision name" : "Scenario name"
-                        }
-                        required={modal === "rename"}
-                        pattern={modal === "rename" ? ".*\\S.*" : undefined}
-                        onFocus={(e) => e.currentTarget.select()}
-                        maxLength={42}
-                        defaultValue={
-                          modal === "rename"
-                            ? target.name
-                            : target.name + " · " + (w.counter + 1)
-                        }
-                      />
-                      <Button type="submit" size="sm" className="mt-4">
-                        {modal === "rename" ? "Rename" : "Create copy"}
-                      </Button>
-                    </form>
-                  )}
-                </div>
-              </DialogPopup>
-            </Dialog>
+              rename={(name) => {
+                if (name !== target.name) {
+                  commit({
+                    ...w,
+                    tools: w.tools.map((d) =>
+                      d.id === target.id ? { ...d, name } : d,
+                    ),
+                  });
+                }
+                setModal(null);
+              }}
+              addBill={() => {
+                if (!commit(updateLedger(w, { renewal: true }))) return;
+                dismiss();
+                requestAnimationFrame(() => {
+                  main.current
+                    ?.querySelector<HTMLElement>("[data-offer-review]")
+                    ?.focus({ preventScroll: true });
+                });
+              }}
+            />
           )
         )}
       </Context.Provider>

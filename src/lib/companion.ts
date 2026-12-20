@@ -43,8 +43,8 @@ export type LinkPlugin = Pick<NativeProvider, "cancel" | "addListener"> & {
 };
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
 // Keep in sync with desktop/companion.cjs. Both peers must preserve invoice
-// limits when parsing and replacing a workspace. Never retry a legacy grant.
-const pairingProtocol = 2;
+// limits and basket purchases on every write. Never retry a legacy grant.
+const pairingProtocol = 3;
 const version = z.number().int().nonnegative().safe();
 const snapshot = z.strictObject({
   revision: version,

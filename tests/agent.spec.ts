@@ -5,10 +5,12 @@ const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 const transcript = (p: Page) => p.locator("[data-agent-turn]");
 const field = (p: Page) => p.getByLabel("Message Daykeel");
+// A phone opens Ask from the tab bar, a wide screen from the header.
 const start = (p: Page) =>
   p
-    .locator("header")
+    .locator("header, [data-mobile-tabs]")
     .getByRole("button", { name: "Ask Daykeel", exact: true })
+    .filter({ visible: true })
     .click();
 const snapshot = (p: Page) =>
   p.evaluate(() => localStorage.getItem("what-if.demo.v1"));

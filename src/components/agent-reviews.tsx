@@ -215,7 +215,7 @@ function ScheduleForm({
   return (
     <>
       <div className="min-h-0 space-y-4 overflow-y-auto px-5 pb-5">
-        <div className="grid gap-3 sm:grid-cols-[1.6fr_1fr]">
+        <div className="grid gap-3 sm:grid-cols-[1.6fr_1fr] max-sm:[&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:after:inset-x-0">
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground">Review</span>
             <ChoiceSelect
@@ -260,15 +260,15 @@ function ScheduleForm({
             badge={
               schedule.unread ? <Badge variant="info">Unread</Badge> : undefined
             }
-            className="p-3 sm:p-4 [&_[data-slot=card-content]]:mt-1"
+            className="p-3 sm:p-4 [&_[data-slot=card-content]]:mt-1 [&_h3]:whitespace-normal"
           >
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs leading-relaxed text-pretty text-muted-foreground tabular-nums">
               {labels[schedule.frequency]} · Checked{" "}
               {displayDate(schedule.checked)} · Next{" "}
               {displayDate(nextReviewDate(schedule))}
             </p>
             <p className="my-3 text-sm wrap-anywhere">{answer.summary}</p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:*:min-h-10">
               <Button
                 size="xs"
                 variant="outline"
@@ -313,7 +313,7 @@ function ScheduleForm({
           </Card>
         ))}
       </div>
-      <DialogFooter>
+      <DialogFooter className="max-sm:*:min-h-11">
         <Button size="sm" variant="outline" onClick={close}>
           Done
         </Button>

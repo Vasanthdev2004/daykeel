@@ -105,9 +105,10 @@ export function ComposeDashboard({
               {examples.map(({ label, icon: Icon, text }) => (
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm-touch"
+                  className="text-sm last:odd:col-span-full"
                   key={label}
-                  variant={text === value ? "secondary" : "outline"}
+                  variant={text === value ? "default" : "outline"}
                   aria-pressed={text === value}
                   onClick={() => setValue(text)}
                 >
@@ -140,7 +141,7 @@ export function ComposeDashboard({
               and amounts stay on this device unless you type them here.
             </p>
           </div>
-          <DialogFooter>
+          <DialogFooter className="max-sm:*:min-h-11">
             <Button size="sm" variant="outline" type="button" onClick={close}>
               Cancel
             </Button>

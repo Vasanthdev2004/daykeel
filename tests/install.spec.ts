@@ -10,7 +10,18 @@ if (production) {
     )
   )
     throw new Error("Set WHAT_IF_PWA_URL to a local web server.");
-  test.use({ baseURL: production });
+  test.use({
+    baseURL: production,
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: new URL(production).origin,
+          localStorage: [{ name: "daykeel.start-view.v1", value: "plan" }],
+        },
+      ],
+    },
+  });
 }
 
 test("installation metadata and launcher artwork", async ({
@@ -146,6 +157,21 @@ test("offline shell keeps local edits without caching the live page or API", asy
       return { sample: sample.ok, api: api?.ok ?? false };
     });
     expect(offline).toEqual({ sample: true, api: false });
+    // The first scan must work even if the worker and language model have
+    // never been used online in this browser.
+    await page
+      .locator("[data-sidebar='menu-button']")
+      .filter({ hasText: "Today" })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: "Snap & Plan", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Try sample receipt" }).click();
+    await expect(page.getByLabel("Price", { exact: true })).toHaveValue(
+      "249.95",
+      { timeout: 15_000 },
+    );
   } finally {
     await context.setOffline(false);
   }

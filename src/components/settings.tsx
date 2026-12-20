@@ -25,6 +25,7 @@ import type { ProviderState } from "@/lib/providers";
 import { ProviderSettingsPanel } from "@/shell/components/settings/ProviderSettingsPanel";
 import { DevicePanel } from "./devices";
 import { useWork } from "./context";
+import { useVoiceSupport } from "./use-voice-input";
 import {
   defaults,
   opensOnToday,
@@ -74,6 +75,11 @@ export function Settings({
 }) {
   const { preferences: p, changePreferences: change, openLibrary } = useWork();
   const [startToday, setStartToday] = useState(opensOnToday);
+  const voiceAvailable =
+    useVoiceSupport() &&
+    state.platform !== "mobile" &&
+    state.platform !== "linked" &&
+    state.platform !== "offline";
   function reset(key: keyof Preferences) {
     return p[key] === defaults[key]
       ? undefined
@@ -99,7 +105,7 @@ export function Settings({
                   },
               resetLabel: "Reset open on Today",
               description:
-                "Start with today’s balance, the next 30 days and suggested fixes. When off, Daykeel opens the plan.",
+                "Show your balance and the next 30 days on launch. Turn off to open the plan.",
               control: (
                 <Switch
                   className="relative after:absolute after:-inset-2.5"
@@ -138,7 +144,7 @@ export function Settings({
               onReset: reset("enterToSend"),
               resetLabel: "Reset send with enter",
               description:
-                "When off, send with Ctrl or ⌘ + Enter. Shift + Enter adds a new line.",
+                "Shift + Enter adds a line. When off, send with Ctrl or ⌘ + Enter.",
               control: (
                 <Switch
                   className="relative after:absolute after:-inset-2.5"
@@ -148,40 +154,51 @@ export function Settings({
                 />
               ),
             },
-            {
-              title: "Send after speaking",
-              inline: true,
-              onReset: reset("voiceAutoSend"),
-              resetLabel: "Reset send after speaking",
-              description:
-                "Send voice input as soon as it’s transcribed. When off, you can check names and amounts first.",
-              control: (
-                <Switch
-                  className="relative after:absolute after:-inset-2.5"
-                  aria-label="Send after speaking"
-                  checked={p.voiceAutoSend}
-                  onCheckedChange={(voiceAutoSend) => change({ voiceAutoSend })}
-                />
-              ),
-            },
-            {
-              title: "Hold Space to talk",
-              inline: true,
-              onReset: reset("holdToTalk"),
-              resetLabel: "Reset hold space to talk",
-              description:
-                "Hold Space to record and let go to transcribe. Works in an empty composer or when no text field or button has focus.",
-              control: (
-                <Switch
-                  className="relative after:absolute after:-inset-2.5"
-                  aria-label="Hold Space to talk"
-                  checked={p.holdToTalk}
-                  onCheckedChange={(holdToTalk) => change({ holdToTalk })}
-                />
-              ),
-            },
           ],
         },
+        ...(voiceAvailable
+          ? [
+              {
+                title: "Voice input",
+                rows: [
+                  {
+                    title: "Send after speaking",
+                    inline: true,
+                    onReset: reset("voiceAutoSend"),
+                    resetLabel: "Reset send after speaking",
+                    description:
+                      "Send the transcript immediately. Turn off to review names and amounts first.",
+                    control: (
+                      <Switch
+                        className="relative after:absolute after:-inset-2.5"
+                        aria-label="Send after speaking"
+                        checked={p.voiceAutoSend}
+                        onCheckedChange={(voiceAutoSend) =>
+                          change({ voiceAutoSend })
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    title: "Hold Space to talk",
+                    inline: true,
+                    onReset: reset("holdToTalk"),
+                    resetLabel: "Reset hold space to talk",
+                    description:
+                      "In an empty composer, hold Space to record and release to transcribe.",
+                    control: (
+                      <Switch
+                        className="relative after:absolute after:-inset-2.5"
+                        aria-label="Hold Space to talk"
+                        checked={p.holdToTalk}
+                        onCheckedChange={(holdToTalk) => change({ holdToTalk })}
+                      />
+                    ),
+                  },
+                ],
+              },
+            ]
+          : []),
         {
           title: "Review",
           rows: [
@@ -386,7 +403,7 @@ export function Settings({
                 "Download all workspaces or review a saved backup before restoring it.",
               control: (
                 <Button
-                  size="sm"
+                  size="sm-touch"
                   variant="outline"
                   onClick={() => openLibrary("backup")}
                 >
@@ -400,6 +417,11 @@ export function Settings({
                 state.platform === "linked"
                   ? "Connected workspaces are held in memory on the phone and saved on your desktop."
                   : "Workspaces are saved locally in plain text. Pairing gives your approved phone access to all desktop workspaces.",
+            },
+            {
+              title: "Snap & Plan",
+              description:
+                "Daykeel reads images on this device and saves only approved purchase details to the plan. Android clears temporary camera photos on the next fresh launch.",
             },
             {
               title: "Exchange rates",

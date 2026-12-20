@@ -90,9 +90,9 @@ test("the full March decision, renewal, persistence and isolation", async ({
   await capture(page, "04-proof");
   await click(page, "Try €1,000 split");
   await click(page, "Pin decision");
-  await chooseMenu(page, "Workspace", "Household");
+  await chooseMenu(page, "Studio Workspace", "Household");
   await expect(page.locator("h1")).toContainText("laptop");
-  await chooseMenu(page, "Workspace", "Studio");
+  await chooseMenu(page, "Household Workspace", "Studio");
   await page.reload();
   await expect(page.getByLabel("Unpin decision")).toBeVisible();
   await click(page, "Add bill");
@@ -106,7 +106,7 @@ test("the full March decision, renewal, persistence and isolation", async ({
   );
   await expect(page.locator(".final")).toContainText("$2,780");
   await capture(page, "06-revised");
-  await chooseMenu(page, "Workspace", "Household");
+  await chooseMenu(page, "Studio Workspace", "Household");
   await expect(page.getByLabel("Remove renewal")).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(calls).toHaveLength(2);
@@ -196,7 +196,7 @@ test("Sidebar rails resize, persist, collapse and restore, and sidebar search op
     )
     .toBeGreaterThan(345);
   await click(page, "Search decisions");
-  const search = page.getByRole("textbox", { name: "Search decisions" });
+  const search = page.getByRole("combobox", { name: "Search decisions" });
   await search.fill("limit");
   await search.press("Enter");
   await expect(page.locator(".tool")).toContainText("¥15,000");
@@ -206,10 +206,10 @@ test("mobile sidebar swaps workspaces and closes on selection", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await click(page, "Show sidebar");
+  await page.locator("[data-mobile-tab='decisions']").click();
   const sheet = page.getByRole("dialog", { name: "Decisions" });
   await expect(sheet).toBeVisible();
-  await chooseMenu(page, "Workspace", "Household");
+  await chooseMenu(page, "Studio Workspace", "Household");
   await expect(sheet).toBeHidden();
   await expect(page.locator("h1")).toContainText("laptop");
 });
@@ -347,7 +347,7 @@ test("compact settings search and sheet dropdowns stay above their parent", asyn
   await chooseOption(page, "Reporting currency", "JPY");
   await expect(page.locator(".compare")).toContainText("¥450,000");
   await click(page, "Close inspector");
-  await click(page, "Show sidebar");
+  await page.locator("[data-mobile-tab='decisions']").click();
   await click(page, "Settings");
   await expect(
     page.getByRole("switch", { name: "Send with Enter" }),

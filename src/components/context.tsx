@@ -24,6 +24,7 @@ import { cn } from "@/shell/lib/utils";
 export type Notice = string | { success: string };
 
 type Work = {
+  paired: boolean;
   draftPaused: boolean;
   confirmTerms: () => void;
   fx: ReturnType<typeof import("./automatic-rates").useAutomaticRates>;

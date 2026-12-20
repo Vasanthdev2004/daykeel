@@ -26,9 +26,10 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/shell/components/ui/button";
+import { Button, InlineButton } from "@/shell/components/ui/button";
 import { ActionButton } from "@/shell/components/ui/action-button";
 import { Card } from "@/shell/components/ui/card";
+import { Label } from "@/shell/components/ui/label";
 import {
   Dialog,
   DialogPopup,
@@ -109,7 +110,7 @@ function Findings({
   return (
     <Card
       title={answer.title}
-      className="p-4 sm:p-4 [&_[data-slot=card-content]]:mt-2"
+      className="p-4 sm:p-4 [&_[data-slot=card-content]]:mt-2 [&_h3]:whitespace-normal [&_h3]:wrap-anywhere"
     >
       <p className="leading-relaxed wrap-anywhere">{answer.summary}</p>
       {!!answer.facts.length && (
@@ -119,13 +120,19 @@ function Findings({
             const day = f.target?.kind === "day";
             const row: ReactNode = (
               <>
-                <span className="min-w-0 flex-1 wrap-anywhere text-[13px]">
+                <span className="min-w-0 flex-1 text-sm wrap-anywhere">
                   {go && (
                     <span className="sr-only">
                       {day ? "Show the day for " : "Edit "}
                     </span>
                   )}
                   {f.label}
+                  {go &&
+                    (day ? (
+                      <CalendarSearch className="ms-1.5 inline size-3.5 align-[-2px] text-muted-foreground group-hover:text-foreground" />
+                    ) : (
+                      <PencilLine className="ms-1.5 inline size-3.5 align-[-2px] text-muted-foreground group-hover:text-foreground" />
+                    ))}
                   {f.detail && <small>{f.detail}</small>}
                 </span>
                 <span className="max-w-[50%] text-right font-medium wrap-anywhere">
@@ -136,22 +143,18 @@ function Findings({
             return (
               <li key={i} className="py-0.5">
                 {go ? (
-                  <button
-                    type="button"
+                  <Button
+                    size="multiline"
+                    variant="ghost"
                     data-fact-target={f.target!.kind}
                     title={day ? "Show this day" : "Edit this transaction"}
                     onClick={go}
-                    className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group -mx-2 min-h-11 w-[calc(100%+1rem)] gap-3 px-2 py-2 text-left text-sm font-normal sm:min-h-11"
                   >
                     {row}
-                    {day ? (
-                      <CalendarSearch className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-                    ) : (
-                      <PencilLine className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-                    )}
-                  </button>
+                  </Button>
                 ) : (
-                  <div className="flex items-start justify-between gap-3 py-1.5">
+                  <div className="flex items-center justify-between gap-3 py-2">
                     {row}
                   </div>
                 )}
@@ -278,7 +281,7 @@ function Explain({
   const excerpt = sharePreview(item.results, details);
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => toggle(true)}>
+      <Button size="sm-touch" variant="ghost" onClick={() => toggle(true)}>
         <MessagesSquare /> Explain results
       </Button>
       <Dialog open={open} onOpenChange={toggle}>
@@ -293,14 +296,14 @@ function Explain({
           </DialogHeader>
           <div className="min-h-0 space-y-3 overflow-y-auto px-5 pb-5">
             <p className="text-sm wrap-anywhere">{item.question}</p>
-            <label className="flex items-center justify-between gap-3 text-sm">
+            <Label className="flex w-full justify-between gap-3 text-sm font-normal">
               Include detailed rows
               <Switch
                 aria-label="Include detailed rows"
                 checked={details}
                 onCheckedChange={include}
               />
-            </label>
+            </Label>
             <div
               data-share-preview=""
               className="max-h-[35dvh] overflow-y-auto rounded-xl border bg-card px-3 py-2.5 text-[13px] whitespace-pre-wrap wrap-anywhere tabular-nums"
@@ -312,12 +315,16 @@ function Explain({
                 Choose fewer details to share.
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => toggle(false)}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm-touch"
+                onClick={() => toggle(false)}
+              >
                 Cancel
               </Button>
               <Button
-                size="sm"
+                size="sm-touch"
                 disabled={excerpt.length > 5000}
                 onClick={() => {
                   toggle(false);
@@ -426,7 +433,7 @@ export function FinanceChat({
         node.getBoundingClientRect().top -
         container.getBoundingClientRect().top -
         58;
-  }, [latest?.id, asking, analysis, latest?.analysis]);
+  }, [latest?.id, asking, analysis, latest?.analysis, latest?.outcome]);
   const start = !turns.length && !asking;
   const snapshot = start
     ? queryFinance(l, p, "overview", undefined, book)
@@ -434,9 +441,9 @@ export function FinanceChat({
   const empty = l.space === "Personal" && !l.transactions.length;
   return (
     <div ref={anchor} className="min-w-0" data-finance-chat="">
-      <div className="sticky top-0 z-10 -mt-2 mb-3 flex items-center justify-between gap-2 bg-background py-2">
+      <div className="sticky top-0 z-10 -mt-2 mb-3 flex items-center justify-between gap-2 border-b border-border/60 bg-background py-1.5">
         <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
-          <MessagesSquare className="size-4 shrink-0" />
+          <MessagesSquare className="size-4 shrink-0 max-[355px]:hidden" />
           <span className="truncate">
             <span className="max-sm:hidden">
               {l.space === "Personal" ? accountName : l.space + " sample"}{" "}
@@ -445,7 +452,7 @@ export function FinanceChat({
             Ask Daykeel
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 max-sm:[&_button]:min-h-10 max-sm:[&_button]:min-w-10">
           <ActionButton
             aria-label="Sharing permissions"
             hint={chat.auto ? "Sharing totals" : "Sharing permissions"}
@@ -455,8 +462,9 @@ export function FinanceChat({
             {chat.auto ? <Database className="good" /> : <LockKeyhole />}
           </ActionButton>
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
+            className="text-sm"
             onClick={() => review()}
             disabled={!!draft}
           >
@@ -474,34 +482,37 @@ export function FinanceChat({
         </div>
       </div>
       {snapshot && (
-        <div className="pt-3 sm:pt-9">
+        <div className="pt-2 sm:pt-7">
           <h1 className="text-[24px] leading-tight font-medium tracking-tight sm:text-[28px]">
             What’s on your mind?
           </h1>
-          <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
-            Ask in your own words. I can check a payment, investigate spending
-            or preview a change for you to approve.
+          <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-pretty text-muted-foreground">
+            Check a payment, explore spending or preview a change before you
+            approve it.
           </p>
           <Card
-            className="mt-6"
+            className="mt-5 [&_[data-slot=card-content]]:mt-2"
             title={empty ? "Start your ledger" : "Your current plan"}
           >
-            <p className="mb-4 text-sm wrap-anywhere">{snapshot.summary}</p>
+            <p className="mb-4 text-sm leading-relaxed text-muted-foreground wrap-anywhere">
+              {snapshot.summary}
+            </p>
             {empty ? (
               <div className="flex flex-wrap gap-2">
                 <Button
-                  size="sm"
+                  size="sm-touch"
                   variant="outline"
                   onClick={() => manage("import")}
                 >
                   Import CSV
                 </Button>
-                <Button size="sm" onClick={() => manage("add")}>
+                <Button size="sm-touch" onClick={() => manage("add")}>
                   Add transaction
                 </Button>
               </div>
             ) : (
               <Kpis
+                className="gap-y-1 [&>div]:row-span-2 [&>div]:grid [&>div]:grid-rows-subgrid @max-[275px]/kpis:[&>:first-child]:mb-2 [&_dd]:flex [&_dd]:items-center [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:tracking-tight"
                 items={snapshot.facts
                   .slice(0, 3)
                   .map(({ label, value, target }) => {
@@ -513,18 +524,18 @@ export function FinanceChat({
                     return {
                       label: name,
                       value: go ? (
-                        <button
-                          type="button"
+                        <InlineButton
+                          touchTarget="padded"
                           data-fact-target={target.kind}
                           title="Show this day"
                           onClick={go}
-                          className="cursor-pointer rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
+                          className="max-w-full font-semibold wrap-anywhere underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 [--inline-button-white-space:normal] hover:decoration-solid pointer-coarse:-mx-1.5"
                         >
                           <span className="sr-only">
                             Show the day for {name}{" "}
                           </span>
                           {value}
-                        </button>
+                        </InlineButton>
                       ) : (
                         value
                       ),
@@ -533,7 +544,7 @@ export function FinanceChat({
               />
             )}
           </Card>
-          <div className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-4 flex max-w-[72ch] items-start gap-2 text-[13px] leading-relaxed text-muted-foreground">
             <LockKeyhole className="mt-0.5 size-3.5 shrink-0" />
             <p>
               Your provider gets your question and up to six recent questions
@@ -589,7 +600,10 @@ export function FinanceChat({
                 {item.text}
               </p>
               {item.note && (
-                <p className="mb-3 flex items-start gap-2 text-sm">
+                <p
+                  role="status"
+                  className="mb-3 flex items-start gap-2 text-sm wrap-anywhere [&_svg]:mt-0.5 [&_svg]:shrink-0"
+                >
                   {item.outcome === "approved" ? (
                     <Check className="good size-4" />
                   ) : (
@@ -630,7 +644,7 @@ export function FinanceChat({
                 <div
                   role="status"
                   data-stale-answer=""
-                  className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-[13px] text-muted-foreground"
+                  className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-[13px] text-muted-foreground max-sm:flex-col max-sm:items-start"
                 >
                   <span className="min-w-0 flex-1">
                     The plan changed after this answer. Charts show the current
@@ -662,7 +676,7 @@ export function FinanceChat({
                     role="group"
                     aria-label="Things to check"
                     data-starters=""
-                    className="mb-3 flex flex-wrap items-center gap-2"
+                    className="mb-3 flex flex-wrap items-center gap-2 max-sm:*:min-h-11 max-sm:*:text-sm"
                   >
                     {starters.map(([label, question]) => (
                       <Button
@@ -693,7 +707,7 @@ export function FinanceChat({
                   role="group"
                   aria-label="Next steps"
                   data-next-steps=""
-                  className="mb-3 flex flex-wrap items-center gap-2"
+                  className="mb-3 flex flex-wrap items-center gap-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:text-sm"
                 >
                   {current && narrow && (
                     <Button size="sm" variant="outline" onClick={chat.widen}>
@@ -705,7 +719,7 @@ export function FinanceChat({
                     steps.map((next) => (
                       <Button
                         key={next.id}
-                        size="sm"
+                        size="sm-multiline"
                         variant={
                           step && step.step.id === next.id
                             ? "secondary"
@@ -716,7 +730,7 @@ export function FinanceChat({
                         className="max-w-full"
                         onClick={() => choose({ turn: item.id, step: next })}
                       >
-                        <span className="truncate">{next.label}</span>
+                        <span className="wrap-anywhere">{next.label}</span>
                       </Button>
                     ))}
                   <Button
@@ -796,16 +810,16 @@ export function FinanceChat({
               results can be shared with “Explain results”.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 px-5 pb-5">
+          <div className="min-h-0 space-y-4 overflow-y-auto px-5 pb-5">
             <div className="rounded-xl border bg-card p-4">
-              <label className="flex items-center justify-between gap-3 text-sm font-medium">
+              <Label className="flex w-full justify-between gap-3 text-sm">
                 Explain totals automatically
                 <Switch
                   aria-label="Explain totals automatically"
                   checked={chat.auto}
                   onCheckedChange={chat.access}
                 />
-              </label>
+              </Label>
               <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
                 After a finance question, a second model call can receive this
                 account’s cash flow totals, balances, reserve and dates. This

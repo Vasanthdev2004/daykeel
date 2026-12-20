@@ -85,9 +85,7 @@ for (const theme of ["dark", "light"] as const) {
 
         async function sidebar(name: string) {
           if (phone)
-            await page
-              .getByRole("button", { name: "Show sidebar", exact: true })
-              .press("Enter");
+            await page.locator("[data-mobile-tab='decisions']").press("Enter");
           const menu = page.locator('[data-sidebar="sidebar"]:visible');
           const target = menu.getByRole("button", { name, exact: true });
           await expect(target).toBeVisible();
@@ -101,6 +99,16 @@ for (const theme of ["dark", "light"] as const) {
         await expect(
           page.getByText("Start your personal ledger", { exact: true }),
         ).toBeVisible();
+        const empty = page.locator("article [data-slot=empty]").filter({
+          hasText: "Start your personal ledger",
+        });
+        await expect(empty).toContainText("Entries are saved on this device.");
+        if (phone) {
+          for (const name of ["Import CSV", "Add transaction"]) {
+            const action = empty.getByRole("button", { name, exact: true });
+            await expect(action).toHaveCSS("height", "44px");
+          }
+        }
         await audit(page, info, "empty");
         await sidebar("Import CSV");
         const dialog = page.getByRole("dialog", {

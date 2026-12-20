@@ -71,12 +71,31 @@ test("right click and Shift+F10 operate on the chosen row, discard requires conf
   await expect(row).toContainText("Client timing");
 });
 
+test("the phone sheet exposes a full-size menu even with a fine pointer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.locator('[data-mobile-tab="decisions"]').click();
+  const row = page.locator('[data-sidebar-row="timing"]');
+  const trigger = row.getByRole("button", { name: "Actions for Late payment" });
+  await expect(trigger).toHaveCSS("pointer-events", "auto");
+  await expect(trigger).toHaveCSS("width", "44px");
+  await expect(trigger).toHaveCSS("height", "44px");
+  await expect(
+    row.getByText("Short Mar 12").filter({ visible: true }),
+  ).toHaveCount(1);
+  await trigger.click();
+  await expect(
+    page.getByRole("menuitem", { name: "Pin decision" }),
+  ).toBeVisible();
+});
+
 test.describe("touch sidebar", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("row actions open without hover and hand off to the rename dialog", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Show sidebar" }).tap();
+    await page.locator("[data-mobile-tab='decisions']").tap();
     const sheet = page.getByRole("dialog", { name: "Decisions" });
     await sheet.getByRole("button", { name: "Actions for Late payment" }).tap();
     await page.getByRole("menuitem", { name: "Rename" }).tap();

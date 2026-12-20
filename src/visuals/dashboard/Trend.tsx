@@ -12,6 +12,7 @@ import {
   ReserveLine,
   seriesColors,
 } from "@/shell/components/usage/UsageProviderChart";
+import { useChartTouch } from "@/visuals/charts/useChartTouch";
 import { AreaSeries, LineSeries } from "@/visuals/charts/AreaSeries";
 import { amount, extent, type Series } from "./shared";
 
@@ -98,6 +99,7 @@ export function Trend({
     while (n < count - 1 && (time(n) + time(n + 1)) / 2 < at) n++;
     return n;
   }
+  const touch = useChartTouch((event) => select(rows[nearest(event)].id));
   return (
     <div className="space-y-3">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
@@ -165,19 +167,28 @@ export function Trend({
               : []),
           ].join(", ")}
           tabIndex={0}
-          className="relative h-36 touch-pan-y cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card @max-[22rem]/plot:h-32"
+          className="relative h-36 [touch-action:pan-y] cursor-crosshair rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card @max-[22rem]/plot:h-32"
+          onPointerUp={touch.up}
           onPointerDown={(e) => {
+            if (e.pointerType === "touch") {
+              point(undefined);
+              return touch.down(e);
+            }
             const i = nearest(e);
             select(rows[i].id);
             point(i);
           }}
           onPointerMove={(e) => {
+            if (e.pointerType === "touch") return touch.move(e);
             const i = nearest(e);
             point(i);
             if (e.buttons === 1) select(rows[i].id);
           }}
           onPointerLeave={() => point(undefined)}
-          onPointerCancel={() => point(undefined)}
+          onPointerCancel={(e) => {
+            touch.cancel(e);
+            point(undefined);
+          }}
           onKeyDown={(e) => {
             const index = (
               {

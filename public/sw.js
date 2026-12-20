@@ -15,7 +15,7 @@ const files = [
   "/icons/apple-touch-icon.png",
 ];
 const asset =
-  /^\/offline\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|svg|webp)$/;
+  /^\/offline\/assets\/(?:eng\.traineddata|[a-zA-Z0-9_.-]+\.(?:js|css|woff2?|png|svg|webp))$/;
 const options = { credentials: "omit", redirect: "error", cache: "no-store" };
 
 async function prepare() {

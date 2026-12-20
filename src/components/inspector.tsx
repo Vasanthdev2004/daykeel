@@ -32,6 +32,7 @@ import { ReportingCurrency } from "./settings";
 import {
   ArrowDownLeft,
   Camera,
+  ChevronRight,
   House,
   Laptop,
   LockKeyhole,
@@ -55,6 +56,14 @@ const days = Array.from({ length: 31 }, (_, i) => ({
   value: i + 1,
   label: "Mar " + (i + 1),
 }));
+
+// Reserve the action column even for rows without a lock or remove button.
+const cashFlowRow =
+  "grid w-full grid-cols-[1rem_minmax(0,1fr)_5rem_2rem] items-center gap-x-2 py-2.5 ps-3 pe-1.5 " +
+  "@max-[17.75rem]/flow:grid-cols-[minmax(0,1fr)_5rem_2rem] md:@max-[17.75rem]/flow:gap-x-1 @max-[17.75rem]/flow:[&>svg:first-child]:hidden " +
+  "*:data-[slot=select-trigger]:h-8 *:data-[slot=select-trigger]:w-full max-md:*:data-[slot=select-trigger]:h-11 max-md:*:data-[slot=select-trigger]:text-sm";
+const fixedDate = "ps-2 text-sm text-muted-foreground";
+
 function Day({ id }: { id: "invoice" | "purchase" }) {
   const { p, edit } = useWork();
   return (
@@ -78,36 +87,42 @@ function Assumptions({ add }: { add: () => void }) {
   const Item = l.space === "Studio" ? Camera : Laptop;
   return (
     <>
-      <SettingsSection compact title="Cash flow">
-        <div className="p-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="w-full justify-start px-2 text-[13px] font-normal"
-            onClick={() => show(1)}
-          >
-            <Wallet /> Opening balance{" "}
-            <span className="ml-auto font-medium">{money(s.opening)}</span>
-          </Button>
-        </div>
-        <div className="flex items-center gap-2 px-3 py-2.5">
+      <SettingsSection compact title="Cash flow" className="@container/flow">
+        <Button
+          size="multiline"
+          variant="ghost"
+          className="w-full rounded-t-xl rounded-b-none border-0 p-0 text-left text-sm font-normal"
+          onClick={() => show(1)}
+        >
+          <span className={cashFlowRow}>
+            <Wallet className="size-4 justify-self-center" />
+            <span>
+              Opening balance<small>{money(s.opening)}</small>
+            </span>
+            <span className={fixedDate}>Mar 1</span>
+            <ChevronRight className="size-4 justify-self-center" />
+          </span>
+        </Button>
+        <div className={cashFlowRow}>
           <ArrowDownLeft size={16} className="good shrink-0" />
-          <div className="min-w-0 flex-1">
+          <div>
             {s.payer}
             <small>{money(s.income, "EUR")}</small>
           </div>
           <Day id="invoice" />
         </div>
-        <div className="flex items-center gap-2 ps-3 pe-2 py-2.5">
+        <div className={cashFlowRow}>
           <Item size={16} className="shrink-0 text-icon-muted" />
-          <div className="min-w-0 flex-1">
+          <div>
             {s.item}
             <small>{money(p.price, "JPY")}</small>
           </div>
           <Day id="purchase" />
           <ActionButton
-            size="icon-xs"
-            className={p.locked ? "gold" : ""}
+            size="icon"
+            className={
+              "justify-self-center max-md:size-11" + (p.locked ? " gold" : "")
+            }
             aria-pressed={p.locked}
             aria-label={
               (p.locked ? "Unlock " : "Lock ") + s.item.toLowerCase() + " date"
@@ -124,27 +139,28 @@ function Assumptions({ add }: { add: () => void }) {
             {p.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
           </ActionButton>
         </div>
-        <div className="flex items-center gap-2 px-3 py-2.5">
+        <div className={cashFlowRow}>
           <House size={16} className="text-icon-muted" />
-          <div className="flex-1">
-            Rent<small>{money(s.rent)}</small>
+          <div>
+            Rent<small>{money(s.rent)} · Fixed bill</small>
           </div>
-          <span className="mr-1 text-xs text-muted-foreground">Mar 12</span>
+          <span className={fixedDate}>Mar 12</span>
           <LockKeyhole
-            size={15}
-            className="gold"
+            role="img"
+            className="gold size-4 justify-self-center max-sm:size-4.5"
             aria-label="Rent is protected"
           />
         </div>
         {l.renewal ? (
-          <div className="flex items-center gap-2 ps-3 pe-2 py-2.5">
+          <div className={cashFlowRow}>
             <ArrowRightLeft size={16} className="text-icon-muted" />
-            <div className="flex-1">
+            <div>
               Renewal<small>€200</small>
             </div>
-            <span className="text-xs text-muted-foreground">Mar 9</span>
+            <span className={fixedDate}>Mar 9</span>
             <ActionButton
-              size="icon-xs"
+              size="icon"
+              className="justify-self-center max-md:size-11"
               variant="ghost-destructive"
               aria-label="Remove renewal"
               onClick={() => setLedger({ renewal: false })}
@@ -155,7 +171,7 @@ function Assumptions({ add }: { add: () => void }) {
         ) : (
           <div className="p-1">
             <Button
-              className="w-full"
+              className="w-full max-md:h-11"
               size="sm"
               variant="ghost-muted"
               onClick={add}
@@ -566,6 +582,7 @@ export function Inspector({
               variant="ghost-muted"
               onClick={close}
               aria-label="Close inspector"
+              className="max-md:size-11"
             >
               <X />
             </ActionButton>
@@ -574,7 +591,7 @@ export function Inspector({
       }
     >
       <div
-        className="inspector finance min-h-0 flex-1 overflow-y-auto space-y-5 px-3 py-4 text-[13px] tabular-nums"
+        className="inspector finance min-h-0 flex-1 overflow-y-auto space-y-6 px-4 py-5 text-sm tabular-nums max-md:**:data-[slot=input]:min-h-11"
         data-maximized={maximized}
         inert={previewing}
         aria-busy={previewing}

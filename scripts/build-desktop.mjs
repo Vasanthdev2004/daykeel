@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { prepareOcr } from "./prepare-ocr.mjs";
 
+await prepareOcr();
 const require = createRequire(import.meta.url);
 const run = spawnSync(
   process.execPath,

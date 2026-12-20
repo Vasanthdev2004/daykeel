@@ -33,6 +33,10 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a receipt to read its price on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a receipt or screenshot to read its price on this device.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Daykeel connects to your computer over the local network to sync your workspace and use your desktop models.</string>
 	<key>CFBundleVersion</key>

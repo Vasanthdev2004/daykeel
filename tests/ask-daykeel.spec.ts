@@ -28,9 +28,12 @@ async function command(p: Page, name: string) {
   await input.fill(name);
   await input.press("Enter");
 }
+// A phone opens Ask from the tab bar, a wide screen from the header.
 async function open(p: Page) {
-  await header(p)
+  await p
+    .locator("header, [data-mobile-tabs]")
     .getByRole("button", { name: "Ask Daykeel", exact: true })
+    .filter({ visible: true })
     .click();
 }
 async function ask(p: Page, q: string) {

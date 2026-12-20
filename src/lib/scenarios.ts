@@ -3,10 +3,26 @@ import { spaces, type Entry, type Ledger } from "./ledger";
 
 import {
   dayNumber,
+  dateSchema,
   firstDate,
   receipt,
   type Transaction,
 } from "./transactions";
+import { z } from "zod";
+
+export const basketLimit = 6;
+export const basketSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(80),
+      date: dateSchema,
+      amount: z.bigint().refine((n) => n > 0n && n < 10n ** 18n),
+      fixed: z.boolean().optional(),
+    }),
+  )
+  .max(basketLimit);
+export type BasketItem = z.infer<typeof basketSchema>[number];
+
 export type PersonalPlan = {
   planning?: Planning;
   spendOn?: string;
@@ -17,6 +33,8 @@ export type PersonalPlan = {
   skipped?: string[];
 };
 export type Scenario = {
+  // Additional hypothetical purchases, in account minor units.
+  basket?: BasketItem[];
   personal?: PersonalPlan;
   // Keep the original quote available when testing a counteroffer.
   offerBase?: { price: bigint; date?: string };
@@ -168,6 +186,23 @@ export function rebasePlan(
   return { plan, pruned };
 }
 
+function basketEntries(ledger: Ledger, plan: Scenario): Entry[] {
+  return (plan.basket ?? []).map((item, i) => ({
+    id: `basket:${i}`,
+    label: item.name,
+    day:
+      ledger.space === "Personal"
+        ? dayNumber(item.date)
+        : Number(item.date.slice(8)),
+    amount: -item.amount,
+    currency: ledger.accountCurrency,
+    protected: !!item.fixed,
+    status: "conditional",
+    account: ledger.space,
+    source: "Shopping basket",
+  }));
+}
+
 export function entries(ledger: Ledger, plan: Scenario): Entry[] {
   if (ledger.space === "Personal") return personalEntries(ledger, plan);
   const { space, renewal } = ledger;
@@ -213,6 +248,7 @@ export function entries(ledger: Ledger, plan: Scenario): Entry[] {
     row("purchase", s.item + " purchase", plan.purchase, -plan.price, "JPY"),
     row("rent", "Rent", 12, -s.rent, "USD"),
     ...(renewal ? [row("renewal", "Software renewal", 9, -20000n, "EUR")] : []),
+    ...basketEntries(ledger, plan),
     ...(plan.early
       ? [row("advance", "Early payment", advanceDay, plan.early, "EUR")]
       : []),
@@ -296,6 +332,7 @@ function personalEntries(ledger: Ledger, plan: Scenario): Entry[] {
       source: "Scenario",
       status: "conditional",
     });
+  items.push(...basketEntries(ledger, plan));
   // A settled opening deposit on day one is available before proposed spending.
   const priority = (row: Entry) =>
     row.status === "settled" ? 0 : row.amount < 0n ? 1 : 2;

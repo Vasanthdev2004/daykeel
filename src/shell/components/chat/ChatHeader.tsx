@@ -8,6 +8,7 @@ import {
   MenuSeparator,
 } from "../ui/menu";
 import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 import { Pencil, Folder, ChevronDownIcon } from "lucide-react";
 import {
   WorkspaceBreadcrumb,
@@ -20,6 +21,7 @@ import { cn } from "../../lib/utils";
 
 export function ChatHeader({
   space,
+  section,
   title,
   rename,
   children,
@@ -28,6 +30,7 @@ export function ChatHeader({
   onEmpty,
 }: {
   space: string;
+  section: string;
   title: string;
   rename: (s: string) => void;
   children: ReactNode;
@@ -45,6 +48,7 @@ export function ChatHeader({
   const visible = useSidebarVisibility();
   return (
     <header
+      data-work-header=""
       onContextMenu={(event) => {
         if (editing || (event.target as HTMLElement).closest("[role=menu]"))
           return;
@@ -53,8 +57,8 @@ export function ChatHeader({
         setOpen(true);
       }}
       className={cn(
-        "flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 pr-3",
-        visible ? "pl-5" : "pl-(--workspace-titlebar-content-left)",
+        "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b border-border/70 pr-1 md:gap-2 md:pr-3",
+        visible ? "pl-5" : "pl-(--workspace-titlebar-content-left) max-md:pl-4",
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -62,19 +66,20 @@ export function ChatHeader({
           ariaLabel="Decision breadcrumb"
           className="flex-1 overflow-clip [overflow-clip-margin:2px]"
         >
-          <WorkspaceBreadcrumbItem className="hidden! lg:flex!">
-            <button
-              type="button"
+          <WorkspaceBreadcrumbItem className="hidden! xl:flex!">
+            <Button
+              variant="ghost-muted"
+              size="sm"
               aria-label={"New decision in " + space}
               onClick={onNew}
-              className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-w-0 max-w-full px-1"
             >
-              <Folder size={14} />
+              <Folder className="size-3.5" />
               <WorkspaceBreadcrumbText>{space}</WorkspaceBreadcrumbText>
-            </button>
+            </Button>
           </WorkspaceBreadcrumbItem>
-          <WorkspaceBreadcrumbSeparator className="hidden! lg:flex!" />
-          <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+          <WorkspaceBreadcrumbSeparator className="hidden! xl:flex!" />
+          <WorkspaceBreadcrumbItem current className="relative min-w-10 flex-1">
             {editing ? (
               <Input
                 unstyled
@@ -109,12 +114,16 @@ export function ChatHeader({
               />
             ) : (
               <Menu open={open} onOpenChange={setOpen} modal={false}>
+                <span className="pointer-events-none absolute start-px top-1 z-10 max-w-full truncate text-xs leading-4 font-normal text-muted-foreground md:hidden">
+                  {space} · {section}
+                </span>
                 <MenuTrigger
                   render={
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       ref={titleButtonRef}
-                      className="group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="group/thread-title h-11 min-w-0 max-w-full justify-start gap-1 px-0 text-left text-sm max-md:pt-4 sm:h-11 md:h-8 md:px-1"
                     />
                   }
                   aria-label={"Decision actions for " + title}
@@ -127,11 +136,13 @@ export function ChatHeader({
                     }
                   }}
                 >
-                  <WorkspaceBreadcrumbText>{title}</WorkspaceBreadcrumbText>
+                  <WorkspaceBreadcrumbText className="max-md:py-0! max-md:[text-box:normal]">
+                    {title}
+                  </WorkspaceBreadcrumbText>
                   <ChevronDownIcon
                     aria-hidden
                     data-thread-title-chevron
-                    className="size-3.5 shrink-0 text-muted-foreground transition-opacity sm:opacity-0 group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100 group-data-popup-open/thread-title:opacity-100"
+                    className="size-3.5 shrink-0 text-muted-foreground transition-opacity md:opacity-0 group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100 group-data-popup-open/thread-title:opacity-100"
                   />
                 </MenuTrigger>
                 <MenuPopup align="start" className="min-w-52">
@@ -146,7 +157,12 @@ export function ChatHeader({
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
       </div>
-      <div className="flex items-center gap-0.5 sm:gap-1">{children}</div>
+      <div
+        data-work-actions=""
+        className={cn("flex items-center md:gap-1", editing && "max-md:hidden")}
+      >
+        {children}
+      </div>
     </header>
   );
 }

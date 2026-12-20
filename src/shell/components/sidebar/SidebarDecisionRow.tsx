@@ -95,10 +95,11 @@ export function SidebarDecisionRow({
               aria-keyshortcuts={onAction ? "F2 Shift+F10" : "Shift+F10"}
               className={cn(
                 "h-9 gap-2.5 rounded-md hover:bg-transparent pointer-coarse:h-11",
-                // Leave room for the longest status label ("Short Mar 12").
+                // Some Android WebViews report a fine pointer. The phone sheet
+                // always reserves space for the visible actions button.
                 label
-                  ? "pr-24 pointer-coarse:pr-32"
-                  : "pr-16 pointer-coarse:pr-24",
+                  ? "pr-24 max-md:pr-14 max-md:pb-5 pointer-coarse:pr-14 pointer-coarse:pb-5"
+                  : "pr-16 max-md:pr-14 pointer-coarse:pr-14",
                 active
                   ? "text-sidebar-foreground"
                   : "font-normal text-sidebar-foreground/75",
@@ -145,6 +146,14 @@ export function SidebarDecisionRow({
             {decision.name}
           </span>
           <span className="sr-only">{spoken}</span>
+          {label && (
+            <span
+              aria-hidden
+              className="absolute inset-x-[1.625rem] bottom-0.5 hidden truncate pr-6 text-xs text-muted-foreground max-md:block pointer-coarse:block"
+            >
+              {label}
+            </span>
+          )}
         </TooltipTrigger>
         <TooltipPopup
           variant="glass"
@@ -174,7 +183,7 @@ export function SidebarDecisionRow({
         <span
           aria-hidden
           className={cn(
-            "mr-1.5 text-xs text-muted-foreground tabular-nums group-has-[:focus-visible]/sidebar-status-slot:opacity-0 group-any-hover/sidebar-row:opacity-0 pointer-coarse:mr-11 pointer-coarse:opacity-100!",
+            "mr-1.5 text-xs text-muted-foreground tabular-nums group-has-[:focus-visible]/sidebar-status-slot:opacity-0 group-any-hover/sidebar-row:opacity-0 max-md:hidden pointer-coarse:hidden",
             menuOpen && "opacity-0",
           )}
         >
@@ -182,14 +191,14 @@ export function SidebarDecisionRow({
         </span>
         <div
           className={cn(
-            "pointer-events-none absolute right-0 flex items-center opacity-0 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
+            "pointer-events-none absolute right-0 flex items-center opacity-0 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 max-md:pointer-events-auto max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
             menuOpen && "pointer-events-auto opacity-100",
           )}
         >
           <ActionButton
             size="icon-xs"
             aria-label={pinLabel + " " + decision.name}
-            className="pointer-coarse:hidden"
+            className="max-md:hidden pointer-coarse:hidden"
             onClick={togglePin}
           >
             <PinIcon />
@@ -200,7 +209,7 @@ export function SidebarDecisionRow({
                 <Button
                   variant="ghost-muted"
                   size="icon-xs"
-                  className="pointer-coarse:size-10"
+                  className="max-md:size-11 pointer-coarse:size-11"
                   aria-label={"Actions for " + decision.name}
                 />
               }

@@ -52,7 +52,7 @@ import { answer } from "@/lib/tools";
 import { useWork, Input as AmountInput } from "./context";
 
 export function PersonalVerdict() {
-  const { t, l, p, f, editQuestion, show, manage, edit } = useWork();
+  const { t, l, p, f, editQuestion, show, manage, edit, paired } = useWork();
   const money = (amount: bigint) => formatAmount(amount, l.accountCurrency);
   const empty =
     !l.transactions.length &&
@@ -68,23 +68,34 @@ export function PersonalVerdict() {
           </EmptyMedia>
           <EmptyTitle>Start your personal ledger</EmptyTitle>
           <EmptyDescription>
-            Enter a payment or import your statement. You can also try a sample
-            CSV before using your own data.
+            Add a payment or import a statement. You can preview a sample CSV
+            first.
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" onClick={() => manage("import")}>
+        <EmptyContent className="@container gap-3">
+          <div className="grid w-full gap-2 @min-[17rem]:w-auto @min-[17rem]:grid-cols-[auto_auto]">
+            <Button
+              size="sm-touch"
+              className="text-sm"
+              onClick={() => manage("import")}
+            >
               <FileUp />
               Import CSV
             </Button>
-            <Button size="sm" variant="outline" onClick={() => manage("add")}>
+            <Button
+              size="sm-touch"
+              className="text-sm"
+              variant="outline"
+              onClick={() => manage("add")}
+            >
               <Plus />
               Add transaction
             </Button>
           </div>
           <span className="text-xs text-muted-foreground">
-            Saved in this browser. Entries stay on this device.
+            {paired
+              ? "Entries are saved on your connected desktop."
+              : "Entries are saved on this device."}
           </span>
         </EmptyContent>
       </Empty>

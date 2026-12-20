@@ -28,7 +28,13 @@ for (const extension of [".js", ".css"]) {
     "Build the web client from the repository root using npm run build:mobile.",
   );
 }
-for (const path of [...references, "/sample-transactions.csv"])
+for (const path of [
+  ...references,
+  "/sample-transactions.csv",
+  "/offline/assets/worker.min.js",
+  "/offline/assets/tesseract-core-lstm.wasm.js",
+  "/offline/assets/eng.traineddata",
+])
   await access(local("www" + path));
 assert.match(html, /script-src 'self'/);
 assert.match(html, /connect-src 'self'/);
@@ -37,6 +43,9 @@ await copyFile(local("unavailable.html"), local("www/unavailable.html"));
 // Keep notices for the adapted UI, OpenUI packages and native runtime in both
 // app bundles.
 const notices = new Set();
+notices.add(
+  (await readFile(local("www/offline/ocr-notices.txt"), "utf8")).trim(),
+);
 for (const source of [
   "../LICENSE.shell",
   "../LICENSE.composer",

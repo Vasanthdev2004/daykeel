@@ -46,3 +46,18 @@ export function balanceOn(series: Posting[], day: number) {
     series.filter((p) => p.day <= day).at(-1)?.balance ?? series[0].balance
   );
 }
+
+/** A new debit lowers all subsequent balances by its full cost. In a plan
+ * that already holds the reserve, wait until the last insufficient balance
+ * recovers. A planned credit arrives after same-day hypothetical debits. */
+export function firstSpendDay(
+  series: Posting[],
+  reserve: bigint,
+  cost: bigint,
+) {
+  const need = reserve + cost;
+  const index = series.findLastIndex((row) => row.balance < need);
+  if (index < 0) return 0;
+  const credit = series[index + 1];
+  return credit ? credit.day + (credit.status === "settled" ? 0 : 1) : Infinity;
+}

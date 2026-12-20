@@ -59,7 +59,7 @@ function fixture(
   seed = initial(),
   grant: Awaited<ReturnType<LinkPlugin["request"]>> = {
     status: 200,
-    text: JSON.stringify({ token: sessionToken, protocol: 2 }),
+    text: JSON.stringify({ token: sessionToken, protocol: 3 }),
   },
 ) {
   const calls: Call[] = [];
@@ -137,7 +137,7 @@ test("an invitation alone makes no request and a paired prompt uses the desktop 
     keys: {},
   });
   expect(host.calls[0].token).toBe("2".repeat(64));
-  expect(JSON.parse(host.calls[0].body).protocol).toBe(2);
+  expect(JSON.parse(host.calls[0].body).protocol).toBe(3);
   expect(host.calls[1].token).toBe(sessionToken);
   const decision = session.current.store.Studio.tools[0];
   const result = await generate(
@@ -165,10 +165,12 @@ test("an invitation alone makes no request and a paired prompt uses the desktop 
   expect(host.calls.at(-1)?.action).toBe("disconnect");
 });
 
-test("an invoice limit survives desktop sync and an unrelated phone edit", async () => {
+test("invoice limits and basket items survive desktop sync and an unrelated phone edit", async () => {
   vi.useFakeTimers();
   const seed = initial();
   const limit = { paymentId: "project", currency: "USD", amount: 50000n };
+  const basket = [{ name: "Tripod", date: "2027-04-20", amount: 32500n }];
+  seed.Personal.tools[0].plan.basket = basket;
   seed.Personal.ledger.transactions.push({
     id: limit.paymentId,
     date: "2027-04-19",
@@ -195,6 +197,7 @@ test("an invoice limit survives desktop sync and an unrelated phone edit", async
   const saved = parseStore(JSON.stringify(host.book()));
   expect(saved.current).toBe("Household");
   expect(saved.Personal.tools[0].plan.personal?.limits).toEqual([limit]);
+  expect(saved.Personal.tools[0].plan.basket).toEqual(basket);
 });
 
 test("a legacy desktop cannot sync or receive an edit, even if it grants a token", async () => {
@@ -202,6 +205,7 @@ test("a legacy desktop cannot sync or receive an edit, even if it grants a token
     { status: 400 },
     { status: 200, text: JSON.stringify({ token: sessionToken }) },
     { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 1 }) },
+    { status: 200, text: JSON.stringify({ token: sessionToken, protocol: 2 }) },
   ]) {
     const host = fixture(initial(), grant);
     await connectPhone(parseInvitation(invitation)!);

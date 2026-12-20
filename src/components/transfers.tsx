@@ -110,6 +110,7 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
       <ToggleGroup
         variant="default"
         size="sm"
+        className="max-sm:w-full max-sm:*:min-h-10 max-sm:*:flex-1 max-sm:*:px-1.5"
         aria-label="Transfer method"
         value={[match ? "match" : "new"]}
         onValueChange={([method]) => {
@@ -119,11 +120,11 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
         }}
       >
         <Toggle value="new" className="px-2.5 text-sm">
-          <Plus />
+          <Plus className="max-[365px]:hidden" />
           New transfer
         </Toggle>
         <Toggle value="match" className="px-2.5 text-sm">
-          <Link2 />
+          <Link2 className="max-[365px]:hidden" />
           Match entries
         </Toggle>
       </ToggleGroup>
@@ -341,7 +342,7 @@ export function Transfers({ onAccounts }: { onAccounts: () => void }) {
               "Use the actual debit and deposit for a settled transfer. "}
             Already recorded both? Choose Match entries.
           </p>
-          <div className="flex flex-wrap justify-end gap-2 max-sm:*:grow max-sm:*:text-[13px]">
+          <div className="flex flex-wrap justify-end gap-2 max-sm:*:h-11 max-sm:*:grow max-sm:*:text-[13px]">
             <Button type="submit" size="sm" variant="outline" value="planned">
               Plan transfer
             </Button>

@@ -64,6 +64,7 @@ export type Entry = {
     | "rent"
     | "advance"
     | "renewal"
+    | `basket:${number}`
     | `tx:${string}`;
   transaction?: Transaction;
   source: string;

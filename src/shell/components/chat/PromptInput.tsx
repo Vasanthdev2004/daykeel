@@ -130,7 +130,7 @@ export function PromptSuggestions({
           key={text}
           aria-label={text}
           text={highlightMatch(text, highlight)}
-          className="snap-start max-sm:h-8 max-sm:font-normal"
+          className="snap-start max-sm:h-9 max-sm:[&_.decision-follow-up-item-icon]:hidden"
           icon={<ArrowUpRight className="size-3!" />}
           onClick={() => send(text)}
         />

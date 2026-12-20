@@ -62,6 +62,13 @@ const Filters = createContext<{
   change: (next: DashboardFilter) => void;
 }>({ filter: all, change: () => {} });
 const Grouped = createContext(false);
+
+// Today renders a locally generated board alongside the current decision.
+// Chart choices in that board must never rewrite the decision program.
+export const TodayBoard = createContext<{
+  program: string;
+  choose: (dataset: Dataset, kind: ChartStyle) => void;
+} | null>(null);
 const periods = {
   all: "Full period",
   first: "First half",
@@ -170,7 +177,14 @@ function MetricValue({ id }: { id: Metric }) {
       )}
       data-metric={id}
     >
-      <div className="text-xs text-muted-foreground">{metricLabels[id]}</div>
+      <div
+        className={cn(
+          "text-xs text-balance text-muted-foreground",
+          grouped && "@max-[7rem]/value:min-h-8",
+        )}
+      >
+        {metricLabels[id]}
+      </div>
       {row ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
           <span
@@ -228,6 +242,7 @@ export function DataView({
   const grouped = useContext(Grouped);
   const { rows, blocked, note } = dashboardData(ctx, dataset, filter);
   const mixed = rows.some((row) => row.currency !== rows[0].currency);
+  const today = useContext(TodayBoard);
   const styles = chartOptions[dataset];
   const title = seriesLabels[dataset];
   const switcher =
@@ -248,6 +263,7 @@ export function DataView({
         }
         onChange={(next) => {
           if (onKind) return onKind(next);
+          if (today) return today.choose(dataset, next);
           if (!id || kind === next) return;
           const code = validate(
             id + ' = Chart("' + dataset + '", "' + next + '")',
@@ -306,10 +322,16 @@ export function DataView({
 }
 
 function ProgramView({ code }: { code: string }) {
+  const today = useContext(TodayBoard);
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="ghost-muted" size="xs" onClick={() => setOpen(true)}>
+      <Button
+        variant="ghost-muted"
+        size="xs"
+        className="min-h-10"
+        onClick={() => setOpen(true)}
+      >
         <Braces />
         View layout
       </Button>
@@ -317,9 +339,9 @@ function ProgramView({ code }: { code: string }) {
         <DialogHeader>
           <DialogTitle>Layout program</DialogTitle>
           <DialogDescription>
-            The model can choose these components and their order. Values come
-            from your local ledger. This view includes any chart changes you
-            made.
+            {today
+              ? "Daykeel builds this dashboard on your device from your ledger. Chart changes here only affect Today."
+              : "The model can choose these components and their order. Values come from your local ledger. This view includes any chart changes you made."}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-auto px-5 pb-5">
@@ -334,6 +356,7 @@ function ProgramView({ code }: { code: string }) {
 
 function Dashboard({ children }: { children: ReactNode }) {
   const { t } = useWork();
+  const today = useContext(TodayBoard);
   const [filter, change] = useState<DashboardFilter>(all);
   return (
     <Filters.Provider value={{ filter, change }}>
@@ -344,11 +367,11 @@ function Dashboard({ children }: { children: ReactNode }) {
         className="mb-4 flex min-w-0 flex-col gap-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="inline-flex items-center gap-2 text-sm font-medium">
+          <h2 className="inline-flex items-center gap-2 text-base font-semibold tracking-tight">
             <LayoutDashboard className="size-4 text-icon-muted" />
             Dashboard
           </h2>
-          <ProgramView code={t.code} />
+          <ProgramView code={today?.program ?? t.code} />
         </div>
         {children}
       </div>

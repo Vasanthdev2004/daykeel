@@ -88,7 +88,7 @@ export function AccountDialog({
         <div className="px-5 pb-4 sm:px-6">
           <ToggleGroup
             aria-label="Account view"
-            className="max-sm:w-full max-sm:*:flex-1"
+            className="max-sm:w-full max-sm:*:min-h-10 max-sm:*:flex-1 max-sm:*:px-1.5"
             value={[view]}
             onValueChange={([v]) => {
               if (v === "accounts" || v === "transfer" || v === "reconcile")
@@ -257,7 +257,7 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
       {mode ? (
         <form
           key={mode}
-          className="space-y-4"
+          className="space-y-4 max-sm:[&_input]:min-h-10 max-sm:[&_button]:min-h-10"
           onSubmit={(e) => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
@@ -283,7 +283,7 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
             form(null);
           }}
         >
-          <h3 className="font-medium">
+          <h3 className="text-base font-semibold">
             {mode === "new" ? "New account" : "Rename active account"}
           </h3>
           <div className="flex items-end gap-3">
@@ -365,7 +365,7 @@ function AccountManager({ onView }: { onView: (v: AccountView) => void }) {
         </form>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
+          <div className="grid grid-cols-2 gap-2 max-sm:*:h-11 max-sm:*:text-sm sm:flex">
             <Button size="sm" variant="outline" onClick={() => form("rename")}>
               <Pencil />
               Rename

@@ -4,6 +4,42 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 
+// Exercise the packaged worker, WASM core and model in a fresh local profile.
+// Return to the decision so the optional dashboard check starts on the plan.
+async function checkPlanningTools() {
+  const button = (text) =>
+    [...document.querySelectorAll("button")].find(
+      (el) => el.textContent.trim() === text,
+    );
+  async function until(read, message) {
+    for (let i = 0; i < 150; i++) {
+      const value = read();
+      if (value) return value;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(message);
+  }
+  for (const name of [
+    "Stress test",
+    "Snap & Plan",
+    "Can I buy both?",
+    "Financial replay",
+  ])
+    await until(() => button(name), "Missing planning tool " + name);
+  button("Snap & Plan").click();
+  (await until(() => button("Try sample receipt"), "Missing sample")).click();
+  await until(
+    () =>
+      document.querySelector('[data-snap-plan] input[inputmode="decimal"]')
+        ?.value === "249.95",
+    "Packaged receipt scan failed",
+  );
+  button("Back to Today").click();
+  (await until(() => button("Open the plan"), "Missing plan")).click();
+  await until(() => document.querySelector(".verdict"), "Plan did not open");
+  return true;
+}
+
 // Runs in the hidden renderer. Only the known Studio sample may be submitted,
 // once, and only to the active Codex provider. Keep the response off disk.
 async function generateSample() {
@@ -209,9 +245,13 @@ module.exports = async function check(contents, origin, profile) {
   assert.equal(agentStatus, 409);
   assert.equal(
     await contents.executeJavaScript(
-      '!!document.querySelector(\'[aria-label="Open finance chat"]\')',
+      "!!document.querySelector('header [aria-label=\"Ask Daykeel\"]')",
     ),
     true,
+    "Missing Ask Daykeel action",
+  );
+  const planning = await contents.executeJavaScript(
+    "(" + checkPlanningTools.toString() + ")()",
   );
   const cli = await contents.executeJavaScript(`fetch('/api/providers',{
     method:'POST',headers:{'X-What-If':'1','Content-Type':'application/json'},
@@ -268,6 +308,7 @@ module.exports = async function check(contents, origin, profile) {
     JSON.stringify({
       origin,
       hydrated: true,
+      planning,
       sandboxed: true,
       tls: true,
       codexInstalled: cli.installed,

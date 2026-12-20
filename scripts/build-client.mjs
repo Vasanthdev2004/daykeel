@@ -1,6 +1,7 @@
 import { build } from "vite";
 import { resolve, join } from "node:path";
 import { readdir, writeFile, copyFile } from "node:fs/promises";
+import { prepareOcr } from "./prepare-ocr.mjs";
 
 const native = process.argv[2] === "mobile";
 const outDir = resolve(native ? "mobile/www" : "public/offline");
@@ -10,7 +11,7 @@ await build({
   root,
   base,
   publicDir: false,
-  envFile: false,
+  envDir: false,
   configFile: false,
   resolve: {
     alias: {
@@ -32,6 +33,7 @@ await build({
     },
   },
 });
+await prepareOcr(native ? join(outDir, "offline") : outDir);
 if (native) {
   await copyFile(
     "public/sample-transactions.csv",

@@ -80,7 +80,7 @@ function VersionStrip({
               key={v.id}
               variant="ghost"
               size="sm"
-              className="h-7 w-6 shrink-0 rounded-sm px-0 pointer-coarse:after:min-w-0 pointer-coarse:after:min-h-0"
+              className="h-7 w-6 shrink-0 rounded-sm px-0 pointer-coarse:h-10 pointer-coarse:w-10 pointer-coarse:after:min-w-0 pointer-coarse:after:min-h-0"
               data-period={i}
               aria-label={"Preview " + v.label + " · " + when(v.at)}
               onMouseEnter={() => setHover(v)}
@@ -104,7 +104,7 @@ function VersionStrip({
             ? hover.label
             : points.length + " of " + historyLimit + " saved"}
         </span>
-        <span className="ml-auto">
+        <span className="ml-auto wrap-anywhere tabular-nums">
           {hover
             ? hover.summary
             : points.length > 1
@@ -135,7 +135,7 @@ export function ApprovalNotice() {
       className="my-1.5 flex min-w-0 flex-col gap-2.5 rounded-xl border border-border/60 bg-card p-3 text-xs"
     >
       <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="flex min-w-0 flex-1 basis-48 items-start gap-2 wrap-anywhere">
           {stale ? (
             <ShieldAlert
               aria-hidden
@@ -165,7 +165,7 @@ export function ApprovalNotice() {
             )}
           </div>
         </div>
-        <Button size="xs" variant="outline" onClick={() => openHistory()}>
+        <Button size="sm-touch" variant="outline" onClick={() => openHistory()}>
           View history
         </Button>
       </div>
@@ -261,15 +261,15 @@ export function HistoryDialog({
                 ? "Restore a plan"
                 : "Decision history"}
           </DialogTitle>
-          <DialogDescription className="break-words">
+          <DialogDescription className="wrap-anywhere">
             {t.name} · Ledger revision {l.revision}
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 text-sm">
+        <div className="min-h-0 space-y-5 overflow-y-auto px-5 pb-5 text-sm wrap-anywhere max-sm:[&_button]:min-h-10 max-sm:[&_input]:h-10">
           {preview ? (
             <div className="space-y-4" key="confirmation">
               <SettingsGroup>
-                <div className="p-3">
+                <div className="p-3 font-medium tabular-nums">
                   <div className="text-xs text-muted-foreground">
                     Current scenario
                   </div>
@@ -308,8 +308,8 @@ export function HistoryDialog({
                       </div>
                       {preview.summary}
                     </div>
-                    <div className="p-3">
-                      <div className="text-xs text-muted-foreground">
+                    <div className="p-3 font-medium tabular-nums">
+                      <div className="text-xs font-normal text-muted-foreground">
                         Restored with today’s ledger
                       </div>
                       {review?.result.summary ??
@@ -330,7 +330,7 @@ export function HistoryDialog({
                   </>
                 )}
               </SettingsGroup>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-4">
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-4 max-sm:*:grow">
                 <Button
                   variant="outline"
                   size="sm"
@@ -422,7 +422,7 @@ export function HistoryDialog({
               <div className="space-y-2">
                 <h3 className="font-medium">Saved versions</h3>
                 <form
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2 max-[355px]:flex-col max-[355px]:items-stretch"
                   onSubmit={(e) => {
                     e.preventDefault();
                     save(
@@ -452,16 +452,18 @@ export function HistoryDialog({
                         key={v.id}
                         variant="ghost"
                         size="multiline"
-                        className="flex w-full items-center justify-between gap-2 rounded-none px-3 py-2.5 text-left"
+                        className="flex w-full items-center justify-between gap-2 rounded-none px-3 py-2.5 text-left after:inset-x-0 max-sm:flex-col max-sm:items-stretch max-sm:gap-1"
                         onClick={() => setPreview(v)}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate">{v.label}</span>
+                          <span className="block text-sm wrap-anywhere">
+                            {v.label}
+                          </span>
                           <span className="block text-xs font-normal tabular-nums text-muted-foreground">
                             {v.summary}
                           </span>
                         </span>
-                        <span className="shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground">
+                        <span className="shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground max-sm:text-left">
                           {when(v.at)}
                         </span>
                       </Button>
@@ -477,7 +479,7 @@ export function HistoryDialog({
                   </span>
                 </div>
                 <form
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2 max-[355px]:flex-col max-[355px]:items-stretch"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!note.trim() || notes.length >= 100) return;
@@ -524,6 +526,7 @@ export function HistoryDialog({
                     </div>
                     <ActionButton
                       aria-label="Delete note"
+                      className="max-sm:size-10"
                       onClick={() =>
                         save({
                           ...t,

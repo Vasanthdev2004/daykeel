@@ -866,9 +866,11 @@ function SidebarContent({
 }: React.ComponentProps<"div"> & {
   fixedHeader?: React.ReactNode;
 }) {
+  // On short windows and landscape phones keep the decision list reachable.
+  const scrollHeader = useMediaQuery("(max-height: 600px)");
   return (
     <>
-      {fixedHeader ? (
+      {fixedHeader && !scrollHeader ? (
         <div className="w-full shrink-0">{fixedHeader}</div>
       ) : null}
       <ScrollArea
@@ -884,13 +886,18 @@ function SidebarContent({
         <div
           className={cn(
             "flex w-full min-w-0 flex-col overflow-x-clip [overflow-anchor:none] group-data-[collapsible=icon]:overflow-hidden [&>[data-sidebar=group]+[data-sidebar=group]]:pt-0",
-            fixedHeader && "[&>[data-sidebar=group]:first-child]:pt-0",
+            fixedHeader &&
+              !scrollHeader &&
+              "[&>[data-sidebar=group]:first-child]:pt-0",
             className,
           )}
           data-sidebar="content"
           data-slot="sidebar-content"
           {...props}
-        />
+        >
+          {scrollHeader && fixedHeader}
+          {props.children}
+        </div>
       </ScrollArea>
     </>
   );
@@ -942,14 +949,13 @@ const sidebarMenuButtonVariants = cva(
     variants: {
       size: {
         default:
-          "h-8 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-1.5 text-sm",
+          "h-9 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-1.5 text-sm max-md:h-11 pointer-coarse:h-11",
         icon: "size-8 justify-center rounded-[var(--control-radius)] p-0",
         lg: "h-12 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm group-data-[collapsible=icon]:p-0!",
         sm: "h-7 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-xs",
       },
       variant: {
-        default:
-          "font-medium text-sidebar-muted-foreground dark:text-sidebar-muted-foreground/80",
+        default: "font-medium text-sidebar-muted-foreground",
         outline: "bg-sidebar-control-surface ring-1 ring-sidebar-border",
       },
     },

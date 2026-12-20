@@ -257,7 +257,7 @@ function PhoneDevices({ active }: { active: Selection }) {
             description="Edits save on the computer. Disconnect to return to your separate phone workspace."
             control={
               <Button
-                size="sm"
+                size="sm-touch"
                 variant="outline"
                 disabled={phone.saving}
                 onClick={() => disconnectPhone()}
@@ -304,7 +304,7 @@ function PhoneDevices({ active }: { active: Selection }) {
                 onChange={(e) => setLink(e.target.value)}
               />
               {link && !ticket && (
-                <p role="alert" className="text-xs text-muted-foreground">
+                <p role="alert" className="text-xs text-warning-foreground">
                   Enter a valid private network pairing link.
                 </p>
               )}
@@ -318,7 +318,7 @@ function PhoneDevices({ active }: { active: Selection }) {
             }
             description="Open your desktop workspaces here and use its selected model. Your phone’s local data stays separate."
             control={
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full min-w-0 flex-wrap gap-2 max-sm:[&_button]:h-11 max-sm:[&_button]:grow max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-sm">
                 {phone.ticket && (
                   <Button
                     variant="outline"

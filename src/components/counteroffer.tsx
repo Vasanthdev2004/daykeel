@@ -15,6 +15,16 @@ import {
   History,
 } from "lucide-react";
 import { useState } from "react";
+
+// A draft that appears after the user changes the plan comes into view, as
+// a phone's tab bar can leave it just below the fold. A draft that is there
+// when the decision opens leaves the scroll alone.
+function reveal(el: HTMLElement | null) {
+  const active = document.activeElement;
+  if (!el || !active || active === document.body) return;
+  if (el.closest("article")?.contains(active))
+    el.scrollIntoView({ block: "nearest" });
+}
 import { blocks } from "@/lib/layout-language";
 import { ComposerBanner } from "@/shell/components/chat/ComposerBanner";
 import { ActionButton } from "@/shell/components/ui/action-button";
@@ -141,7 +151,9 @@ export function ClientRequest({
         </Button>
       }
     >
-      <p className="draft text-sm">{text}</p>
+      <p className="draft scroll-mb-1.5 text-sm" ref={reveal}>
+        {text}
+      </p>
       {!compact && (
         <small className="mt-2">
           Only payment terms are included. Nothing has been sent.

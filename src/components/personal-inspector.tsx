@@ -199,6 +199,7 @@ export function PersonalInspector({
     accountName,
     openAccounts,
   } = useWork();
+  const accountFieldId = useId();
   const currency = l.accountCurrency;
   const money = (amount: bigint) => formatAmount(amount, currency);
   const entries = l.transactions;
@@ -409,8 +410,14 @@ export function PersonalInspector({
             key={key}
             className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
           >
-            <span>{name}</span>
+            <Label
+              htmlFor={accountFieldId + key}
+              className="flex-1 cursor-text text-sm font-normal"
+            >
+              {name}
+            </Label>
             <Input
+              id={accountFieldId + key}
               label={name}
               prefix={currency}
               text={amountText(l[key], currency)}
@@ -431,7 +438,7 @@ export function PersonalInspector({
           <Button
             className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
-            size="sm"
+            size="sm-touch"
             onClick={() => manage("list")}
           >
             <List />
@@ -445,7 +452,7 @@ export function PersonalInspector({
           <Button
             className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
-            size="sm"
+            size="sm-touch"
             onClick={() => manage("add")}
             disabled={entries.length >= 500}
           >
@@ -457,7 +464,7 @@ export function PersonalInspector({
           <Button
             className="w-full justify-start text-[13px] font-normal sm:text-[13px] [&_svg]:text-icon-muted"
             variant="ghost"
-            size="sm"
+            size="sm-touch"
             onClick={() => manage("import")}
           >
             <FileUp />

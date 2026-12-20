@@ -13,8 +13,8 @@ const { once } = require("node:events");
 
 const LIMIT = 12 * 1024 * 1024;
 // Keep in sync with src/lib/companion.ts. Older phones would drop unknown
-// invoice limits on the next whole-workspace write, even for an unrelated edit.
-const pairingProtocol = 2;
+// basket purchases on the next whole-workspace write, even for an unrelated edit.
+const pairingProtocol = 3;
 const DAY = 24 * 60 * 60 * 1000;
 const secret = () => randomBytes(32).toString("hex");
 

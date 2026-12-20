@@ -49,6 +49,7 @@ export type Template = {
 export function hasAccountAmounts(p: Scenario) {
   const config = p.personal?.planning;
   return !!(
+    p.basket?.length ||
     p.price ||
     p.offerBase?.price ||
     config?.hiring ||

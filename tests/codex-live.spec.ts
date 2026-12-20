@@ -297,7 +297,9 @@ test("signed-in Codex generates and edits a live decision", async ({
     await button("Try €1,000 split").click();
     await button("Pin decision").click();
     const switchSpace = async (name: string) => {
-      await button("Workspace").click();
+      await page
+        .getByRole("button", { name: /^(Studio|Household) Workspace$/ })
+        .click();
       await page.getByRole("menuitemradio", { name, exact: true }).click();
     };
     await switchSpace("Household");

@@ -183,7 +183,7 @@ export function TransactionTable({
                       entry.label
                     }
                     title={entry.label}
-                    className="flex max-w-full text-[13px] font-medium after:absolute after:inset-0 after:z-10 hover:no-underline focus-visible:outline-none"
+                    className="flex max-w-full text-sm font-medium after:absolute after:inset-0 after:z-10 hover:no-underline focus-visible:outline-none"
                     onClick={() => onSelect(entry)}
                   >
                     <span className="truncate">{entry.label}</span>
@@ -283,7 +283,7 @@ export function Transactions({
     <>
       <DialogHeader className="shrink-0 pr-12">
         <DialogTitle>Transactions</DialogTitle>
-        <DialogDescription>
+        <DialogDescription className="wrap-anywhere">
           {accountName} · {accountCurrency} · {rows.length} of 500 entries
         </DialogDescription>
       </DialogHeader>
@@ -361,13 +361,13 @@ export function Transactions({
               <EmptyDescription>
                 {rows.length
                   ? "Change the search or filter to see more entries."
-                  : "Add your first payment or import a CSV. Your rows stay in this browser."}
+                  : "Add a payment or import a CSV. You can review each entry before importing."}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
       </div>
-      <DialogFooter className="shrink-0">
+      <DialogFooter className="shrink-0 max-sm:flex-row max-sm:flex-wrap max-sm:px-4 max-sm:py-3 max-sm:[&_button]:h-11 max-sm:[&_button]:grow max-sm:[&_button]:px-2 max-sm:[&_button]:text-sm">
         {full && (
           <span
             role="status"
@@ -506,7 +506,7 @@ function TransactionEditor({
         </DialogDescription>
       </DialogHeader>
       <form className="flex min-h-0 flex-col" onSubmit={submit}>
-        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6 [&_[data-slot=label]]:text-xs [&_[data-slot=label]]:font-normal [&_[data-slot=label]]:text-muted-foreground">
+        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6 [&_[data-slot=label]]:text-[13px] [&_[data-slot=label]]:font-medium max-sm:[&_button]:min-h-10 max-sm:[&_input]:min-h-10">
           <div className="grid gap-2">
             <Label htmlFor="transaction-label">Description</Label>
             <Input
@@ -522,7 +522,7 @@ function TransactionEditor({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid min-w-0 gap-2">
-              <span className="text-xs text-muted-foreground">Type</span>
+              <span className="text-[13px] font-medium">Type</span>
               <ChoiceSelect
                 label="Type"
                 items={types}
@@ -531,7 +531,7 @@ function TransactionEditor({
               />
             </div>
             <div className="grid min-w-0 gap-2">
-              <span className="text-xs text-muted-foreground">Status</span>
+              <span className="text-[13px] font-medium">Status</span>
               <ChoiceSelect
                 label="Status"
                 items={statuses}
@@ -575,7 +575,7 @@ function TransactionEditor({
                 </InputGroup>
               </div>
               <div className="grid min-w-0 gap-2">
-                <span className="text-xs text-muted-foreground">Currency</span>
+                <span className="text-[13px] font-medium">Currency</span>
                 <CurrencyPicker
                   value={currency}
                   onChange={(code) => {
@@ -648,18 +648,26 @@ function TransactionEditor({
                 />
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <span>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-muted/30 px-3 py-2.5">
+              <span className="text-[13px] text-muted-foreground">
                 {status === "planned" ? "Projected" : "Settled"}{" "}
                 {credit ? "credit" : "debit"}
               </span>
               <span
                 aria-live="polite"
-                className="wrap-anywhere font-medium tabular-nums"
+                className={
+                  "text-lg font-semibold tracking-tight tabular-nums wrap-anywhere" +
+                  (settlement !== null && settlement > 0n
+                    ? " text-success-foreground"
+                    : "")
+                }
               >
                 {settlement === null
-                  ? "—"
-                  : accountLabel(settlement, accountCurrency)}
+                  ? foreign && signed !== null && !quote && !useFixed
+                    ? "Rate needed"
+                    : "—"
+                  : (settlement > 0n ? "+" : "") +
+                    accountLabel(settlement, accountCurrency)}
               </span>
             </div>
           </SettingsGroup>
@@ -684,11 +692,11 @@ function TransactionEditor({
             </Alert>
           )}
         </div>
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="shrink-0 max-sm:flex-row max-sm:flex-wrap max-sm:px-5 max-sm:py-3 max-sm:[&_button]:h-11 max-sm:[&_button]:text-sm">
           {row && (
             <Button
               variant="destructive-outline"
-              className="sm:mr-auto"
+              className="max-sm:order-last max-sm:basis-full sm:mr-auto"
               onClick={() => setDeleting(true)}
             >
               <Trash2 /> Delete transaction
@@ -697,7 +705,9 @@ function TransactionEditor({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Save transaction</Button>
+          <Button type="submit" className="max-sm:grow">
+            Save transaction
+          </Button>
         </DialogFooter>
       </form>
       {row && (

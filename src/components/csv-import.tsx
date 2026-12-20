@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import { ViewSwitch } from "@/visuals/charts/ViewSwitch";
+import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
 import { SettingsGroup } from "@/shell/components/settings/SettingsGroup";
 import { Alert, AlertDescription } from "@/shell/components/ui/alert";
 import { Button } from "@/shell/components/ui/button";
@@ -52,7 +53,7 @@ import {
   type CsvFile,
   type CsvMapping,
 } from "../lib/csv";
-import { formatAmount } from "../lib/currencies";
+import { accountValue, formatAmount } from "../lib/currencies";
 import { dateLabel, dayNumber, type Transaction } from "../lib/transactions";
 import { TransactionStatus } from "./transactions";
 import { CurrencyPicker } from "./currency-picker";
@@ -103,7 +104,15 @@ export function CsvImport(props: Props) {
       />
     );
   return (
-    <div className="space-y-3">
+    <div
+      className="space-y-3"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const selected = event.dataTransfer.files[0];
+        if (!busy && selected) void load(selected);
+      }}
+    >
       <input
         type="file"
         ref={picker}
@@ -126,22 +135,22 @@ export function CsvImport(props: Props) {
           </EmptyMedia>
           <EmptyTitle>Bring in transactions</EmptyTitle>
           <EmptyDescription>
-            Include headers, dates and descriptions. Use signed amounts or
-            separate debit and credit columns.
+            Include column headers, dates, descriptions and signed amounts.
+            Separate debit and credit columns work too.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="gap-2">
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 max-sm:w-full max-sm:[&_button]:grow max-sm:[&_button]:text-sm">
             <Button
-              size="sm"
+              size="sm-touch"
               disabled={busy}
               onClick={() => picker.current?.click()}
             >
               <Upload />
-              Choose CSV
+              {busy ? "Reading…" : "Choose CSV"}
             </Button>
             <Button
-              size="sm"
+              size="sm-touch"
               variant="outline"
               disabled={busy}
               onClick={() => void load()}
@@ -150,6 +159,9 @@ export function CsvImport(props: Props) {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
+            <span className="hidden sm:pointer-fine:inline">
+              Drop a file here ·{" "}
+            </span>
             CSV or TSV · UTF-8 · 1 MB · Up to 500 rows
           </p>
         </EmptyContent>
@@ -250,7 +262,7 @@ function Mapping({
     /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(row.cells[mapping.columns.date]),
   );
   return (
-    <SettingsGroup className="text-xs text-muted-foreground [&_button]:min-w-0 [&_button]:text-foreground">
+    <SettingsGroup className="text-xs text-muted-foreground [&_button]:min-w-0 [&_button]:text-foreground max-sm:[&_button]:min-h-10">
       <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-4">
         {column("date")}
         {column("label")}
@@ -263,7 +275,7 @@ function Mapping({
           </>
         )}
         {needsCurrency && (
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             Default currency
             <CurrencyPicker
               value={mapping.currency}
@@ -289,7 +301,7 @@ function Mapping({
           </div>
         )}
         {needsDate && (
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             Date order
             <ChoiceSelect<CsvMapping["dateOrder"]>
               label="Date order"
@@ -322,7 +334,7 @@ function Mapping({
             {column("kind")}
             {column("status")}
             {column("rate")}
-            <div className="grid gap-1">
+            <div className="grid min-w-0 gap-1">
               Numbers
               <ChoiceSelect<CsvMapping["numbers"]>
                 label="Number format"
@@ -355,6 +367,7 @@ function Review({
     suggestMapping(file.headers, accountCurrency),
   );
   const [view, setView] = useState<"review" | "source">("review");
+  const compact = useMediaQuery("max-sm");
   const [page, setPage] = useState(0);
   // Store only explicit changes to the default (duplicates off, valid rows on).
   const [overrides, setOverrides] = useState<Record<number, boolean>>({});
@@ -369,6 +382,17 @@ function Review({
   const excluded = rows.filter((row) => row.issue).length;
   const duplicates = rows.filter((row) => row.duplicate).length;
   const missing = selected.filter((row) => row.needsRate).length;
+  const [showMapping, setShowMapping] = useState(
+    () => !!error || excluded > 0 || missing > 0,
+  );
+  // Include the selected rows across all pages, using the same conversion as
+  // the ledger. A partial total could hide the impact of a missing quote.
+  const net = selected.reduce<bigint | null>((sum, row) => {
+    if (sum === null) return null;
+    const { amount, currency, rate } = row.transaction!;
+    const delta = accountValue(amount, currency, accountCurrency, rate);
+    return delta === null ? null : sum + delta;
+  }, 0n);
   const capacity = 500 - existing.length;
   const pages = Math.ceil(file.rows.length / pageSize);
   const start = page * pageSize;
@@ -390,14 +414,16 @@ function Review({
           aria-hidden
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <span className="truncate font-medium">{file.name}</span>
+        <span className="truncate text-[13px] font-medium" title={file.name}>
+          {file.name}
+        </span>
         <span className="shrink-0 text-muted-foreground">
           {file.rows.length} {file.rows.length === 1 ? "row" : "rows"}
         </span>
         <Button
           size="xs"
           variant="outline"
-          className="ml-auto"
+          className="ml-auto max-sm:h-10"
           onClick={replace}
         >
           Change file
@@ -418,20 +444,34 @@ function Review({
           import.
         </label>
       )}
-      <Mapping
-        file={file}
-        mapping={mapping}
-        onChange={(next) => {
-          setMapping(next);
-          // Never reselect a manually excluded row when a column is remapped.
-          setOverrides(
-            Object.fromEntries(
-              Object.entries(overrides).filter(([, include]) => !include),
-            ),
-          );
-          setPage(0);
-        }}
-      />
+      {compact && (
+        <Button
+          variant="outline"
+          size="sm-touch"
+          className="w-full justify-between text-sm"
+          aria-expanded={showMapping}
+          onClick={() => setShowMapping(!showMapping)}
+        >
+          Review columns and formats
+          <ChevronDown className={showMapping ? "rotate-180" : ""} />
+        </Button>
+      )}
+      {(!compact || showMapping) && (
+        <Mapping
+          file={file}
+          mapping={mapping}
+          onChange={(next) => {
+            setMapping(next);
+            // Never reselect a manually excluded row when a column is remapped.
+            setOverrides(
+              Object.fromEntries(
+                Object.entries(overrides).filter(([, include]) => !include),
+              ),
+            );
+            setPage(0);
+          }}
+        />
+      )}
       {error && (
         <Alert size="compact" variant="warning">
           <AlertTriangle />
@@ -440,7 +480,7 @@ function Review({
       )}
       <div className="flex items-center justify-between gap-2 text-xs">
         <p aria-live="polite" className="text-muted-foreground">
-          <span className="font-medium text-foreground">
+          <span className="text-sm font-medium text-foreground">
             {source ? "Source rows" : selected.length + " selected"}
           </span>
           {duplicates > 0 &&
@@ -465,7 +505,7 @@ function Review({
           ]}
         />
       </div>
-      <div className="@container/csv rounded-xl border border-border/60 [&_[data-slot=table-container]]:max-h-64 sm:[&_[data-slot=table-container]]:max-h-80 [&_[data-slot=table-container]]:rounded-xl">
+      <div className="@container/csv rounded-xl border border-border/60 [&_[data-slot=table-container]]:max-h-80 [&_[data-slot=table-container]]:rounded-xl">
         {source || error ? (
           <Table aria-label="Source rows">
             <TableHeader className="sticky top-0 bg-card">
@@ -503,8 +543,9 @@ function Review({
           >
             <TableHeader className="sticky top-0 z-10 bg-card [&_th]:h-9 [&_th]:font-normal [&_th]:text-muted-foreground">
               <TableRow>
-                <TableHead className="w-9 text-center">
+                <TableHead className="w-10 text-center">
                   <Checkbox
+                    className="after:absolute after:-inset-2"
                     aria-label="Select all new rows"
                     disabled={!available.length}
                     checked={all}
@@ -534,7 +575,7 @@ function Review({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="@max-[535px]/csv:[&_td]:py-[5px]">
+            <TableBody className="@max-[535px]/csv:[&_td]:py-2">
               {rows
                 .slice(start, start + pageSize)
                 .map(
@@ -552,6 +593,7 @@ function Review({
                     >
                       <TableCell className="text-center">
                         <Checkbox
+                          className="after:absolute after:-inset-2.5"
                           aria-label={"Include line " + line}
                           checked={selectedLines.has(line)}
                           disabled={!tx}
@@ -692,12 +734,29 @@ function Review({
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+      <div className="sticky -bottom-5 z-20 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-popover px-5 py-3 sm:rounded-b-2xl">
+        <p
+          aria-live="polite"
+          className="mr-auto flex min-w-0 basis-full items-baseline justify-between gap-2 text-xs text-muted-foreground sm:basis-auto"
+        >
+          Net change
+          <span className="text-right text-sm font-medium text-foreground tabular-nums wrap-anywhere">
+            {!selected.length
+              ? "—"
+              : net === null
+                ? "Rate needed"
+                : (net > 0n ? "+" : "") +
+                  formatAmount(net, accountCurrency) +
+                  " · " +
+                  accountCurrency}
+          </span>
+        </p>
+        <Button size="sm-touch" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
         <Button
-          size="sm"
+          size="sm-touch"
+          className="max-sm:grow max-sm:text-sm"
           disabled={!selected.length || selected.length > capacity}
           onClick={commit}
         >

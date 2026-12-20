@@ -428,7 +428,9 @@ export function Timeline() {
                     className="absolute top-1/2 left-2 hidden size-4 -translate-y-1/2 text-icon-muted @min-[126px]/event:block"
                   />
                 )}
-                <span>{event?.label ?? row.label}</span>{" "}
+                <span className="wrap-anywhere">
+                  {event?.label ?? row.label}
+                </span>{" "}
                 <span className="whitespace-nowrap tabular-nums">
                   · Mar {row.day}
                 </span>

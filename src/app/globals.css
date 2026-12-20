@@ -12,6 +12,50 @@
   --mint: #83d8b1;
   --red: #ff8a80;
 }
+/* Give the overview space for the agenda alongside the dashboard. A user's
+   explicit wide or full workspace setting still takes precedence. */
+:root[data-chat-width="comfortable"] article[data-overview] {
+  max-width: 64rem;
+}
+[data-work-scroll] {
+  overscroll-behavior-y: contain;
+}
+[data-work-actions] button {
+  min-height: 2rem;
+  min-width: 2rem;
+}
+/* The outer workspace owns the safe-area padding, including under the tabs. */
+@media (max-width: 767px) {
+  [data-work-actions] button {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  [data-work-actions] button svg {
+    width: 18px;
+    height: 18px;
+  }
+  [data-work-actions] button[aria-label="Compare"] span {
+    display: none;
+  }
+  [data-work-header] [data-thread-title-chevron] {
+    opacity: 1;
+  }
+  [data-today-steps] button,
+  [data-today-board] [data-slot="card-header"] button {
+    min-height: 44px;
+    white-space: normal;
+  }
+  /* Keep focused fields at the native text size to avoid browser auto-zoom. */
+  input:not([type="checkbox"], [type="radio"]), textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (min-width: 375px) and (max-width: 767px) {
+  :root {
+    --workspace-gutter: 1rem;
+  }
+}
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--contrast-border) transparent;
@@ -46,7 +90,7 @@ html[data-platform="mobile"] textarea {
   font-size: 14px;
   line-height: 1.5;
   &.inspector {
-    font-size: 13px;
+    font-size: 14px;
   }
   .node:focus-visible {
     outline: 2px solid var(--contrast-ring);
@@ -57,9 +101,7 @@ html[data-platform="mobile"] textarea {
     color: var(--contrast-muted-foreground);
     font-weight: 400;
   }
-  small {
-    display: block;
-  }
+  small { display: block; }
   b,
   strong {
     font-weight: 550;

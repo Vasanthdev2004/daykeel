@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import {
+  ArrowRight,
+  Plus,
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
@@ -9,7 +11,14 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { Button } from "@/shell/components/ui/button";
+import { Button, InlineButton } from "@/shell/components/ui/button";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/shell/components/ui/alert";
+import { Empty, EmptyDescription } from "@/shell/components/ui/empty";
+import { SettingsGroup } from "@/shell/components/settings/SettingsGroup";
 import { Card } from "@/shell/components/ui/card";
 import { createLibrary, Renderer } from "@/lib/openui";
 import { localDay } from "../lib/agent-actions";
@@ -23,8 +32,10 @@ import { dateLabel, dayNumber } from "../lib/transactions";
 import { AgentProposal } from "./agent-proposal";
 import { AnimatedAmount } from "./animated-amount";
 import { useWork } from "./context";
-import { widgets } from "./dashboard";
+import type { ChartStyle } from "@/lib/dashboard-catalog";
+import { TodayBoard, widgets } from "./dashboard";
 import { WhatIf } from "./what-if";
+import { ToolLinks, type TodayTool } from "./today-tools";
 
 // The Today board is an OpenUI program like any decision layout, written on
 // this device from what the ledger holds, and drawn by the same Renderer and
@@ -60,11 +71,20 @@ const personalKinds: Record<string, string> = {
 export function Today({
   ask,
   openPlan,
+  openCalendar,
+  openTool,
 }: {
   ask: (question: string) => void;
   openPlan: () => void;
+  openCalendar?: () => void;
+  openTool: (id: TodayTool) => void;
 }) {
-  const { book, l, p, f, baseline, t, show, notify, accountName } = useWork();
+  const { book, l, p, f, baseline, t, show, notify, accountName, manage } =
+    useWork();
+  const [styles, setStyles] = useState<Partial<Record<Dataset, ChartStyle>>>(
+    {},
+  );
+  const [showAll, setShowAll] = useState(false);
   const [chosen, choose] = useState<NextStep>();
   const personal = l.space === "Personal";
   const iso = personal ? localDay() : sampleToday;
@@ -98,12 +118,21 @@ export function Today({
 
   if (f.blocked)
     return (
-      <Card title="Today" data-today="">
-        <p className="text-sm text-muted-foreground">
-          Add a rate for {f.blocked.label} ({f.blocked.currency}) to see your
-          day-by-day balance.
-        </p>
-      </Card>
+      <div className="@container space-y-4 @xl:space-y-5" data-today="">
+        <Card title="Today">
+          <p className="text-sm text-muted-foreground">
+            Add a rate for {f.blocked.label} ({f.blocked.currency}) to see your
+            day-by-day balance.
+          </p>
+          <Button
+            className="mt-3"
+            onClick={personal ? () => manage("list") : openPlan}
+          >
+            {personal ? "Review transactions" : "Open the plan"}
+          </Button>
+        </Card>
+        <ToolLinks open={openTool} />
+      </div>
     );
 
   const series = f.series;
@@ -119,233 +148,309 @@ export function Today({
     (point) => point.day > now && point.day <= now + ahead && point.delta,
   );
   const kind = (point: Posting) =>
-    point.transaction
-      ? (personalKinds[point.transaction.kind] ?? "Entry")
-      : (sampleKinds[point.id] ?? "Entry");
+    point.id.startsWith("basket:")
+      ? "Basket purchase"
+      : point.transaction
+        ? (personalKinds[point.transaction.kind] ?? "Entry")
+        : (sampleKinds[point.id] ?? "Entry");
   const program = todayProgram(
     (dataset) => counts.get(dataset) ?? 0,
     short,
     personal && !l.categoryRules?.length,
+    styles,
   );
 
   return (
-    <div className="space-y-6" data-today="">
-      <header className="space-y-1">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Today</span> {heading}
-          {" · "}
-          {personal ? accountName : l.space} · {t.name}
-        </p>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <p className="text-xs text-muted-foreground">Cash today</p>
+    <div className="@container space-y-4 @xl:space-y-5" data-today="">
+      <header className="space-y-5">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+            <span className="text-2xl font-semibold tracking-tight text-foreground @xl:text-[28px]">
+              Today
+            </span>{" "}
+            <time dateTime={iso}>{heading}</time>
+          </h1>
+          <Button
+            size="sm"
+            variant="outline"
+            className="max-md:hidden"
+            onClick={openPlan}
+          >
+            Open the plan <ArrowRight />
+          </Button>
+        </div>
+        <div className="grid items-center gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] @xl:gap-6">
+          <div className="min-w-0">
+            <p className="truncate text-sm text-muted-foreground">
+              Cash today · {personal ? accountName : l.space} ·{" "}
+              {l.accountCurrency}
+            </p>
             <p
-              className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl"
+              className="mt-1 text-[clamp(2rem,10cqi,3rem)] leading-[1.08] font-semibold tracking-[-0.035em] tabular-nums wrap-anywhere"
               data-today-cash=""
             >
               <AnimatedAmount text={money(cash)} />
             </p>
           </div>
-          <Button size="sm" variant="outline" onClick={openPlan}>
-            Open the plan
-          </Button>
+          <Alert
+            role="status"
+            data-today-status={short ? "short" : "holds"}
+            controlAlignment="first-line"
+          >
+            {short ? (
+              <ShieldAlert className="bad" />
+            ) : (
+              <ShieldCheck className="good" />
+            )}
+            <AlertTitle className="text-[15px]">
+              {short
+                ? "You run short on " + when(breach!.day) + "."
+                : "Your " + money(l.reserve) + " reserve holds."}
+            </AlertTitle>
+            <AlertDescription className="gap-1 tabular-nums wrap-anywhere">
+              <p>
+                Lowest{" "}
+                <InlineButton
+                  tone="muted"
+                  className="underline decoration-dotted underline-offset-4 [--inline-button-white-space:normal]"
+                  onClick={() => show(low.day)}
+                >
+                  {money(low.balance)} on {when(low.day)}
+                </InlineButton>
+                {short
+                  ? ", " +
+                    money(l.reserve - low.balance) +
+                    " below your " +
+                    money(l.reserve) +
+                    " reserve."
+                  : "."}
+              </p>
+              {short && (steps.length > 0 || dials.length > 0) && (
+                <InlineButton
+                  touchTarget="padded"
+                  className="self-start"
+                  onClick={() => document.getElementById("today-fix")?.focus()}
+                >
+                  See fixes <ArrowRight className="size-4" />
+                </InlineButton>
+              )}
+            </AlertDescription>
+          </Alert>
         </div>
       </header>
 
-      <div
-        role="status"
-        data-today-status={short ? "short" : "holds"}
-        className="flex items-start gap-3 rounded-2xl border border-border/80 bg-card/70 p-4"
-      >
-        {short ? (
-          <ShieldAlert className="bad mt-0.5 size-5 shrink-0" />
-        ) : (
-          <ShieldCheck className="good mt-0.5 size-5 shrink-0" />
-        )}
-        <div className="min-w-0">
-          <p className="text-base font-medium">
-            {short
-              ? "You run short on " + when(breach!.day) + "."
-              : "Your " + money(l.reserve) + " reserve holds."}
-          </p>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            Lowest {money(low.balance)} on{" "}
-            <button
-              type="button"
-              className="underline decoration-dotted underline-offset-4 hover:text-foreground"
-              onClick={() => show(low.day)}
-            >
-              {when(low.day)}
-            </button>
-            {short
-              ? ", " +
-                money(l.reserve - low.balance) +
-                " below your " +
-                money(l.reserve) +
-                " reserve."
-              : ". The plan ends at " + money(last.balance) + "."}
-          </p>
-        </div>
-      </div>
+      <ToolLinks open={openTool} />
 
-      <section aria-labelledby="today-board" className="space-y-2">
-        <h2 id="today-board" className="sr-only">
-          Your plan at a glance
-        </h2>
-        <div data-today-board="">
-          <Renderer library={library} response={program} isStreaming={false} />
-        </div>
-      </section>
-
-      <section aria-labelledby="today-next" className="space-y-3">
-        <h2
-          id="today-next"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <CalendarClock className="size-4 text-muted-foreground" />
-          Next {ahead} days
-        </h2>
-        {coming.length ? (
-          <ul
-            className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/80 bg-card/70"
-            data-today-upcoming=""
-          >
-            {coming.slice(0, 6).map((point) => {
-              const income = point.delta > 0n;
-              return (
-                <li key={point.id + ":" + point.day}>
-                  <button
-                    type="button"
-                    onClick={() => show(point.day)}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
-                  >
-                    <span className="w-14 shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {when(point.day)}
-                    </span>
-                    <span
-                      className={
-                        "grid size-7 shrink-0 place-items-center rounded-full " +
-                        (income ? "good bg-[color-mix(in_srgb,var(--mint)_16%,transparent)]" : "bg-muted text-foreground")
-                      }
-                      aria-hidden
-                    >
-                      {income ? (
-                        <ArrowDownLeft className="size-3.5" />
-                      ) : (
-                        <ArrowUpRight className="size-3.5" />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {point.label}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {kind(point)} · balance after {money(point.balance)}
-                      </span>
-                    </span>
-                    <span
-                      className={
-                        "text-sm font-medium tabular-nums " +
-                        (income
-                          ? "good"
-                          : point.balance < l.reserve
-                            ? "bad"
-                            : "")
-                      }
-                    >
-                      {income ? "+" : "−"}
-                      {money(point.delta < 0n ? -point.delta : point.delta)}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-            {coming.length > 6 && (
-              <li className="px-4 py-2.5 text-xs text-muted-foreground">
-                and {coming.length - 6} more in the plan
-              </li>
-            )}
-          </ul>
-        ) : (
-          <p className="rounded-2xl border border-dashed border-border/80 p-4 text-sm text-muted-foreground">
-            Nothing is planned in the next {ahead} days.
-          </p>
-        )}
-      </section>
-
-      {(steps.length > 0 || dials.length > 0) && (
-        <section aria-labelledby="today-fix" className="space-y-3">
-          <h2 id="today-fix" className="text-sm font-medium">
-            {short ? "Fix the shortfall" : "Test your plan"}
-          </h2>
-          {steps.length > 0 && (
-            <div
-              role="group"
-              aria-label="Suggested changes"
-              data-today-steps=""
-              className="flex flex-wrap gap-2"
-            >
-              {steps.map((step) => (
+      <div className="grid min-w-0 items-start gap-6 @min-[47rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="contents @min-[47rem]:block @min-[47rem]:min-w-0 @min-[47rem]:space-y-6 @min-[47rem]:col-start-2 @min-[47rem]:row-start-1">
+          <section aria-labelledby="today-next" className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <h2
+                id="today-next"
+                className="flex items-center gap-2 text-base font-semibold tracking-tight"
+              >
+                <CalendarClock className="size-4 text-muted-foreground" />
+                Next {ahead} days
+              </h2>
+              {openCalendar && (
                 <Button
-                  key={step.id}
                   size="sm"
-                  variant={chosen?.id === step.id ? "secondary" : "outline"}
-                  aria-pressed={chosen?.id === step.id}
-                  onClick={() => choose(step)}
+                  variant="ghost"
+                  aria-label="Open the calendar"
+                  className="min-h-10 gap-1 px-1"
+                  onClick={openCalendar}
                 >
-                  {step.label}
+                  Calendar <ArrowRight className="size-4" />
+                </Button>
+              )}
+            </div>
+            {coming.length ? (
+              <ul className="divide-y divide-border/60" data-today-upcoming="">
+                {coming.slice(0, showAll ? undefined : 6).map((point) => {
+                  const income = point.delta > 0n;
+                  return (
+                    <li key={point.id + ":" + point.day}>
+                      <Button
+                        variant="ghost"
+                        size="multiline"
+                        onClick={() => show(point.day)}
+                        className="w-full justify-start gap-2.5 px-1 py-3 text-start font-normal sm:px-1"
+                      >
+                        <span
+                          className={
+                            "grid size-7 shrink-0 place-items-center " +
+                            (income ? "good" : "text-muted-foreground")
+                          }
+                          aria-hidden
+                        >
+                          {income ? (
+                            <ArrowDownLeft className="size-3.5" />
+                          ) : (
+                            <ArrowUpRight className="size-3.5" />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {point.label}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {when(point.day)} · {kind(point)}
+                          </span>
+                        </span>
+                        <span
+                          className={
+                            "max-w-[45%] text-right text-sm font-semibold wrap-anywhere tabular-nums " +
+                            (income
+                              ? "good"
+                              : point.balance < l.reserve
+                                ? "bad"
+                                : "")
+                          }
+                        >
+                          {income ? "+" : "−"}
+                          {money(point.delta < 0n ? -point.delta : point.delta)}
+                          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                            Bal. {money(point.balance)}
+                          </span>
+                        </span>
+                      </Button>
+                    </li>
+                  );
+                })}
+                {coming.length > 6 && (
+                  <li className="text-sm text-muted-foreground">
+                    <Button
+                      variant="ghost"
+                      size="sm-touch"
+                      aria-expanded={showAll}
+                      onClick={() => setShowAll(!showAll)}
+                    >
+                      {showAll
+                        ? "Show fewer"
+                        : "Show " + (coming.length - 6) + " more"}
+                    </Button>
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <Empty size="compact" className="min-h-20 p-3 md:p-4">
+                <EmptyDescription>
+                  Nothing is planned in the next {ahead} days.
+                </EmptyDescription>
+              </Empty>
+            )}
+            {personal && (
+              <Button
+                variant="outline"
+                className="mt-2 min-h-11 w-full"
+                onClick={() => manage("add")}
+              >
+                <Plus /> Add transaction
+              </Button>
+            )}
+          </section>
+
+          {(steps.length > 0 || dials.length > 0) && (
+            <section aria-labelledby="today-fix" className="space-y-3">
+              <h2
+                id="today-fix"
+                tabIndex={-1}
+                className="scroll-mt-4 text-base font-semibold tracking-tight focus:outline-none"
+              >
+                {short ? "Fix the shortfall" : "Test your plan"}
+              </h2>
+              {steps.length > 0 && (
+                <div
+                  role="group"
+                  aria-label="Suggested changes"
+                  data-today-steps=""
+                  className="flex flex-wrap gap-2"
+                >
+                  {steps.map((step) => (
+                    <Button
+                      key={step.id}
+                      size="sm"
+                      variant={chosen?.id === step.id ? "secondary" : "outline"}
+                      aria-pressed={chosen?.id === step.id}
+                      onClick={() => choose(step)}
+                    >
+                      {step.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {chosen && (
+                <AgentProposal
+                  key={chosen.id + ":" + chosen.question}
+                  action={chosen.action}
+                  question={chosen.question}
+                  test={chosen.test ? { name: chosen.label } : undefined}
+                  onDone={(note) => {
+                    choose(undefined);
+                    if (note) notify(note);
+                  }}
+                />
+              )}
+              {dials.length > 0 && (
+                <WhatIf
+                  key={t.id + ":" + p.baseRevision}
+                  dials={dials}
+                  onReview={choose}
+                />
+              )}
+            </section>
+          )}
+
+          <section aria-labelledby="today-ask" className="space-y-3">
+            <h2
+              id="today-ask"
+              className="flex items-center gap-2 text-base font-semibold tracking-tight"
+            >
+              <MessageSquare className="size-4 text-muted-foreground" />
+              Ask Daykeel
+            </h2>
+            <SettingsGroup
+              role="group"
+              aria-label="Questions to ask"
+              variant="plain"
+            >
+              {asks.map(([label, question]) => (
+                <Button
+                  key={label}
+                  size="sm"
+                  variant="ghost"
+                  className="min-h-11 w-full justify-between px-0 text-sm font-normal"
+                  title={question}
+                  onClick={() => ask(question)}
+                >
+                  {label}{" "}
+                  <ArrowUpRight className="size-4 text-muted-foreground" />
                 </Button>
               ))}
-            </div>
-          )}
-          {chosen && (
-            <AgentProposal
-              key={chosen.id + ":" + chosen.question}
-              action={chosen.action}
-              question={chosen.question}
-              test={chosen.test ? { name: chosen.label } : undefined}
-              onDone={(note) => {
-                choose(undefined);
-                if (note) notify(note);
-              }}
-            />
-          )}
-          {dials.length > 0 && (
-            <WhatIf
-              key={t.id + ":" + p.baseRevision}
-              dials={dials}
-              onReview={choose}
-            />
-          )}
-        </section>
-      )}
-
-      <section aria-labelledby="today-ask" className="space-y-3">
-        <h2
-          id="today-ask"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <MessageSquare className="size-4 text-muted-foreground" />
-          Ask Daykeel
-        </h2>
-        <div
-          role="group"
-          aria-label="Questions to ask"
-          className="flex flex-wrap gap-2"
-        >
-          {asks.map(([label, question]) => (
-            <Button
-              key={label}
-              size="sm"
-              variant="outline"
-              title={question}
-              onClick={() => ask(question)}
-            >
-              {label}
-            </Button>
-          ))}
+            </SettingsGroup>
+          </section>
         </div>
-      </section>
+        <section
+          aria-label="Your plan at a glance"
+          className="@container min-w-0 row-start-2 @min-[47rem]:col-start-1 @min-[47rem]:row-start-1"
+        >
+          <div data-today-board="">
+            <TodayBoard.Provider
+              value={{
+                program,
+                choose: (dataset, kind) =>
+                  setStyles((current) => ({ ...current, [dataset]: kind })),
+              }}
+            >
+              <Renderer
+                library={library}
+                response={program}
+                isStreaming={false}
+              />
+            </TodayBoard.Provider>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

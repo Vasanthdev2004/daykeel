@@ -298,7 +298,7 @@ function spendingRows(
       const label =
         dataset !== "categories"
           ? row.label
-          : row.id === "purchase"
+          : row.id === "purchase" || row.id.startsWith("basket:")
             ? "Purchases"
             : row.id === "rent"
               ? "Rent"

@@ -21,6 +21,7 @@ import {
   SettingsIcon,
   CircleDashed,
   CalendarDays,
+  Sun,
 } from "lucide-react";
 import {
   SidebarTrigger,
@@ -34,8 +35,6 @@ import {
 } from "./ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { ChoiceMenu } from "./ui/choices";
-import { Input } from "./ui/input";
-import { Button } from "./ui/button";
 import { ActionButton } from "./ui/action-button";
 import {
   SidebarDecisionRow,
@@ -51,10 +50,16 @@ function SidebarChromeHeader() {
         <SidebarTrigger aria-label="Close navigation" />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 items-center gap-2 text-foreground">
-        <svg aria-hidden="true" width="18" height="20" viewBox="0 0 32 36">
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="23"
+          className="text-foreground"
+          viewBox="0 0 32 36"
+        >
           <path fillRule="evenodd" fill="currentColor" d={smallSail} />
         </svg>
-        <span className="text-[17px] leading-none font-semibold tracking-[-0.045em]">
+        <span className="text-[18px] leading-none font-semibold tracking-[-0.04em]">
           Daykeel
         </span>
       </div>
@@ -67,6 +72,8 @@ export function ThreadSidebar({
   onChat,
   today,
   onToday,
+  calendar,
+  onCalendar,
   layoutStatus = "Live layouts",
   workspace: w,
   preview,
@@ -77,6 +84,7 @@ export function ThreadSidebar({
   onDecisionAction,
   onChange,
   onNew,
+  onSearch,
   onReset,
   onSettings,
 }: {
@@ -85,6 +93,8 @@ export function ThreadSidebar({
   onChat?: () => void;
   today?: boolean;
   onToday?: () => void;
+  calendar?: boolean;
+  onCalendar?: () => void;
   layoutStatus?: string;
   preview: Decision | null;
   onAccounts: () => void;
@@ -94,29 +104,22 @@ export function ThreadSidebar({
   onDecisionAction?: (action: DecisionAction, decision: Decision) => void;
   onChange: (space: Space) => void;
   onNew: () => void;
+  onSearch: () => void;
   onReset: () => void;
   onSettings: () => void;
 }) {
   const { setOpenMobile } = useSidebarMobile();
-  const [query, search] = useState<string | null>(null);
   const [collapsed, collapse] = useState(false);
-  const visible = w.tools.filter(
-    (t) =>
-      !query ||
-      (t.name + " " + t.question).toLowerCase().includes(query.toLowerCase()),
-  );
-  const pinned = visible.filter((t) => t.pinned);
-  const close = () => {
-    setOpenMobile(false);
-    search(null);
-  };
+  const pinned = w.tools.filter((t) => t.pinned);
+  const decisions = w.tools.filter((t) => !t.pinned);
+  const close = () => setOpenMobile(false);
   function row(thread: Decision) {
     return (
       <SidebarDecisionRow
         key={thread.id}
         decision={preview?.id === thread.id ? preview : thread}
         ledger={w.ledger}
-        active={!copilot && !today && w.active === thread.id}
+        active={!copilot && !today && !calendar && w.active === thread.id}
         onSelect={() => {
           onSelect(thread);
           close();
@@ -144,7 +147,7 @@ export function ThreadSidebar({
           <SidebarGroup className="z-[1]">
             <SidebarMenu>
               {onToday && (
-                <SidebarMenuItem>
+                <SidebarMenuItem className="max-md:hidden">
                   <SidebarMenuButton
                     isActive={today}
                     onClick={() => {
@@ -152,12 +155,25 @@ export function ThreadSidebar({
                       onToday();
                     }}
                   >
-                    <CalendarDays /> Today
+                    <Sun /> Today
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              {onCalendar && (
+                <SidebarMenuItem className="max-md:hidden">
+                  <SidebarMenuButton
+                    isActive={calendar}
+                    onClick={() => {
+                      close();
+                      onCalendar();
+                    }}
+                  >
+                    <CalendarDays /> Calendar
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
               {onChat && (
-                <SidebarMenuItem>
+                <SidebarMenuItem className="max-md:hidden">
                   <SidebarMenuButton
                     isActive={copilot}
                     onClick={() => {
@@ -169,7 +185,7 @@ export function ThreadSidebar({
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
-              <SidebarMenuItem>
+              <SidebarMenuItem className="md:mt-1.5 md:border-t md:border-sidebar-border md:pt-2">
                 <SidebarMenuButton
                   onClick={() => {
                     close();
@@ -181,31 +197,16 @@ export function ThreadSidebar({
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                {query === null ? (
-                  <SidebarMenuButton onClick={() => search("")}>
-                    <Search />
-                    Search decisions
-                  </SidebarMenuButton>
-                ) : (
-                  <Input
-                    size="sm"
-                    autoFocus
-                    aria-label="Search decisions"
-                    placeholder="Search decisions"
-                    value={query}
-                    onChange={(e) => search(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") search(null);
-                      if (e.key === "Enter" && visible[0]) {
-                        onSelect(visible[0]);
-                        close();
-                      }
-                    }}
-                    onBlur={() => {
-                      if (!query) search(null);
-                    }}
-                  />
-                )}
+                <SidebarMenuButton
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    close();
+                    onSearch();
+                  }}
+                >
+                  <Search />
+                  Search decisions
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
@@ -250,15 +251,6 @@ export function ThreadSidebar({
         }
       >
         <SidebarGroup className="flex-1">
-          {pinned.length > 0 && (
-            <>
-              <div className="flex items-center gap-2 px-2.5 pt-4 pb-2 text-xs text-muted-foreground">
-                <Pin size={13} />
-                Pinned
-              </div>
-              <SidebarMenu className="gap-0.5">{pinned.map(row)}</SidebarMenu>
-            </>
-          )}
           <ChoiceMenu<Space>
             value={w.ledger.space}
             items={[
@@ -267,63 +259,68 @@ export function ThreadSidebar({
               { label: "Personal", value: "Personal" },
             ]}
             onChange={(space) => {
+              collapse(false);
               onChange(space);
               close();
             }}
             trigger={
-              <Button
-                variant="ghost-muted"
-                size="xs"
-                aria-label="Workspace"
-                className="mt-4 self-start px-2.5 text-xs!"
+              <SidebarMenuButton
+                variant="outline"
+                className="my-1 shrink-0 font-medium text-sidebar-foreground"
               >
-                Workspace <ChevronsUpDown className="size-3.5!" />
-              </Button>
+                {w.ledger.space === "Personal" ? <Wallet /> : <FolderOpen />}
+                {w.ledger.space}
+                <span className="ms-auto text-xs font-normal text-muted-foreground">
+                  Workspace
+                </span>
+                <ChevronsUpDown className="size-3.5" />
+              </SidebarMenuButton>
             }
           />
-          <div className="flex items-center pr-1">
-            <SidebarMenuButton
-              className="text-foreground!"
-              aria-expanded={!collapsed}
-              onClick={() => collapse(!collapsed)}
-            >
-              <FolderOpen />
-              <span>{w.ledger.space}</span>
-              {collapsed ? (
-                <ChevronRight className="size-3!" />
-              ) : (
-                <ChevronDown className="size-3!" />
-              )}
-            </SidebarMenuButton>
-            <ActionButton
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label="Add a decision"
-              onClick={() => {
-                close();
-                onNew();
-              }}
-            >
-              <Plus />
-            </ActionButton>
-          </div>
-          {(!collapsed || query) && (
-            <SidebarMenu className="gap-0.5 pl-2">
-              {visible.filter((d) => !d.pinned).map(row)}
-            </SidebarMenu>
+          {pinned.length > 0 && (
+            <>
+              <div className="flex items-center gap-2 px-2.5 pt-3 pb-2 text-xs font-medium text-muted-foreground">
+                <Pin size={13} />
+                Pinned
+              </div>
+              <SidebarMenu className="gap-0.5">{pinned.map(row)}</SidebarMenu>
+            </>
           )}
-          {visible.length === 0 && (
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              onClick={() => search(null)}
-            >
-              No matches · Clear search
-            </Button>
+          {decisions.length > 0 && (
+            <div className="mt-1 flex items-center pr-1">
+              <SidebarMenuButton
+                size="sm"
+                className="w-auto gap-1.5 max-md:h-11"
+                aria-expanded={!collapsed}
+                onClick={() => collapse(!collapsed)}
+              >
+                Decisions
+                {collapsed ? (
+                  <ChevronRight className="size-3" />
+                ) : (
+                  <ChevronDown className="size-3" />
+                )}
+              </SidebarMenuButton>
+              <ActionButton
+                size="icon-xs"
+                variant="ghost-muted"
+                className="ms-auto max-md:size-11"
+                aria-label="Add a decision"
+                onClick={() => {
+                  close();
+                  onNew();
+                }}
+              >
+                <Plus />
+              </ActionButton>
+            </div>
+          )}
+          {!collapsed && decisions.length > 0 && (
+            <SidebarMenu className="gap-0.5">{decisions.map(row)}</SidebarMenu>
           )}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="gap-1!">
+      <SidebarFooter className="gap-1! border-t border-sidebar-border">
         <SidebarMenuButton
           title={
             w.ledger.space === "Personal"
@@ -344,14 +341,14 @@ export function ThreadSidebar({
           {w.ledger.space === "Personal" ? "Personal ledger" : "Sample data"}
           <RotateCcw className="ml-auto size-3.5!" />
         </SidebarMenuButton>
-        <SidebarMenu className="flex-row items-center">
+        <SidebarMenu className="flex-row flex-wrap items-center">
           <SidebarMenuItem className="shrink-0">
             <Tooltip>
               <TooltipTrigger
                 render={
                   <SidebarMenuButton
                     aria-label="Settings"
-                    size="icon"
+                    className="w-auto text-sm"
                     onClick={() => {
                       close();
                       onSettings();
@@ -359,7 +356,7 @@ export function ThreadSidebar({
                   />
                 }
               >
-                <SettingsIcon />
+                <SettingsIcon /> Settings
               </TooltipTrigger>
               <TooltipPopup>Settings</TooltipPopup>
             </Tooltip>
