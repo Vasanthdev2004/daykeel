@@ -787,6 +787,67 @@ function normalized(question: string) {
     .trim();
 }
 
+// A dated spending question asks about a new debit. An undated budget
+// question can still refer to the purchase already in the decision.
+// undefined leaves other questions to the agent, null asks for one date.
+export function extraSpendingDate(
+  question: string,
+  anchor: string,
+  followUp = false,
+) {
+  const q = normalized(question)
+    .replace(/\b([a-z]{3})\. (?=\d)/g, "$1 ")
+    .replace(/, (?=\d{4}\b)/g, " ");
+  // A short reply such as "What about the 20th?" can supply another day,
+  // but a new question or an edit must still go through its own checks.
+  const justDate =
+    followUp &&
+    !q
+      .replace(calendar, "")
+      .replace(
+        /\b(?:today|tomorrow|yesterday|and|what|how|about|on|instead|please|the)\b|[\s?!,.]/g,
+        "",
+      );
+  // "How many" can count days or items as well as currency units.
+  const countedCurrency = unitCode(
+    q.match(
+      /\bhow many (?:(?:extra|additional|more) )?([a-z]+\b|\p{Sc})/u,
+    )?.[1],
+  );
+  const asksLimit =
+    (countedCurrency ||
+      /\b(?:how much|maximum|max|limit|room|safe|available|what (?:extra|more))\b/.test(
+        q,
+      )) &&
+    /\b(?:spend|(?:extra|additional|safe|maximum|max) spending|spending (?:limit|room)|afford)\b/.test(
+      q,
+    ) &&
+    !/\b(?:did|spent|was|were|history|instead|replace|reschedule|move|record|log|if (?!i keep|we keep)|assuming)\b/.test(
+      q,
+    );
+  if (!asksLimit && !justDate) return undefined;
+  const dates = q.match(calendar) ?? [];
+  const relative = q.match(/\b(?:today|tomorrow|yesterday)\b/g) ?? [];
+  if (/\b\d{1,2}\/\d{1,2}\b/.test(q)) return null;
+  if (!dates.length && !relative.length) return undefined;
+  if (
+    dates.length + relative.length !== 1 ||
+    /\b(?:between|through|until|before)\b/.test(q)
+  )
+    return null;
+  const date = dates[0]
+    ? dateOf(dates[0], anchor)
+    : isoDay(
+        dayNumber(anchor) +
+          (relative[0] === "tomorrow"
+            ? 1
+            : relative[0] === "yesterday"
+              ? -1
+              : 0),
+      );
+  return dateSchema.safeParse(date).success ? date : null;
+}
+
 export function mentionsClientLimit(question: string) {
   const q = normalized(question);
   return (

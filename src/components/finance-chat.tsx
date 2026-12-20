@@ -400,7 +400,7 @@ export function FinanceChat({
   // Next steps follow from the latest answer and are rechecked on approval.
   const steps = useMemo(
     () =>
-      latest?.results.length && !latest.plan.action
+      latest?.results.length && !latest.plan.action && !latest.extraSpendDate
         ? nextSteps(l, p, latest.plan.tools)
         : [],
     [l, p, latest],
@@ -409,7 +409,7 @@ export function FinanceChat({
   // next step, and opens the same proposal.
   const dials = useMemo(
     () =>
-      latest?.results.length && !latest.plan.action
+      latest?.results.length && !latest.plan.action && !latest.extraSpendDate
         ? whatIf(l, p, latest.plan.tools)
         : [],
     [l, p, latest],
@@ -562,6 +562,9 @@ export function FinanceChat({
           const { plan } = item;
           const live = last && !draft;
           const found = item.results.length > 0;
+          const findings = item.results.map((answer, i) => (
+            <Findings key={i} answer={answer} open={open} />
+          ));
           const narrow =
             !!plan.month && found && item.results.every((r) => !r.facts.length);
           const step = live && current && chosen?.turn === item.id && chosen;
@@ -657,6 +660,7 @@ export function FinanceChat({
                   </Button>
                 </div>
               )}
+              {item.extraSpendDate && findings}
               <Charts
                 key={item.id + (last ? ":latest" : "")}
                 charts={answerCharts(plan, l, rows)}
@@ -761,9 +765,7 @@ export function FinanceChat({
                   }}
                 />
               )}
-              {item.results.map((answer, i) => (
-                <Findings key={i} answer={answer} open={open} />
-              ))}
+              {!item.extraSpendDate && findings}
               {item.analysis && (
                 <div
                   data-latest-turn={live ? "" : undefined}

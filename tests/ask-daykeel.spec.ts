@@ -99,6 +99,62 @@ test("Ask Daykeel names the assistant everywhere without calling it a chat", asy
   await expect(settings).not.toContainText("Finance chat");
 });
 
+test("extra spending on March 12 keeps the camera and rent in the active forecast", async ({
+  page: p,
+}) => {
+  const sent: string[] = [];
+  await p.route("**/api/agent", (route) => {
+    sent.push(route.request().postData() ?? "");
+    return route.fulfill(
+      stream(
+        '{"tools":["budget"],"month":"2027-03"}\nCheck the purchase budget.',
+      ),
+    );
+  });
+  await p.goto("/");
+  await command(p, "Late payment");
+  const before = await snapshot(p);
+  await open(p);
+  const answer = turns(p).last();
+  for (const question of [
+    "How many extra USD can I spend on March 12?",
+    "How much extra USD can I spend on March 12?",
+    "How much extra could I spend on March 12?",
+  ]) {
+    await ask(p, question);
+    await expect(answer).toContainText("$0 extra on Mar 12, 2027");
+    await expect(answer).toContainText("−$300");
+    await expect(answer).toContainText("$1,100 below");
+    await expect(answer).not.toContainText("¥15,000");
+    await expect(answer).not.toContainText("2027-03-08");
+    await expect(answer.locator("[data-what-if]")).toHaveCount(0);
+  }
+  await expect.poll(() => snapshot(p)).toBe(before);
+  await p.reload();
+  await open(p);
+  await expect(answer).toContainText("$0 extra on Mar 12, 2027");
+  await expect(answer.locator("[data-stale-answer]")).toHaveCount(0);
+  await ask(p, "What about March 20?");
+  await expect(answer).toContainText("$2,200 extra on Mar 20, 2027");
+  await ask(p, "How much can I spend on March 10 or March 12?");
+  await expect(answer).toContainText("Which single date");
+  await ask(p, "March 12");
+  await expect(answer).toContainText("$0 extra on Mar 12, 2027");
+  expect(sent).toHaveLength(0);
+  await ask(p, "What is my camera budget?");
+  await expect(answer).toContainText("¥15,000");
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).not.toMatch(/\$1,100|\$2,200|−\$300/);
+  await button(p, "Return to decision").click();
+  await p.getByRole("slider", { name: "Invoice date" }).press("Home");
+  await open(p);
+  const first = turns(p).first();
+  await first.getByRole("button", { name: "Update results" }).click();
+  await expect(first).toContainText("$2,200 extra on Mar 12, 2027");
+  await expect(first.locator("[data-stale-answer]")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+});
+
 test("answers draw a local chart per tool, link rows to their day and keep older charts on demand", async ({
   page: p,
 }, info) => {

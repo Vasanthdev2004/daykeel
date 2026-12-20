@@ -47,6 +47,18 @@ export function balanceOn(series: Posting[], day: number) {
   );
 }
 
+// An extra debit reduces the balance from its posting onward. Settled money
+// is available first, but a planned receipt on the same day may arrive later.
+export function lowFromDebit(series: Posting[], day: number) {
+  let low = series[0];
+  for (const row of series) {
+    if (row.day < day || (row.day === day && row.status === "settled"))
+      low = row;
+    else if (row.balance < low.balance) low = row;
+  }
+  return low;
+}
+
 /** A new debit lowers all subsequent balances by its full cost. In a plan
  * that already holds the reserve, wait until the last insufficient balance
  * recovers. A planned credit arrives after same-day hypothetical debits. */

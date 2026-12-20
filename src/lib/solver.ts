@@ -1,5 +1,5 @@
 import { dayNumber, firstDate, receipt } from "./transactions";
-import { forecast, type Forecast } from "./forecast";
+import { forecast, lowFromDebit, type Forecast } from "./forecast";
 import { spaces, type Ledger } from "./ledger";
 import { convert, settle } from "./money";
 import { advanceDay, clientLimit, type Scenario } from "./scenarios";
@@ -78,14 +78,7 @@ function priceCeiling(
     const day = dayNumber(
       plan.personal?.spendOn ?? firstDate(ledger.transactions),
     );
-    // Settled rows on the date precede a proposed debit, pending credits follow.
-    let remaining = f.series[0].balance;
-    for (const row of f.series) {
-      if (row.day < day || (row.day === day && row.status === "settled"))
-        remaining = row.balance;
-      else if (row.balance < remaining) remaining = row.balance;
-    }
-    return remaining - ledger.reserve;
+    return lowFromDebit(f.series, day).balance - ledger.reserve;
   }
   const room =
     f.series

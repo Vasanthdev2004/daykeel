@@ -8,13 +8,17 @@ import {
   type AgentPlan,
 } from "./agent-protocol";
 import { localDay } from "./agent-actions";
-import { queryFinance, type FinanceAnswer } from "./agent-queries";
+import {
+  extraSpending,
+  queryFinance,
+  type FinanceAnswer,
+} from "./agent-queries";
 import type { Store } from "./tools";
 import type { Ledger } from "./ledger";
 import type { Scenario } from "./scenarios";
 import type { Selection } from "./providers";
 import { formatAmount } from "./currencies";
-import { settledValue } from "./transactions";
+import { dateSchema, settledValue } from "./transactions";
 import { GenerationError, readGeneration } from "./generate";
 import { post } from "./transport";
 
@@ -52,6 +56,8 @@ const turn = z.strictObject({
   outcome: z.enum(["approved", "rejected", "expired"]).optional(),
   note: z.string().max(600).optional(),
   day: z.string().max(10),
+  // Resolve "tomorrow" once. A null date marks a pending date clarification.
+  extraSpendDate: dateSchema.nullable().optional(),
   // The results were widened from the model's month to the full plan.
   wide: z.literal(true).optional(),
 });
@@ -131,8 +137,14 @@ function searchRows(
   };
 }
 
-export function runTools(book: Store, plan: Scenario, request: AgentPlan) {
+export function runTools(
+  book: Store,
+  plan: Scenario,
+  request: AgentPlan,
+  extraSpendDate?: string,
+) {
   const ledger = book[book.current].ledger;
+  if (extraSpendDate) return [extraSpending(ledger, plan, extraSpendDate)];
   const results = request.tools.map((tool) =>
     queryFinance(ledger, plan, tool, request.month, book),
   );
@@ -148,6 +160,7 @@ export function rerunTools(book: Store, plan: Scenario, item: AgentTurn) {
     book,
     plan,
     item.wide ? { ...item.plan, month: undefined } : item.plan,
+    item.extraSpendDate ?? undefined,
   );
 }
 

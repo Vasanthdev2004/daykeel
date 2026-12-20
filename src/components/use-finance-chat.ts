@@ -10,7 +10,9 @@ import {
   type AgentTurn,
 } from "@/lib/agent";
 import { localDay } from "@/lib/agent-actions";
+import type { AgentPlan } from "@/lib/agent-protocol";
 import { queryFinance } from "@/lib/agent-queries";
+import { extraSpendingDate } from "@/lib/instructions";
 import type { Store, Decision } from "@/lib/tools";
 import type { Selection } from "@/lib/providers";
 import type { Notice } from "./context";
@@ -114,7 +116,27 @@ export function useFinanceChat(
       if (!signal.aborted) preview({ question, text, analysis: !!excerpt });
     };
     show("");
-    const reply = await consult(input, signal, show);
+    // The model's purchase budget replaces a purchase. A dated, additional
+    // debit is a separate local calculation, including on a day with no rows.
+    const date = excerpt
+      ? undefined
+      : extraSpendingDate(
+          question,
+          input.personal ? input.today : "2027-03-01",
+          prior.at(-1)?.extraSpendDate !== undefined,
+        );
+    const reply: { plan: AgentPlan; text: string } =
+      date === undefined
+        ? await consult(input, signal, show)
+        : date === null
+          ? {
+              plan: { tools: [], clarify: true },
+              text: "Which single date should I check for extra spending?",
+            }
+          : {
+              plan: { tools: ["budget"] },
+              text: "I kept your planned purchases and bills in the forecast.",
+            };
     signal.throwIfAborted();
     if (excerpt && latest) {
       persist(
@@ -123,9 +145,9 @@ export function useFinanceChat(
       );
       return;
     }
-    const results = runTools(book, t.plan, reply.plan);
+    const results = runTools(book, t.plan, reply.plan, date ?? undefined);
     let analysis: string | undefined;
-    if (auto && !reply.plan.action && reply.plan.tools.length) {
+    if (auto && !date && !reply.plan.action && reply.plan.tools.length) {
       const totals = queryFinance(ledger, t.plan, "cashflow", reply.plan.month);
       const summary = totals.facts.some((f) => f.label === "Net change")
         ? numericSummary([totals])
@@ -162,6 +184,7 @@ export function useFinanceChat(
           day: input.today,
           revision: ledger.revision,
           ...reply,
+          extraSpendDate: date,
           ...(reply.plan.continuation && (!current || !latest?.plan.clarify)
             ? { outcome: "expired" as const }
             : {}),

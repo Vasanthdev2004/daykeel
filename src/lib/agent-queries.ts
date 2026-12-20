@@ -1,6 +1,7 @@
 import { solveAdvance } from "./advance";
+import { dayKey } from "./cash-calendar";
 import { formatAmount } from "./currencies";
-import { forecast, type Posting } from "./forecast";
+import { forecast, lowFromDebit, type Posting } from "./forecast";
 import { spaces, type Entry, type Ledger } from "./ledger";
 import { settle } from "./money";
 import { schedule } from "./planning";
@@ -10,6 +11,7 @@ import { offerLimit, solve } from "./solver";
 import { merchantKey } from "./spending";
 import type { Store } from "./tools";
 import {
+  dateLabel,
   dayNumber,
   firstDate,
   isoDay,
@@ -357,6 +359,78 @@ function accountFacts(
       ...(!i && { target: { kind: "day", day: result.lowDay } as const }),
     };
   });
+}
+
+// Additional spending keeps the planned purchase and every other commitment.
+// The limiting balance may be on the requested day or in a later month.
+export function extraSpending(
+  ledger: Ledger,
+  plan: Scenario,
+  date: string,
+): FinanceAnswer {
+  const day = dayKey(date, ledger.space === "Personal");
+  const currency = ledger.accountCurrency;
+  const title = "Extra spending · " + currency;
+  if (day === null)
+    return {
+      title,
+      summary: "Choose a date in March 2027 for this sample.",
+      facts: [],
+      suggestions: [],
+    };
+  const f = forecast(ledger, plan);
+  if (f.blocked)
+    return {
+      title,
+      summary:
+        "A rate is missing. I can't calculate extra spending until the forecast is complete.",
+      facts: [rateFact(f.blocked, ledger)],
+      suggestions: [questions.audit],
+    };
+  const low = lowFromDebit(f.series, day);
+  const margin = low.balance - ledger.reserve;
+  const limit = margin > 0n ? margin : 0n;
+  const money = (value: bigint) => formatAmount(value, currency);
+  const lowDate = low.day < day ? date : dateOf(low);
+  const when = dateLabel(dayNumber(date), true);
+  const reason =
+    margin < 0n
+      ? "Your projected balance" +
+        (lowDate === date ? "" : " on " + dateLabel(dayNumber(lowDate))) +
+        " is " +
+        money(low.balance) +
+        ", " +
+        money(-margin) +
+        " below your " +
+        money(ledger.reserve) +
+        " reserve."
+      : "That leaves at least " +
+        money(ledger.reserve) +
+        " from then on." +
+        (f.breach ? " An earlier shortfall remains." : "");
+  return {
+    title,
+    summary: money(limit) + " extra on " + when + ". " + reason,
+    facts: [
+      {
+        label: "Extra spending limit",
+        value: money(limit),
+        detail: date,
+        target: { kind: "day", day },
+      },
+      {
+        label: "Lowest planned balance",
+        value: money(low.balance),
+        detail:
+          lowDate +
+          " · " +
+          (low.day < day ? "Balance carried forward" : clean(low.label)),
+        target: { kind: "day", day: Math.max(day, low.day) },
+      },
+      { label: "Reserve", value: money(ledger.reserve) },
+    ],
+    suggestions: [questions.cashflow, questions.payments],
+  };
 }
 
 export function queryFinance(
