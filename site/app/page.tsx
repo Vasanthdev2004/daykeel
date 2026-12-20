@@ -129,7 +129,7 @@ function DownloadLink({ file, label }: { file: keyof typeof release.files; label
 
 const privacy: { icon: string; name: string; text: string }[] = [
   { icon: "send", name: "Sent to your provider", text: "Your message, the date, the workspace type and up to six recent turns." },
-  { icon: "device", name: "Kept on this device", text: "The ledger, each calculation and up to 24 saved turns per decision, in plain text." },
+  { icon: "device", name: "Kept on this device", text: "Your ledger, scorecards and up to 24 saved turns per decision. Turn on the vault to encrypt them." },
   { icon: "voice", name: "Voice", text: "Audio goes only to the provider you pick, under its data policy. Any temporary copy on this computer is deleted." },
   { icon: "choose", name: "Only when you choose", text: "Explain results shares one excerpt. Explain totals sends cash-flow totals." },
   { icon: "nopay", name: "Payments", text: "Daykeel cannot start a payment, cancel a service or send a message." },
@@ -150,7 +150,14 @@ const faq: [string, string][] = [
     "No. It cannot start a payment, cancel a service or send a message. Approve change edits the plan on this device.",
   ],
   ["Does Daykeel connect to my bank?", "No. Import a CSV of up to 500 transactions per account, or enter them by hand."],
-  ["Where are my plans stored?", "On your device, in plain text. Export a workspace backup before clearing app data or switching devices."],
+  [
+    "How do I check whether my plan worked?",
+    "Open Today → Decision scorecard in the app. Track a decision, record your goal and pick a review date. Daykeel saves the original forecast. At review time, enter your actual lowest balance to see the difference. Only completed reviews count toward your success rate.",
+  ],
+  [
+    "Where are my plans stored?",
+    "On your device, in plain text by default. Choose Settings → Data and privacy → Set up vault to encrypt your workspaces and new backups. The vault locks after 15 minutes of inactivity. Daykeel can’t reset your password. Each encrypted backup needs the password you used when you made it.",
+  ],
   [
     "Does Daykeel handle other currencies?",
     "Yes. Each entry keeps its own currency and dated rate. Automatic rates from Frankfurter stay off until you turn them on.",
@@ -467,7 +474,8 @@ export default function Page() {
               <div className="v-head">
                 <Heading id="apps-h" text="Download Daykeel" className="v-h2" />
                 <p className="v-lead" data-reveal="">
-                  Version {release.version}. Start with the sample plan or create a workspace for your own bills and invoices.
+                  Version {release.version} adds an optional encrypted vault and a decision scorecard.
+                  Compare your forecast with what happened.
                 </p>
               </div>
               <ul className="v-builds">
@@ -502,7 +510,8 @@ export default function Page() {
               <div className="v-head v-pairhead" id="pairing">
                 <Heading id="pairing-h" text="Pair your phone" className="v-h2" />
                 <p className="v-lead" data-reveal="">
-                  Use your computer&rsquo;s ledger and model on your phone. Your credentials stay on the computer.
+                  Update both apps before pairing. Use your computer&rsquo;s ledger and model on your phone.
+                  Your credentials stay on the computer.
                 </p>
               </div>
               <div

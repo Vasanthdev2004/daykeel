@@ -53,7 +53,7 @@ their own answers without submitting them.
 | Downloads | Direct links for Windows, both Mac chips, Android, iOS Simulator and two offline browser options, followed by phone pairing |
 | Privacy | What is sent to the provider, beside the app's Sharing permissions |
 | Models | The CLI sign-ins and API-key providers with their real marks, and which of them transcribe voice |
-| Questions | Setup, privacy, offline use and currencies |
+| Questions | Setup, the decision scorecard, the optional encrypted vault, offline use and currencies |
 | Close | The paper boat and links to the download section and demo |
 
 ## Publishing the site and apps
@@ -65,7 +65,7 @@ The iOS ZIP is for Simulator on a Mac. Keep device archives and signing keys pri
 
 1. Build the site from the repository root with `npm --prefix site run build`.
 2. Run `npm --prefix site run package:downloads`. It verifies each binary in
-   `build/release-qa/assets/` against the manifest and writes the downloads and
+   `build/releases/v0.1.1/` (using the version in the manifest) and writes the verified downloads and
    `SHA256SUMS.txt` to the export. To use another local release folder, append
    `-- /absolute/path/to/assets`. Stop if any file fails verification.
 3. In a clean staging directory linked to the Vercel project `zero-oss-program/daykeel`,

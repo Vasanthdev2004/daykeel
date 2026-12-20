@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 
 // Only the public apps in this release go into the export. Never copy the release folder.
 const release = JSON.parse(await readFile(new URL("../release.json", import.meta.url), "utf8"));
-const source = resolve(process.argv[2] || "../build/release-qa/assets");
+const source = resolve(process.argv[2] || "../build/releases/v" + release.version);
 const destination = join("out", "downloads", "v" + release.version);
 const sums = [];
 await stat("out/index.html");
