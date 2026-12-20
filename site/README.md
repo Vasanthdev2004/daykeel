@@ -1,4 +1,4 @@
-# Daykeel landing page
+# [Daykeel landing page](https://daykeel.vercel.app/)
 
 The landing page for Daykeel, the local cash-flow planner in the parent folder. It is a separate
 Next.js app (Next 16.5.3, React 19.3.1) built as a static export, so `npm run build` writes a plain
@@ -50,15 +50,34 @@ their own answers without submitting them.
 | How it works | A held screen with three steps: the Import CSV preview (the app's five sample transactions), the composer, and a working Ask Daykeel answer |
 | Plans | Five dark cards: the shortfall fix on the balance chart, the client message draft, renewals, reviews, voice input |
 | OpenUI | The example OpenUI Lang program from src/lib/dashboard-catalog.ts, the allowlist checks, the metric rows, on one line that draws itself |
-| Apps | The desktop's Devices screen and the phone coming together, one card per platform build, the three pairing steps |
+| Downloads | Direct links for Windows, both Mac chips, Android, iOS Simulator and two offline browser options, followed by phone pairing |
 | Privacy | What is sent to the provider, beside the app's Sharing permissions |
 | Models | The CLI sign-ins and API-key providers with their real marks, and which of them transcribe voice |
-| Questions | Six questions answered from the README, as an accordion |
-| Close | The four commands that run Daykeel, with a copy button, and the paper boat |
+| Questions | Setup, privacy, offline use and currencies |
+| Close | The paper boat and links to the download section and demo |
 
-The primary action **Try the late invoice** opens `/try/`. The setup and source links still
-point to https://github.com/Vasanthdev2004/daykeel. Verify access to that repository before
-publishing the complete landing page.
+## Publishing the site and apps
+
+The [downloads section](https://daykeel.vercel.app/#downloads) uses versioned URLs on the
+production site so the static export also works for visitors without GitHub access.
+[release.json](release.json) lists the seven public files, their sizes and SHA-256 digests.
+The iOS ZIP is for Simulator on a Mac. Keep device archives and signing keys private.
+
+1. Build the site from the repository root with `npm --prefix site run build`.
+2. Run `npm --prefix site run package:downloads`. It verifies each binary in
+   `build/release-qa/assets/` against the manifest and writes the downloads and
+   `SHA256SUMS.txt` to the export. To use another local release folder, append
+   `-- /absolute/path/to/assets`. Stop if any file fails verification.
+3. In a clean staging directory linked to the Vercel project `zero-oss-program/daykeel`,
+   copy the contents of `site/out/` to `.vercel/output/static/` and
+   [vercel-output.json](vercel-output.json) to `.vercel/output/config.json`.
+   Keep the local app server, repository and environment files outside that output.
+4. Check the linked project with `vercel project inspect --scope zero-oss-program`.
+   From that directory run `vercel deploy --prebuilt --prod --scope zero-oss-program`.
+   Check the home page, `/try/`, the downloads and their checksums without signing in.
+
+For each new release, update the version, filenames, byte counts and digests together.
+Refresh `public/share.jpg` with a 1200 × 630 capture when the hero changes.
 
 ## Credits
 
@@ -66,8 +85,9 @@ publishing the complete landing page.
 | --- | --- | --- | --- |
 | NumberFlow (`@number-flow/react`), the rolling figures in the Answers card | https://github.com/barvian/number-flow | 0.6.2 (npm) | MIT, Copyright (c) 2024 Maxwell Barvian |
 | Prompt Kit `PromptSuggestion`, ported to plain CSS in `components/prompt-kit/PromptSuggestion.tsx` | https://github.com/ibelick/prompt-kit/tree/5a9496635cc0e1bf7679fe2a9e35d9b36b99c08a/components/prompt-kit | commit 5a94966 | MIT, Copyright (c) 2025 Julien Thibeaut (`components/prompt-kit/LICENSE.md`) |
-| Instrument Sans | Google Fonts | variable, wdth 75-100, wght 400-700 | SIL Open Font License 1.1 |
-| DM Mono | Google Fonts | 400, 500 | SIL Open Font License 1.1 |
+| Archivo | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/archivo) | v25, variable, wdth 62–125, wght 500–900 | [SIL Open Font License 1.1](public/fonts/archivo-OFL.txt) |
+| Instrument Sans | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/instrumentsans) | v4, variable, wdth 75–100, wght 400–700 | [SIL Open Font License 1.1](public/fonts/instrument-sans-OFL.txt) |
+| DM Mono | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/dmmono) | v16, 400 and 500 | [SIL Open Font License 1.1](public/fonts/dm-mono-OFL.txt) |
 | Provider marks (OpenAI, Anthropic, Claude Code, OpenCode, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI) | gilbarbara/logos via the kit's `icons.mjs` | commit d6960edc1b73 | CC0 1.0 for the files; the marks are trademarks of their owners (`public/assets/icons/icons-credits.json`) |
 | Layout, cards, fragments, motion, moments, grounds and effects | taste-skill kit | 2.5.1 | the kit's own terms |
 | Daykeel logo and favicon (`public/brand/`) | the client's `brand/` folder | | the client's own |
@@ -75,20 +95,11 @@ publishing the complete landing page.
 | Lenis, smooth scrolling | https://github.com/darkroomengineering/lenis | see package.json (npm) | MIT, Copyright (c) darkroom.engineering |
 | Clay day characters, the paper boat and the five privacy icons in `public/art/` | Generated for this page with GPT Image; no third-party artwork | n/a | Project asset |
 
+The landing page serves unmodified WOFF2 files from [public/fonts](public/fonts). The versions above refer to the [Google Fonts web files](https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap). The static export includes the copyright notices and licenses for all three families.
+
 GSAP, Lenis, NumberFlow and Prompt Kit are all listed on https://designeer.xyz/resources. The page layout takes its direction (giant condensed type, floating characters, dark feature cards) from current product landing pages; no code, copy or artwork is taken from any of them.
 
 Photographs: none. The page shows only the product's own interface.
-
-## Still to fill (client slots)
-
-- **Demo video.** No video is on the page. A one-minute screen recording of Ask Daykeel would fit
-  beside the Answers section or replace the hero's still window.
-- **Domain.** The canonical link in `app/layout.tsx` is commented out until the page has a domain;
-  `og:image` then needs an absolute URL.
-- **Share image.** `public/share.jpg` is the hero tile from the kit's `shoot.mjs`. Replace it with a
-  designed 1200x630 card if the brand has one.
-- **Repository.** The GitHub repository is private at the time of writing; every GitHub link on the
-  page leads there.
 
 ## Illustrations on the landing page
 

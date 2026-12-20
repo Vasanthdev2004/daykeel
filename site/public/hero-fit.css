@@ -1,0 +1,33 @@
+/* The zero in Archivo 900 at 62% width measures 0.444em. Match its advance
+   while the local font loads so the fallback fits the same line breaks. */
+.v-hero__title {
+  font-size-adjust: ch-width 0.444;
+}
+
+/* Keep the calendars in the rows above and below the headline. The inline
+   scroll and pointer transforms would otherwise carry them across the text.
+   Their gentle CSS float and the reduced-motion rules still apply. */
+.v-hero__head .v-hero__m1,
+.v-hero__head .v-hero__m2 {
+  transform: none !important;
+  top: auto;
+  align-self: center;
+}
+
+.v-hero__head .v-hero__m1 {
+  grid-row: 1 / 2;
+  bottom: 16px;
+  right: var(--v-pad);
+  width: clamp(46px, min(8vw, 9.5vh), 100px);
+}
+
+.v-hero__head .v-hero__m2 {
+  grid-row: 4 / 5;
+  left: var(--v-pad);
+}
+
+@media (max-width: 799px) {
+  .v-hero__head .v-hero__m2 {
+    grid-row: 5 / 6;
+  }
+}

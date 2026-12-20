@@ -1,0 +1,41 @@
+{
+  "origin": "https://daykeel.vercel.app",
+  "version": "0.1.0",
+  "files": {
+    "windows": {
+      "name": "Daykeel-Windows-x64.exe",
+      "bytes": 120990616,
+      "sha256": "9a426d363e005f44f15d136645250fc932cdaa427a3ef323f6904d8e0bd93786"
+    },
+    "silicon": {
+      "name": "Daykeel-macOS-arm64.dmg",
+      "bytes": 145111116,
+      "sha256": "546afd407a037f496aef900bd6455f59713009d2afe4682400179a9fe59c7c96"
+    },
+    "intel": {
+      "name": "Daykeel-macOS-x64.dmg",
+      "bytes": 150035089,
+      "sha256": "5aaccda6ecb06fb6c5f8f514fdbc0442fde434e930ebc9b2232ae52ce7a3cfda"
+    },
+    "android": {
+      "name": "Daykeel-Android-release.apk",
+      "bytes": 11887977,
+      "sha256": "f16ead7bf2f55d45ce636b4143be206613d936c1bd2da736fde0a66b0a61c4ef"
+    },
+    "simulator": {
+      "name": "Daykeel-iOS-Simulator.zip",
+      "bytes": 10148874,
+      "sha256": "5d18ec9c0b110c9321025e50cd4a2e289a41b94883dc75d31715768aafa9b7da"
+    },
+    "offline": {
+      "name": "Daykeel-Web-Offline.zip",
+      "bytes": 8263729,
+      "sha256": "c0eaee43a6ae0c47da56f6576d9c7ccf5f41e57358cf2f09a937a7e71ea6d42c"
+    },
+    "sample": {
+      "name": "Daykeel-Try.zip",
+      "bytes": 472568,
+      "sha256": "a39224e45131b131b1c2b484eb158e001cc4c3a16103c2fb2f6aa303fc3c051c"
+    }
+  }
+}

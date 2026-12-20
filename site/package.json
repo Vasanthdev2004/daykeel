@@ -10,6 +10,7 @@
     "build:try": "node ../scripts/build-try.mjs",
     "dev": "npm run build:try && next dev --hostname 127.0.0.1 --port 3110",
     "build": "npm run build:try && next build",
+    "package:downloads": "node scripts/package-downloads.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

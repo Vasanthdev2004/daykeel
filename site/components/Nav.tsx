@@ -9,7 +9,7 @@ const LINKS: [string, string][] = [
   ["How it works", "#how"],
   ["Plans", "#plans"],
   ["OpenUI", "#openui"],
-  ["Apps", "#apps"],
+  ["Downloads", "#downloads"],
   ["Privacy", "#privacy"],
   ["Questions", "#faq"],
 ];

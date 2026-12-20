@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import KitLoader from "@/components/KitLoader";
+import { origin } from "@/release.json";
 
-// Head block (taste-skill system.md, Head): title and description in different words, share tags,
-// the client's own favicon, theme-color = --p-bg. The canonical link waits for the client's domain.
 const title = "Daykeel: cash-flow planner for freelancers";
 const description =
-  "Ask whether a purchase, a bill or a late invoice leaves enough cash on each day, and get charts and next steps you can click.";
+  "See how a late invoice affects rent day. Try Daykeel in your browser or download the cash-flow planner for Windows, macOS or Android.";
 
 export const metadata: Metadata = {
   title,
@@ -64,20 +63,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
-        <meta
-          property="og:description"
-          content="A cash-flow planner that answers money questions with live charts, clickable days and next steps that wait for your approval."
-        />
-        <meta property="og:image" content="share.jpg" />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={origin + "/"} />
+        <meta property="og:image" content={origin + "/share.jpg"} />
         <meta name="twitter:card" content="summary_large_image" />
         <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
-        {/* <link rel="canonical" href="https://[the client's domain]/"> : no domain yet (README) */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
+        <link rel="canonical" href={origin + "/"} />
+        <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="/fonts/fonts.css" />
         <link rel="stylesheet" href="/assets/system.css" />
         <link rel="stylesheet" href="/assets/ui/cards.css" />
         <link rel="stylesheet" href="/assets/motion/motion.css" />
@@ -91,6 +85,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href="/assets/ui/code/fragment.css" />
         <link rel="stylesheet" href="/site.css" />
         <link rel="stylesheet" href="/v3.css" />
+        <link rel="stylesheet" href="/hero-fit.css" />
       </head>
       <body suppressHydrationWarning>
         {/* first thing in the body, not in the head: a browser extension that injects its own script

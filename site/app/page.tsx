@@ -2,7 +2,8 @@ import AppWindow from "@/components/AppWindow";
 import AnswersDemo from "@/components/AnswersDemo";
 import Motion from "@/components/Motion";
 import Nav from "@/components/Nav";
-import { CopyCmd, Faq, Stat } from "@/components/Bits";
+import { Faq, Stat } from "@/components/Bits";
+import release from "@/release.json";
 import { Heading, Split, Words, type Part } from "@/components/Split";
 import {
   AskComposer,
@@ -28,10 +29,7 @@ import {
   VoicePill,
 } from "@/components/Fragments";
 
-// Every fact on this page comes from the repo README (Ask Daykeel, Voice input, Build for each
-// platform, Desktop and mobile, Built with OpenUI) and the app's own sample data.
-const REPO = "https://github.com/Vasanthdev2004/daykeel";
-const MAIN = "Get Daykeel on GitHub";
+const DOWNLOADS = release.origin + "/downloads/v" + release.version + "/";
 
 const ABOUT =
   "Daykeel is a cash-flow planner that runs on your own computer. Import a CSV or type in your bills and invoices, then ask a question in plain words. Daykeel works out your balance for every day ahead and answers with live charts, linked rows and next steps. Your plan changes only when you choose Approve change.";
@@ -107,12 +105,27 @@ function ProviderTile({ p }: { p: Provider }) {
   );
 }
 
-const builds: { name: string; what: string; cmd: string; idx: number; art: "desk" | "phone" | "web" }[] = [
-  { name: "Windows", what: "Portable EXE with voice input", cmd: "npm run build:windows", idx: 0, art: "desk" },
-  { name: "macOS", what: "DMG for your Mac\u2019s chip", cmd: "npm run build:mac", idx: 1, art: "desk" },
-  { name: "Android", what: "Debug APK", cmd: "npm run build:android", idx: 2, art: "phone" },
-  { name: "iOS", what: "Simulator app from Xcode", cmd: "npm run build:ios", idx: 3, art: "phone" },
+type Download = [keyof typeof release.files, string];
+const builds: { platform: number; what: string; art: "desk" | "phone"; files: Download[] }[] = [
+  { platform: 0, what: "Portable app for 64-bit Windows. No installer needed.", art: "desk", files: [["windows", "Windows EXE"]] },
+  { platform: 1, what: "Choose the DMG that matches your Mac’s chip.", art: "desk", files: [["silicon", "Apple silicon"], ["intel", "Intel"]] },
+  { platform: 2, what: "Signed release for Android 7 or later with WebView 112+.", art: "phone", files: [["android", "Android APK"]] },
+  { platform: 3, what: "Requires Xcode Simulator on a Mac. On iPhone, try the web demo.", art: "phone", files: [["simulator", "Simulator ZIP"]] },
 ];
+
+function DownloadLink({ file, label }: { file: keyof typeof release.files; label: string }) {
+  const { name, bytes } = release.files[file];
+  const size = bytes < 1e6 ? Math.round(bytes / 1000) + " KB" : Number((bytes / 1e6).toFixed(1)) + " MB";
+  return (
+    <a className="v-btn v-btn--sm v-download" href={DOWNLOADS + name} download={name}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 1.5v9m-3.5-3.4L8 10.6l3.5-3.5M2 11v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" />
+      </svg>
+      <span><span className="v-sr">Download </span>{label}</span>
+      <small>{size}</small>
+    </a>
+  );
+}
 
 const privacy: { icon: string; name: string; text: string }[] = [
   { icon: "send", name: "Sent to your provider", text: "Your message, the date, the workspace type and up to six recent turns." },
@@ -124,23 +137,25 @@ const privacy: { icon: string; name: string; text: string }[] = [
 
 const faq: [string, string][] = [
   [
+    "Which download should I choose?",
+    "On Windows, use the portable x64 EXE. On a Mac, open About This Mac to check for an Apple chip or an Intel processor, then choose the matching DMG. Windows may warn about the unsigned publisher. The Mac builds are unnotarized and macOS may block them.",
+  ],
+  [
+    "Does Daykeel work on a phone?",
+    "Android has a signed APK. If you used the old debug build, export a workspace backup before uninstalling it, then install the release and restore your backup. The iOS ZIP runs only in Xcode Simulator on a Mac. On iPhone or iPad, open the browser demo.",
+  ],
+  ["Can I use Daykeel offline?", "Yes. Extract the demo ZIP and open daykeel-try.html to explore the sample. For your own workspace in a browser, download the offline planner and follow START-HERE.txt to run it locally with Python 3. Live models, rates and device pairing require the connected app."],
+  [
     "Can Daykeel move money or cancel a service?",
     "No. It cannot start a payment, cancel a service or send a message. Approve change edits the plan on this device.",
   ],
   ["Does Daykeel connect to my bank?", "No. Import a CSV of up to 500 transactions per account, or enter them by hand."],
-  ["What do I need to run Daykeel?", "Node 24 or newer and npm. Run npm ci, then npm run dev, and open 127.0.0.1:3000."],
-  [
-    "Does Daykeel work on a phone?",
-    "You can build an Android debug APK or an iOS simulator app from the repo. Both pair with the desktop app. There is no store release, and voice input is not on phones yet.",
-  ],
-  ["Where are my plans stored?", "In this browser\u2019s local storage, in plain text. Backup and restore move them between devices."],
+  ["Where are my plans stored?", "On your device, in plain text. Export a workspace backup before clearing app data or switching devices."],
   [
     "Does Daykeel handle other currencies?",
     "Yes. Each entry keeps its own currency and dated rate. Automatic rates from Frankfurter stay off until you turn them on.",
   ],
 ];
-
-const COMMANDS = ["git clone https://github.com/Vasanthdev2004/daykeel.git", "cd daykeel", "npm ci", "npm run dev"];
 
 export default function Page() {
   return (
@@ -176,15 +191,15 @@ export default function Page() {
                   Try the late invoice
                   <Arrow />
                 </a>
-                <a className="v-btn v-btn--ghost" href="#how">
-                  See how it works
+                <a className="v-btn v-btn--ghost" href="#downloads">
+                  Download Daykeel
                 </a>
               </div>
-              <ul className="v-runs" data-load="" aria-label="Apps for Windows, macOS, Android and iOS">
+              <ul className="v-runs" data-load="" aria-label="Available builds">
                 {PLATFORMS.map((p) => (
                   <li key={p.name}>
                     <PlatformMark p={p} size={16} />
-                    {p.name}
+                    {p.name === "iOS" ? "iOS Simulator" : p.name}
                   </li>
                 ))}
               </ul>
@@ -246,7 +261,7 @@ export default function Page() {
                 <Stat value={500} label="transactions per imported account" />
                 <Stat value={3} label="local finance checks per question, at most" />
                 <Stat value={11} label="ways to connect your own model" />
-                <Stat value={4} label="app platforms: Windows, macOS, Android and iOS" />
+                <Stat value={4} label="builds for Windows, macOS, Android and iOS Simulator" />
               </div>
             </div>
           </section>
@@ -446,14 +461,48 @@ export default function Page() {
             </div>
           </section>
 
-          {/* 7 apps: the desktop and the phone come together as the section scrolls in */}
+          {/* 7 apps */}
           <section className="v-sec v-apps v-deep" id="apps" aria-labelledby="apps-h">
-            <div className="v-wrap">
+            <div className="v-wrap" id="downloads" tabIndex={-1}>
               <div className="v-head">
-                <Heading id="apps-h" text="On your desk and in your pocket" className="v-h2" />
+                <Heading id="apps-h" text="Download Daykeel" className="v-h2" />
                 <p className="v-lead" data-reveal="">
-                  The desktop and phone apps share one workspace and one financial engine. Pair a phone to use the computer&rsquo;s ledger
-                  and model; credentials stay on the computer.
+                  Version {release.version}. Start with the sample plan or create a workspace for your own bills and invoices.
+                </p>
+              </div>
+              <ul className="v-builds">
+                {builds.map(({ platform, art, what, files }) => (
+                  <li className="v-build" key={platform}>
+                    <span className="v-build__icon">
+                      <PlatformMark p={PLATFORMS[platform]} size={28} />
+                    </span>
+                    <BuildArt kind={art} />
+                    <h3 className="v-display">{PLATFORMS[platform].name}</h3>
+                    <p>{what}</p>
+                    <div className="v-build__actions">
+                      {files.map(([file, label]) => <DownloadLink key={file} file={file} label={label} />)}
+                      {platform === 3 && <a className="v-btn v-btn--sm v-btn--ghost" href="/try/">Try on iPhone</a>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="v-offline">
+                <div>
+                  <h3>Offline in your browser</h3>
+                  <p>The demo opens as a file. The full offline planner needs Python 3.</p>
+                </div>
+                <DownloadLink file="sample" label="Demo ZIP" />
+                <DownloadLink file="offline" label="Planner ZIP" />
+              </div>
+              <div className="v-release">
+                <p>Windows is unsigned. The Mac builds are unnotarized. <a href="#faq">Read setup notes</a></p>
+                <a href={DOWNLOADS + "SHA256SUMS.txt"}>SHA-256 checksums</a>
+              </div>
+
+              <div className="v-head v-pairhead" id="pairing">
+                <Heading id="pairing-h" text="Pair your phone" className="v-h2" />
+                <p className="v-lead" data-reveal="">
+                  Use your computer&rsquo;s ledger and model on your phone. Your credentials stay on the computer.
                 </p>
               </div>
               <div
@@ -477,19 +526,6 @@ export default function Page() {
                   <PairPhone />
                 </Phone>
               </div>
-              <ul className="v-builds" data-stagger="">
-                {builds.map((b) => (
-                  <li className="v-build" key={b.name}>
-                    <span className="v-build__icon">
-                      <PlatformMark p={PLATFORMS[b.idx]} size={28} />
-                    </span>
-                    <BuildArt kind={b.art} />
-                    <h3 className="v-display">{b.name}</h3>
-                    <p>{b.what}</p>
-                    <code>{b.cmd}</code>
-                  </li>
-                ))}
-              </ul>
               <div className="v-pairsteps" data-reveal="">
                 <ol>
                   <li>
@@ -508,8 +544,8 @@ export default function Page() {
                     </span>
                   </li>
                 </ol>
-                <a className="v-link" href={`${REPO}#desktop-and-mobile`}>
-                  Read the build and pairing steps
+                <a className="v-link" href="#downloads">
+                  Get the apps
                 </a>
               </div>
             </div>
@@ -527,7 +563,7 @@ export default function Page() {
               <div className="v-privacy__grid">
                 <ul className="v-rows" data-stagger="">
                   {privacy.map((r) => (
-                    <li key={r.name} className="v-row">
+                  <li key={r.name} className="v-row" id={r.icon === "voice" ? "voice" : undefined}>
                       <img className="v-row__ic" src={`/art/ic-${r.icon}.webp`} alt="" width={52} height={52} loading="lazy" />
                       <b>{r.name}</b>
                       <p>{r.text}</p>
@@ -587,8 +623,8 @@ export default function Page() {
               <div className="v-faqs__side">
                 <Heading id="faq-h" text="Questions" className="v-h2" />
                 <p className="v-lead">About money, data and setup.</p>
-                <a className="v-link" href={`${REPO}#readme`}>
-                  Read the full README
+                <a className="v-link" href="#downloads">
+                  See all downloads
                 </a>
               </div>
               <Faq items={faq} />
@@ -601,32 +637,16 @@ export default function Page() {
       <footer className="v-foot v-night" id="get" aria-labelledby="close-h">
         <div className="v-wrap">
           <div className="v-close">
-            <Heading id="close-h" text="Run Daykeel on your own machine" className="v-close__h" />
+            <Heading id="close-h" text="Plan your next payday" className="v-close__h" />
             <Mascot name="boat" size={380} className="v-close__boat" speed={0.6} />
             <div className="v-close__row">
-              <div className="v-term" data-reveal="">
-                <div className="v-term__bar">
-                  <i aria-hidden="true" />
-                  <i aria-hidden="true" />
-                  <i aria-hidden="true" />
-                  <span>Terminal</span>
-                  <CopyCmd text={COMMANDS.join("\n")} />
-                </div>
-                <pre>
-                  {COMMANDS.map((c) => (
-                    <span className="v-term__line" key={c}>
-                      {c}
-                    </span>
-                  ))}
-                  <span className="v-term__line v-term__line--c">open http://127.0.0.1:3000</span>
-                </pre>
-              </div>
               <div className="v-close__cta" data-reveal="">
-                <p>Node 24 or newer and npm. The sample plans work before you connect a model.</p>
-                <a className="v-btn v-btn--light v-btn--xl" href={REPO}>
-                  {MAIN}
+                <p>Move the invoice, check rent day and see what you can spend. The sample works without an account.</p>
+                <a className="v-btn v-btn--light v-btn--xl" href="#downloads">
+                  Download Daykeel
                   <Arrow />
                 </a>
+                <a className="v-link" href="/try/">Try the late invoice</a>
               </div>
             </div>
           </div>
@@ -651,7 +671,7 @@ export default function Page() {
                   <a href="#plans">Plans</a>
                 </li>
                 <li>
-                  <a href="#apps">Apps</a>
+                  <a href="#pairing">Pair your phone</a>
                 </li>
               </ul>
             </div>
@@ -662,7 +682,7 @@ export default function Page() {
                   <a href="#privacy">What is sent</a>
                 </li>
                 <li>
-                  <a href={`${REPO}#voice-input`}>Voice</a>
+                  <a href="#voice">Voice</a>
                 </li>
               </ul>
             </div>
@@ -681,13 +701,13 @@ export default function Page() {
               </ul>
             </div>
             <div>
-              <h3>Project</h3>
+              <h3>Downloads</h3>
               <ul>
                 <li>
-                  <a href={`${REPO}/tree/main/src`}>Source code</a>
+                  <a href="#downloads">All apps</a>
                 </li>
                 <li>
-                  <a href={`${REPO}#run-locally`}>README</a>
+                  <a href={DOWNLOADS + "SHA256SUMS.txt"}>Checksums</a>
                 </li>
               </ul>
             </div>

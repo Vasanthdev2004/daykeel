@@ -34,6 +34,7 @@ export default function Motion() {
     const tick = (t: number) => lenis.raf(t * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
+    const initialHash = window.location.hash;
 
     // in-page links glide to their section
     const onClick = (e: MouseEvent) => {
@@ -43,6 +44,7 @@ export default function Motion() {
       const el = id.length > 1 ? document.querySelector<HTMLElement>(id) : null;
       if (!el) return;
       e.preventDefault();
+      if (el.hasAttribute("tabindex")) el.focus({ preventScroll: true });
       lenis.scrollTo(el, { duration: 1.3 });
       history.replaceState(null, "", id);
     };
@@ -135,7 +137,7 @@ export default function Motion() {
         );
       });
 
-      /* ---------------------------------------------------------- OpenUI line, pairing, wordmark, terminal */
+      /* ---------------------------------------------------------- OpenUI line, pairing, wordmark */
       gsap.fromTo(".v-pipe__line i", { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { trigger: ".v-pipe", start: "top 78%", end: "top 28%", scrub: 0.5 } });
       gsap.fromTo(
         ".v-pair__phone",
@@ -153,7 +155,6 @@ export default function Motion() {
         { yPercent: 105 },
         { yPercent: 0, ease: "none", stagger: 0.08, scrollTrigger: { trigger: ".v-word", start: "top 98%", end: "bottom 100%", scrub: 0.6 } },
       );
-      gsap.from(".v-term__line", { opacity: 0, x: -14, duration: 0.6, stagger: 0.22, scrollTrigger: { trigger: ".v-term", start: "top 82%", once: true } });
 
       /* ---------------------------------------------------------- nav and progress */
       const nav = document.querySelector(".v-nav");
@@ -253,10 +254,20 @@ export default function Motion() {
 
     ScrollTrigger.sort();
     const refresh = () => ScrollTrigger.refresh();
-    document.fonts?.ready.then(refresh);
+    // Desktop pinning adds space above the browser's initial fragment position.
+    // Re-align that fragment once the fonts and pinned sections have settled.
+    let active = true;
+    document.fonts.ready.then(() => {
+      if (!active) return;
+      refresh();
+      if (initialHash && initialHash === window.location.hash) {
+        document.getElementById(initialHash.slice(1))?.scrollIntoView({ behavior: "instant" });
+      }
+    });
     window.addEventListener("load", refresh);
 
     return () => {
+      active = false;
       document.removeEventListener("click", onClick);
       document.removeEventListener("pointermove", onGlow);
       window.removeEventListener("load", refresh);

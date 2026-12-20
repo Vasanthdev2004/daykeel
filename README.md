@@ -11,7 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Vasanthdev2004/daykeel/raw/refs/heads/main/docs/daykeel-try.zip"><strong>Download the offline demo</strong></a> ·
+  <a href="https://daykeel.vercel.app/"><strong>Daykeel</strong></a> ·
+  <a href="https://daykeel.vercel.app/try/"><strong>Try the demo</strong></a> ·
+  <a href="https://daykeel.vercel.app/#downloads">Download the apps</a> ·
   <a href="#run-locally">Run the app</a> ·
   <a href="#built-with-openui">How OpenUI works</a> ·
   <a href="GUIDE.md">Full guide</a>
@@ -27,7 +29,7 @@ Daykeel answers the next question with a control you can use. Ask for a split pa
 
 ## Try the late invoice
 
-[Download the sample ZIP](https://github.com/Vasanthdev2004/daykeel/raw/refs/heads/main/docs/daykeel-try.zip), extract it and open **`daykeel-try.html`** in a browser. It works offline with fictional data. You don’t need an account, an API key or a bank connection.
+[Open the interactive demo](https://daykeel.vercel.app/try/) or [download the sample ZIP](https://daykeel.vercel.app/downloads/v0.1.0/Daykeel-Try.zip), extract it and open **`daykeel-try.html`** in a browser. It works offline with fictional data. You don’t need an account, an API key or a bank connection.
 
 | Try this | Watch what changes |
 | --- | --- |

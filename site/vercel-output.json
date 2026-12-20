@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "routes": [
+    { "src": "^/$", "dest": "/index.html" },
+    { "src": "^/try$", "status": 308, "headers": { "Location": "/try/" } },
+    { "src": "^/try/$", "dest": "/try/index.html" },
+    {
+      "src": "^/downloads/.+\\.(exe|dmg|apk|zip)$",
+      "headers": { "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    { "src": "/.*", "status": 404, "dest": "/404.html" }
+  ]
+}

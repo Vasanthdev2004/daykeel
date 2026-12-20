@@ -1,7 +1,6 @@
 "use client";
 
-// Small interactive parts: a figure that counts up when it scrolls into view (NumberFlow), the
-// questions accordion and the copy button on the terminal.
+// Interactive figures (NumberFlow) and the questions accordion.
 import { useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 
@@ -66,26 +65,5 @@ export function Faq({ items }: { items: [string, string][] }) {
         );
       })}
     </div>
-  );
-}
-
-export function CopyCmd({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="v-copy"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          window.setTimeout(() => setDone(false), 1600);
-        } catch {
-          /* clipboard blocked: the commands stay selectable */
-        }
-      }}
-    >
-      {done ? "Copied" : "Copy commands"}
-    </button>
   );
 }
