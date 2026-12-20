@@ -66,7 +66,7 @@ import {
 } from "@/shell/components/CommandPalette";
 import { AppSidebarLayout } from "@/shell/components/AppSidebarLayout";
 import { cn } from "@/shell/lib/utils";
-import { ThreadSidebar } from "@/shell/components/Sidebar";
+import { ThreadSidebar, WorkspaceMenu } from "@/shell/components/Sidebar";
 import { SidebarInset } from "@/shell/components/ui/sidebar";
 import { MenuItem, MenuSeparator } from "@/shell/components/ui/menu";
 import { ComposerBanner } from "@/shell/components/chat/ComposerBanner";
@@ -145,6 +145,7 @@ import { Today } from "./today";
 import { todayTools, TodayToolView, type TodayTool } from "./today-tools";
 import { CashCalendar } from "./cash-calendar";
 import { MobileTabs } from "./mobile-tabs";
+import { androidViewBack, visitScreen } from "@/lib/mobile-back";
 import { useFinanceChat } from "./use-finance-chat";
 import { clearChats } from "@/lib/agent";
 import { AgentReviews } from "./agent-reviews";
@@ -219,6 +220,7 @@ function WorkspaceView({
   const [history, setHistory] = useState<Store[]>([]);
   // Keep a readable decision column alongside the sidebar on tablets.
   const sheet = useMediaQuery({ max: 1152 });
+  const compact = useMediaQuery("max-md");
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { width, setWidth, handlers } = useResizableWidth({
     storageKey: "what-if.inspector.width",
@@ -279,7 +281,7 @@ function WorkspaceView({
     dashboardOnly: boolean;
     analysis?: boolean;
   } | null>(null);
-  const [palette, setPalette] = useState<"all" | "decisions" | null>(null);
+  const [palette, setPalette] = useState(false);
   const {
     preferences,
     change: changePreferences,
@@ -412,9 +414,10 @@ function WorkspaceView({
     setExpanded(false);
     if (sheet) setInspector(false);
     top();
-    requestAnimationFrame(() =>
-      inputRef.current?.focus({ preventScroll: true }),
-    );
+    if (!compact)
+      requestAnimationFrame(() =>
+        inputRef.current?.focus({ preventScroll: true }),
+      );
   }
   function closeChat() {
     cancel();
@@ -441,6 +444,35 @@ function WorkspaceView({
     setHome(null);
     top();
   }
+  // Only Android dispatches this event, after overlays and generation have
+  // had first refusal. Track committed screens, never streaming previews.
+  const screen = chat.active ? "ask" : (home ?? "plan");
+  const screenScope = l.space + ":" + accountId(w);
+  const trail = useRef<(typeof screen)[]>([]);
+  useEffect(() => {
+    trail.current = [];
+  }, [screenScope]);
+  useEffect(() => {
+    if (!ready) return;
+    // Commands can open a tool directly, bypassing its Today page.
+    if (todayTools.some((tool) => tool.id === screen))
+      visitScreen(trail.current, "today");
+    visitScreen(trail.current, screen);
+  }, [ready, screenScope, screen]);
+  const goBack = useEffectEvent((event: Event) => {
+    if (event.defaultPrevented || !event.cancelable) return;
+    const previous = trail.current.at(-2);
+    if (!previous) return;
+    event.preventDefault();
+    if (previous === "ask") openChat();
+    else if (previous === "plan") openPlanView();
+    else if (previous === "calendar") openCalendar();
+    else openTodayView(previous);
+  });
+  useEffect(() => {
+    window.addEventListener(androidViewBack, goBack);
+    return () => window.removeEventListener(androidViewBack, goBack);
+  }, []);
   // From Today the composer asks Ask Daykeel, as a starter question does.
   function askFromToday(q: string) {
     openChat();
@@ -610,7 +642,7 @@ function WorkspaceView({
         return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPalette("all");
+        setPalette(true);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === ",") {
@@ -1359,7 +1391,7 @@ function WorkspaceView({
               onAccounts={() => openAccounts()}
               onChange={switchSpace}
               onNew={() => setModal("new")}
-              onSearch={() => setPalette("decisions")}
+              decisionCommands={decisionCommands}
               onReset={() => setModal("reset")}
               onSettings={() => openSettings("General")}
               onSelect={select}
@@ -1374,7 +1406,7 @@ function WorkspaceView({
               space={l.space}
               section={
                 chat.active
-                  ? "Ask"
+                  ? "Ask Daykeel"
                   : calendar
                     ? "Calendar"
                     : today
@@ -1382,6 +1414,15 @@ function WorkspaceView({
                       : "Plan"
               }
               title={t.name}
+              workspaceMenu={
+                compact && (home || chat.active) ? (
+                  <WorkspaceMenu
+                    space={l.space}
+                    onChange={switchSpace}
+                    placement="header"
+                  />
+                ) : null
+              }
               rename={(name) => update({ name })}
               onEmpty={() => notify("Enter a name for the decision.")}
               onNew={() => setModal("new")}
@@ -1411,9 +1452,19 @@ function WorkspaceView({
                     <PanelsTopLeft />
                     Decision templates
                   </MenuItem>
-                  <MenuItem onClick={() => setPalette("all")}>
+                  <MenuItem onClick={() => setPalette(true)}>
                     <Search /> All commands
                   </MenuItem>
+                  {compact && !!history.length && (
+                    <MenuItem onClick={() => openSettings("General")}>
+                      <SettingsIcon /> Settings
+                    </MenuItem>
+                  )}
+                  {compact && sharing && (
+                    <MenuItem onClick={() => openSettings("Devices")}>
+                      <Smartphone /> Manage phone connection
+                    </MenuItem>
+                  )}
                   {t.id.startsWith("copy-") && (
                     <>
                       <MenuSeparator />
@@ -1477,13 +1528,13 @@ function WorkspaceView({
                 size="xs"
                 aria-label="Compare"
                 hint="Compare with original"
-                className={home || chat.active ? "max-md:hidden" : undefined}
+                className="max-md:hidden"
                 onClick={() => tab(true)}
               >
                 <GitCompareArrows />
                 <span className="hidden sm:inline">Compare</span>
               </ActionButton>
-              {sharing && (
+              {sharing && !compact && (
                 <ActionButton
                   size="xs"
                   variant="ghost"
@@ -1494,12 +1545,18 @@ function WorkspaceView({
                   <Smartphone className="text-mint" />
                 </ActionButton>
               )}
-              <RightPanelToggle open={opened} onChange={setInspector} />
+              {(!compact || (!home && !chat.active)) && (
+                <RightPanelToggle open={opened} onChange={setInspector} />
+              )}
               <ActionButton
                 aria-label="Open settings"
                 hint="Settings"
                 onClick={() => openSettings("General")}
-                className="md:hidden"
+                className={
+                  history.length && !home && !chat.active
+                    ? "hidden"
+                    : "size-11 md:hidden"
+                }
               >
                 <SettingsIcon />
               </ActionButton>
@@ -1627,7 +1684,7 @@ function WorkspaceView({
                 onDevices={devices ? () => openSettings("Devices") : undefined}
                 deviceLabel={deviceLabel}
                 saving={saving}
-                onCommands={() => setPalette("all")}
+                onCommands={() => setPalette(true)}
                 message={
                   generationError?.message ||
                   message ||
@@ -1763,7 +1820,7 @@ function WorkspaceView({
           <Settings
             key={settings}
             state={providerState}
-            initialCategory={settings}
+            initialCategory={settings === "General" ? undefined : settings}
             onProviders={changeProvider}
             onClose={() => openSettings(false)}
           />
@@ -1825,9 +1882,8 @@ function WorkspaceView({
         )}
         {palette && (
           <CommandPalette
-            commands={palette === "decisions" ? decisionCommands : commands}
-            decisionSpace={palette === "decisions" ? l.space : undefined}
-            onClose={() => setPalette(null)}
+            commands={commands}
+            onClose={() => setPalette(false)}
           />
         )}
         {accountView && (

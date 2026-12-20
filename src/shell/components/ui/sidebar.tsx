@@ -21,7 +21,7 @@ import {
   type ResponsiveSidebarState,
 } from "./sidebarState";
 const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "calc(100vw - var(--spacing) * 3)";
+const SIDEBAR_WIDTH_MOBILE = "min(100vw, 28rem)";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_RESIZE_DEFAULT_MIN_WIDTH = 16 * 16;
 const SIDEBAR_COLLAPSE_DRAG_RATIO = 0.75;

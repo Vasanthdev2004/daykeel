@@ -15,9 +15,7 @@ function decisionSearch(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByLabel("Decision breadcrumb")).toContainText(
-    "Camera purchase",
-  );
+  await expect(page.locator("[data-work-header]")).toBeVisible();
 });
 
 test("arrow keys move the highlight and Enter opens the highlighted decision", async ({
@@ -126,6 +124,9 @@ test.describe("phone decision search", () => {
     expect(scan.violations.map((violation) => violation.id)).toEqual([]);
     await dialog.getByRole("button", { name: "Cancel search" }).tap();
     await expect(dialog).toBeHidden();
+    const list = page.getByRole("dialog", { name: "Decisions", exact: true });
+    await expect(list.getByRole("button", search)).toBeVisible();
+    await list.getByRole("button", { name: "Close navigation" }).tap();
     await expect(decisions).toBeVisible();
   });
 

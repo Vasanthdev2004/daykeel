@@ -197,7 +197,9 @@ export function CashCalendar({
     >
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Calendar</span>{" "}
+          <span className="font-medium text-foreground max-md:sr-only">
+            Calendar
+          </span>{" "}
           {personal ? accountName : l.space} · {t.name}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

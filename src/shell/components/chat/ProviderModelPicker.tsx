@@ -7,7 +7,9 @@
    ModelPickerContent.tsx; the screen reader provider name follows
    ModelListRow.tsx; the background scroll hold follows lockBackgroundScroll
    in ProviderModelPicker.tsx; the sections follow groupModelsBySubProvider
-   in packages/client-runtime/src/providerSubProviders.ts. MIT, see
+   in packages/client-runtime/src/providerSubProviders.ts. The mobile
+   sheet and inline search follow apps/mobile/src/features/threads/
+   ThreadSettingsSheet.tsx @ 0cf50e1. MIT, see
    LICENSE.shell. */
 "use client";
 
@@ -19,6 +21,7 @@ import {
   ChevronRight,
   Search,
   Settings2,
+  XIcon,
 } from "lucide-react";
 import {
   memo,
@@ -67,6 +70,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ScrollArea } from "../ui/scroll-area";
+import { SnapDrawer } from "../ui/snap-drawer";
 import { Spinner } from "../ui/spinner";
 import {
   Tooltip,
@@ -731,6 +735,7 @@ export function ProviderModelPicker({
   // The current model is brought into view once per pane.
   const revealed = useRef(false);
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
+  const phone = useMediaQuery("max-md");
   const { active } = state;
 
   useEffect(() => {
@@ -882,6 +887,16 @@ export function ProviderModelPicker({
   // would keep the highlight from before. Each open starts a fresh list.
   const rootKey = `${listKey}#${opened}`;
 
+  function paneViewport() {
+    return listRef.current?.closest<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+  }
+
+  function focusSearch() {
+    searchInputRef.current?.focus({ preventScroll: true });
+  }
+
   // The fresh list takes focus back from the field or tab that had it.
   useLayoutEffect(() => {
     const doc = contentRef.current?.ownerDocument;
@@ -901,7 +916,7 @@ export function ProviderModelPicker({
     const viewport = paneViewport();
     if (viewport) viewport.scrollTop = 0;
     revealed.current = false;
-  }, [pane]);
+  }, [pane, phone]);
 
   // A pressed toggle stays where it was, as in T3's
   // toggleSubProviderSection: opening adds rows below it, and closing a
@@ -960,17 +975,7 @@ export function ProviderModelPicker({
     grow();
     scroller.addEventListener("scroll", grow, { passive: true });
     return () => scroller.removeEventListener("scroll", grow);
-  }, [open, partial, cut, pageKey, rootKey]);
-
-  function paneViewport() {
-    return listRef.current?.closest<HTMLElement>(
-      '[data-slot="scroll-area-viewport"]',
-    );
-  }
-
-  function focusSearch() {
-    searchInputRef.current?.focus({ preventScroll: true });
-  }
+  }, [open, partial, cut, pageKey, rootKey, phone]);
 
   async function select(key: string) {
     const row = rows.find((r) => r.key === key);
@@ -1001,72 +1006,85 @@ export function ProviderModelPicker({
     }
   }
 
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next, details) => {
-        if (saving) return;
-        // Escape clears a search before it closes the picker.
-        if (!next && details.reason === "escape-key" && query) {
-          details.cancel();
-          setQuery("");
-          return;
-        }
-        if (next) {
-          setOpened((count) => count + 1);
-          setHeldPane(undefined);
-          setChecks([]);
-          setToggled(noToggles);
-          setTab(active.provider);
-          setQuery("");
-          setError("");
-          setPaged({ key: "", rows: pageRows });
-          revealed.current = false;
-          lastFocus.current = undefined;
-          toggledAt.current = { time: -Infinity, x: 0, y: 0 };
-        }
-        setOpen(next);
-      }}
+  function changeOpen(
+    next: boolean,
+    details?: { reason: string; cancel(): void },
+  ) {
+    if (saving) return details?.cancel();
+    // Escape clears a search before it closes the picker.
+    if (!next && details?.reason === "escape-key" && query) {
+      details.cancel();
+      setQuery("");
+      return;
+    }
+    if (next) {
+      setOpened((count) => count + 1);
+      setHeldPane(undefined);
+      setChecks([]);
+      setToggled(noToggles);
+      setTab(active.provider);
+      setQuery("");
+      setError("");
+      setPaged({ key: "", rows: pageRows });
+      revealed.current = false;
+      lastFocus.current = undefined;
+      toggledAt.current = { time: -Infinity, x: 0, y: 0 };
+    }
+    setOpen(next);
+  }
+  const trigger = (
+    <ComposerControl
+      type="button"
+      aria-label={"Choose provider and model · " + label}
+      size="xs"
+      data-chat-provider-model-picker="true"
+      title={`${providers[active.provider].name} · ${label}${label === active.model ? "" : ` (${active.model})`}`}
+      className={
+        compact
+          ? "size-11 px-0 data-popup-open:bg-accent"
+          : "min-w-0 max-w-48 shrink justify-between whitespace-nowrap data-popup-open:bg-accent @max-[475px]/composer-surface:min-w-8"
+      }
     >
-      <PopoverTrigger
-        render={
-          <ComposerControl
-            type="button"
-            aria-label={"Choose provider and model · " + label}
-            size="xs"
-            data-chat-provider-model-picker="true"
-            title={`${providers[active.provider].name} · ${label}${label === active.model ? "" : ` (${active.model})`}`}
-            className={
-              compact
-                ? "size-11 px-0 data-popup-open:bg-accent"
-                : "min-w-0 max-w-48 shrink justify-between whitespace-nowrap data-popup-open:bg-accent @max-[475px]/composer-surface:min-w-8"
-            }
-          />
+      <span data-chat-provider-model-picker-icon className="contents">
+        <ModelIcon
+          provider={active.provider}
+          vendor={activeVendor}
+          fallback="provider"
+          className={compact ? "mx-0! size-4" : "mx-0!"}
+        />
+      </span>
+      <span
+        data-chat-provider-model-picker-label
+        className={
+          compact ? "hidden" : "truncate @max-[475px]/composer-surface:hidden"
         }
       >
-        <span data-chat-provider-model-picker-icon className="contents">
-          <ModelIcon
-            provider={active.provider}
-            vendor={activeVendor}
-            fallback="provider"
-            className={compact ? "mx-0! size-4" : "mx-0!"}
-          />
-        </span>
-        <span
-          data-chat-provider-model-picker-label
-          className={
-            compact ? "hidden" : "truncate @max-[475px]/composer-surface:hidden"
-          }
-        >
-          {label}
-        </span>
-        <ChevronDown
-          data-composer-control-chevron
-          className={
-            compact ? "hidden" : "@max-[475px]/composer-surface:hidden"
-          }
-        />
-      </PopoverTrigger>
+        {label}
+      </span>
+      <ChevronDown
+        data-composer-control-chevron
+        className={compact ? "hidden" : "@max-[475px]/composer-surface:hidden"}
+      />
+    </ComposerControl>
+  );
+  if (phone) {
+    return (
+      <SnapDrawer
+        single
+        title="Choose model"
+        trigger={trigger}
+        open={open}
+        onOpen={() => changeOpen(true)}
+        onClose={(details) => changeOpen(false, details)}
+        initialFocus={isCoarsePointer ? undefined : searchInputRef}
+      >
+        {pickerContent()}
+      </SnapDrawer>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverTrigger render={trigger} />
       <PopoverPopup
         ref={attachPopup}
         aria-label="Choose model"
@@ -1078,89 +1096,110 @@ export function ProviderModelPicker({
         padding="none"
         touchBackdrop
       >
-        <TooltipProvider>
-          <div
-            ref={contentRef}
-            data-model-picker-content="true"
-            onFocus={(e) => {
-              const provider = e.target.getAttribute(
-                "data-model-picker-provider",
-              );
-              lastFocus.current =
-                e.target === searchInputRef.current
-                  ? "search"
-                  : (provider ?? undefined);
+        {pickerContent()}
+      </PopoverPopup>
+    </Popover>
+  );
+
+  function pickerContent() {
+    return (
+      <TooltipProvider>
+        <div
+          ref={contentRef}
+          data-model-picker-content="true"
+          onFocus={(e) => {
+            const provider = e.target.getAttribute(
+              "data-model-picker-provider",
+            );
+            lastFocus.current =
+              e.target === searchInputRef.current
+                ? "search"
+                : (provider ?? undefined);
+          }}
+          // Only the header dismisses on drag. A pull at the start of
+          // the model list or rail must leave the sheet in place.
+          data-base-ui-swipe-ignore={phone || undefined}
+          className={cn(
+            "relative flex flex-col overflow-hidden",
+            phone
+              ? "size-full"
+              : "max-h-(--available-height) w-[min(26rem,calc(100vw-1.5rem))] bg-muted/40",
+          )}
+        >
+          <Combobox.Root<string>
+            key={rootKey}
+            inline
+            open
+            autoHighlight
+            items={[
+              ...rows.map((row) => row.key),
+              ...tabs.flatMap((t) =>
+                t.sections.flatMap((s) => [
+                  "more:" + s.key,
+                  "section:" + s.key,
+                ]),
+              ),
+            ]}
+            filteredItems={visible}
+            filter={null}
+            // Base UI would otherwise fill the query with the selected key,
+            // skip the grouped list and highlight the wrong row on open.
+            inputValue={query}
+            value={activeKey}
+            onValueChange={(key, details) => {
+              if (!key || details.reason !== "item-press") return;
+              const { event } = details;
+              // The second press of a double tap or click lands where the
+              // first one did. It never undoes a toggle or picks a model.
+              // Event times count from the press itself, so a busy main
+              // thread cannot stretch the gap between the two.
+              const last = toggledAt.current;
+              if (
+                event instanceof MouseEvent &&
+                (event.detail > 1 ||
+                  (event.timeStamp - last.time < 400 &&
+                    Math.hypot(event.clientX - last.x, event.clientY - last.y) <
+                      24))
+              )
+                return;
+              if (key.startsWith("more:") || key.startsWith("section:")) {
+                if (event instanceof MouseEvent)
+                  toggledAt.current = {
+                    time: event.timeStamp,
+                    x: event.clientX,
+                    y: event.clientY,
+                  };
+                const viewport = paneViewport();
+                const toggle = listRef.current?.querySelector<HTMLElement>(
+                  `[data-model-toggle="${CSS.escape(key)}"]`,
+                );
+                if (viewport && toggle)
+                  pressedToggle.current = {
+                    key,
+                    top: offsetIn(viewport, toggle),
+                  };
+                revealed.current = true;
+                setToggled((prev) => {
+                  const next = new Set(prev);
+                  if (!next.delete(key)) next.add(key);
+                  return next;
+                });
+              } else void select(key);
             }}
-            className="relative flex max-h-(--available-height) w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden bg-muted/40"
           >
-            <Combobox.Root<string>
-              key={rootKey}
-              inline
-              open
-              autoHighlight
-              items={[
-                ...rows.map((row) => row.key),
-                ...tabs.flatMap((t) =>
-                  t.sections.flatMap((s) => [
-                    "more:" + s.key,
-                    "section:" + s.key,
-                  ]),
-                ),
-              ]}
-              filteredItems={visible}
-              filter={null}
-              // Base UI would otherwise fill the query with the selected key,
-              // skip the grouped list and highlight the wrong row on open.
-              inputValue={query}
-              value={activeKey}
-              onValueChange={(key, details) => {
-                if (!key || details.reason !== "item-press") return;
-                const { event } = details;
-                // The second press of a double tap or click lands where the
-                // first one did. It never undoes a toggle or picks a model.
-                // Event times count from the press itself, so a busy main
-                // thread cannot stretch the gap between the two.
-                const last = toggledAt.current;
-                if (
-                  event instanceof MouseEvent &&
-                  (event.detail > 1 ||
-                    (event.timeStamp - last.time < 400 &&
-                      Math.hypot(
-                        event.clientX - last.x,
-                        event.clientY - last.y,
-                      ) < 24))
-                )
-                  return;
-                if (key.startsWith("more:") || key.startsWith("section:")) {
-                  if (event instanceof MouseEvent)
-                    toggledAt.current = {
-                      time: event.timeStamp,
-                      x: event.clientX,
-                      y: event.clientY,
-                    };
-                  const viewport = paneViewport();
-                  const toggle = listRef.current?.querySelector<HTMLElement>(
-                    `[data-model-toggle="${CSS.escape(key)}"]`,
-                  );
-                  if (viewport && toggle)
-                    pressedToggle.current = {
-                      key,
-                      top: offsetIn(viewport, toggle),
-                    };
-                  revealed.current = true;
-                  setToggled((prev) => {
-                    const next = new Set(prev);
-                    if (!next.delete(key)) next.add(key);
-                    return next;
-                  });
-                } else void select(key);
-              }}
-            >
-              <label className="block min-w-0 shrink-0 cursor-text px-3 pt-2.5">
-                <div className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
+            <div className="block min-w-0 shrink-0 px-3 pt-2.5 max-md:pt-0 max-md:pb-3">
+              <div
+                className={cn(
+                  "relative transition-colors",
+                  phone
+                    ? "flex items-center rounded-xl bg-muted px-3 focus-within:ring-1 focus-within:ring-ring"
+                    : "-translate-y-px border-b border-border/70 pb-1.5 focus-within:border-ring",
+                )}
+              >
+                <label className="block min-w-0 flex-1 cursor-text max-md:flex max-md:items-center">
                   <Search
                     aria-hidden
-                    className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground/55"
+                    className="pointer-events-none size-4 shrink-0 text-muted-foreground md:absolute md:top-1.5 md:left-0 md:text-muted-foreground/55"
                   />
                   <Combobox.Input
                     ref={searchInputRef}
@@ -1202,7 +1241,11 @@ export function ProviderModelPicker({
                         }
                       }
                     }}
-                    className="flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5 pointer-coarse:[&_input]:h-8.5"
+                    className={
+                      phone
+                        ? "flex min-w-0 flex-1 [&_input]:h-11 [&_input]:ps-2 [&_input]:font-sans [&_input]:text-base"
+                        : "flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5 pointer-coarse:[&_input]:h-8.5"
+                    }
                     render={
                       <Input
                         unstyled
@@ -1211,205 +1254,218 @@ export function ProviderModelPicker({
                       />
                     }
                   />
-                </div>
-              </label>
-              {/* An explicit height: Base UI measures the popup with its
+                </label>
+                {phone && query && (
+                  <Button
+                    aria-label="Clear model search"
+                    size="icon-xl"
+                    variant="ghost-muted"
+                    className="size-11 -me-3 rounded-full border-0"
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setQuery("");
+                      focusSearch();
+                    }}
+                  >
+                    <XIcon className="size-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+            {/* An explicit height: Base UI measures the popup with its
                   max height set to max-content, where a flexible pane
                   would count for nothing. Notes below the list take their
                   room from it. */}
-              <div
-                className="flex min-h-0 flex-[0_1_auto] flex-col"
-                style={
-                  (heldPane ?? paneHeight)
-                    ? { height: heldPane ?? paneHeight }
-                    : undefined
-                }
-              >
-                <div className="flex min-h-0 flex-1">
-                  {showRail && shown && (
-                    <ProviderRail
-                      tabs={tabs}
-                      selected={shown.provider}
-                      railRef={railRef}
-                      tooltips={!isCoarsePointer}
-                      onSelect={(provider) => {
-                        // The open provider's tab returns to the top of its
-                        // list, past a long connection scrolled far down.
-                        const viewport = paneViewport();
-                        if (provider === shown.provider && viewport)
-                          viewport.scrollTop = 0;
-                        setTab(provider);
-                        setError("");
-                      }}
-                      onFocusSearch={focusSearch}
-                    />
+            <div
+              className="flex min-h-0 flex-[0_1_auto] flex-col max-md:flex-1 max-md:border-t max-md:border-border"
+              style={
+                !phone && (heldPane ?? paneHeight)
+                  ? { height: heldPane ?? paneHeight }
+                  : undefined
+              }
+            >
+              <div className="flex min-h-0 flex-1">
+                {showRail && shown && (
+                  <ProviderRail
+                    tabs={tabs}
+                    selected={shown.provider}
+                    railRef={railRef}
+                    tooltips={!isCoarsePointer}
+                    onSelect={(provider) => {
+                      // The open provider's tab returns to the top of its
+                      // list, past a long connection scrolled far down.
+                      const viewport = paneViewport();
+                      if (provider === shown.provider && viewport)
+                        viewport.scrollTop = 0;
+                      setTab(provider);
+                      setError("");
+                    }}
+                    onFocusSearch={focusSearch}
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {!searching && shown && (
+                    <div className="flex min-h-8 shrink-0 items-center gap-1.5 px-3 pt-1 text-xs font-medium text-muted-foreground">
+                      <ProviderModelIcon
+                        provider={shown.provider}
+                        className="size-3.5"
+                      />
+                      <span className="min-w-0 wrap-break-word">
+                        {providers[shown.provider].name}
+                      </span>
+                    </div>
                   )}
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    {!searching && shown && (
-                      <div className="flex min-h-8 shrink-0 items-center gap-1.5 px-3 pt-1 text-xs font-medium text-muted-foreground">
-                        <ProviderModelIcon
-                          provider={shown.provider}
-                          className="size-3.5"
-                        />
-                        <span className="min-w-0 wrap-break-word">
-                          {providers[shown.provider].name}
-                        </span>
-                      </div>
+                  <ScrollArea
+                    observeContent
+                    scrollbarGutter
+                    // A fade would dim the connection heading held at the top.
+                    scrollFade={!sectioned}
+                    focusRing={false}
+                    className={cn(
+                      // Touch scrolls the pane only up and down: a sideways
+                      // swipe never pans it or reaches the browser's back
+                      // gesture. The viewport sets its own touch-action.
+                      "min-h-0 flex-1 touch-pan-y [&>[data-slot=scroll-area-viewport]]:touch-pan-y [&>[data-slot=scroll-area-viewport]]:overflow-x-hidden",
+                      // Keys scroll rows clear of the held heading.
+                      sectioned &&
+                        "[&>[data-slot=scroll-area-viewport]]:scroll-pt-9 pointer-coarse:[&>[data-slot=scroll-area-viewport]]:scroll-pt-12",
                     )}
-                    <ScrollArea
-                      observeContent
-                      scrollbarGutter
-                      // A fade would dim the connection heading held at the top.
-                      scrollFade={!sectioned}
-                      focusRing={false}
-                      className={cn(
-                        // Touch scrolls the pane only up and down: a sideways
-                        // swipe never pans it or reaches the browser's back
-                        // gesture. The viewport sets its own touch-action.
-                        "min-h-0 flex-1 touch-pan-y [&>[data-slot=scroll-area-viewport]]:touch-pan-y [&>[data-slot=scroll-area-viewport]]:overflow-x-hidden",
-                        // Keys scroll rows clear of the held heading.
-                        sectioned &&
-                          "[&>[data-slot=scroll-area-viewport]]:scroll-pt-9 pointer-coarse:[&>[data-slot=scroll-area-viewport]]:scroll-pt-12",
-                      )}
+                  >
+                    <Combobox.List
+                      ref={listRef}
+                      aria-label="Models"
+                      className="not-empty:scroll-py-1 not-empty:p-1"
                     >
-                      <Combobox.List
-                        ref={listRef}
-                        aria-label="Models"
-                        className="not-empty:scroll-py-1 not-empty:p-1"
-                      >
-                        {searching
-                          ? found.slice(0, visible.length).map((row) => {
-                              const twin = foundTwins.has(
-                                row.place +
-                                  "\n" +
-                                  displayName(row.provider, row),
-                              );
-                              return (
-                                <ModelListRow
-                                  key={row.key}
-                                  row={row}
-                                  selected={row.key === activeKey}
-                                  disabled={saving}
-                                  detail={
-                                    twin
-                                      ? `${row.place} · ${shortId(row)}`
-                                      : row.place
-                                  }
-                                  layout={twin ? "stack" : "wrap"}
-                                  // One flat list: OpenRouter's own row and
-                                  // OpenCode's OpenRouter row must not sound
-                                  // the same.
-                                  spoken={row.place}
-                                />
-                              );
-                            })
-                          : pageBlocks.map(({ section, entries, twins }) => (
-                              <Combobox.Group
-                                key={section.key}
-                                aria-label={section.name}
-                                data-model-section={section.key}
-                                className="not-first:mt-1"
-                              >
-                                {entries.map((entry) => {
-                                  if (entry.kind !== "row")
-                                    return (
-                                      <ToggleRow
-                                        key={entry.key}
-                                        entry={entry}
-                                        label={
-                                          entry.kind === "section"
-                                            ? section.label
-                                            : section.name
-                                        }
-                                        disabled={saving}
-                                      />
-                                    );
-                                  const { row } = entry;
-                                  const twin = twins.has(
-                                    displayName(row.provider, row),
-                                  );
-                                  const showId =
-                                    !!row.name &&
-                                    (twin || !sameAsId(row.name, row.id));
+                      {searching
+                        ? found.slice(0, visible.length).map((row) => {
+                            const twin = foundTwins.has(
+                              row.place + "\n" + displayName(row.provider, row),
+                            );
+                            return (
+                              <ModelListRow
+                                key={row.key}
+                                row={row}
+                                selected={row.key === activeKey}
+                                disabled={saving}
+                                detail={
+                                  twin
+                                    ? `${row.place} · ${shortId(row)}`
+                                    : row.place
+                                }
+                                layout={twin ? "stack" : "wrap"}
+                                // One flat list: OpenRouter's own row and
+                                // OpenCode's OpenRouter row must not sound
+                                // the same.
+                                spoken={row.place}
+                              />
+                            );
+                          })
+                        : pageBlocks.map(({ section, entries, twins }) => (
+                            <Combobox.Group
+                              key={section.key}
+                              aria-label={section.name}
+                              data-model-section={section.key}
+                              className="not-first:mt-1"
+                            >
+                              {entries.map((entry) => {
+                                if (entry.kind !== "row")
                                   return (
-                                    <ModelListRow
+                                    <ToggleRow
                                       key={entry.key}
-                                      row={row}
-                                      selected={entry.key === activeKey}
+                                      entry={entry}
+                                      label={
+                                        entry.kind === "section"
+                                          ? section.label
+                                          : section.name
+                                      }
                                       disabled={saving}
-                                      detail={showId ? shortId(row) : undefined}
-                                      layout={twin ? "stack" : "fit"}
-                                      // The pane and group name the rest.
-                                      spoken={row.source}
                                     />
                                   );
-                                })}
-                              </Combobox.Group>
-                            ))}
-                      </Combobox.List>
-                      {!searching && shown?.status === "checking" ? (
-                        <p className="flex flex-col items-center gap-2 px-3 py-6 text-center text-sm text-muted-foreground">
-                          <Spinner size="md" aria-hidden role="presentation" />
-                          Checking {providers[shown.provider].name}…
+                                const { row } = entry;
+                                const twin = twins.has(
+                                  displayName(row.provider, row),
+                                );
+                                const showId =
+                                  !!row.name &&
+                                  (twin || !sameAsId(row.name, row.id));
+                                return (
+                                  <ModelListRow
+                                    key={entry.key}
+                                    row={row}
+                                    selected={entry.key === activeKey}
+                                    disabled={saving}
+                                    detail={showId ? shortId(row) : undefined}
+                                    layout={twin ? "stack" : "fit"}
+                                    // The pane and group name the rest.
+                                    spoken={row.source}
+                                  />
+                                );
+                              })}
+                            </Combobox.Group>
+                          ))}
+                    </Combobox.List>
+                    {!searching && shown?.status === "checking" ? (
+                      <p className="flex flex-col items-center gap-2 px-3 py-6 text-center text-sm text-muted-foreground">
+                        <Spinner size="md" aria-hidden role="presentation" />
+                        Checking {providers[shown.provider].name}…
+                      </p>
+                    ) : (
+                      message && (
+                        <p
+                          role="status"
+                          className="px-3 py-4 text-center text-sm text-muted-foreground"
+                        >
+                          {message}
                         </p>
-                      ) : (
-                        message && (
-                          <p
-                            role="status"
-                            className="px-3 py-4 text-center text-sm text-muted-foreground"
-                          >
-                            {message}
-                          </p>
-                        )
-                      )}
-                    </ScrollArea>
-                  </div>
+                      )
+                    )}
+                  </ScrollArea>
                 </div>
-                {error && (
-                  <p
-                    role="alert"
-                    className="shrink-0 px-3 py-2 text-xs text-destructive"
-                  >
-                    {error}
-                  </p>
-                )}
-                {failed.length > 0 && (
-                  <p
-                    role="status"
-                    className="shrink-0 px-3 py-2 text-xs text-muted-foreground"
-                  >
-                    Couldn’t check {failed.join(", ")}.
-                  </p>
-                )}
               </div>
-            </Combobox.Root>
-            <div className="mt-auto flex shrink-0 items-center gap-2 border-t border-border/70 p-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost-muted"
-                disabled={saving}
-                className="pointer-coarse:min-h-11"
-                onClick={() => {
-                  setOpen(false);
-                  onProviders();
-                }}
-              >
-                <Settings2 /> Manage providers
-              </Button>
-              {(checking || saving) && (
-                <span
-                  role="status"
-                  className="ml-auto flex items-center gap-1.5 pr-2 text-xs text-muted-foreground"
+              {error && (
+                <p
+                  role="alert"
+                  className="shrink-0 px-3 py-2 text-xs text-destructive"
                 >
-                  <Spinner size="xs" aria-hidden />{" "}
-                  {saving ? "Switching…" : "Checking…"}
-                </span>
+                  {error}
+                </p>
+              )}
+              {failed.length > 0 && (
+                <p
+                  role="status"
+                  className="shrink-0 px-3 py-2 text-xs text-muted-foreground"
+                >
+                  Couldn’t check {failed.join(", ")}.
+                </p>
               )}
             </div>
+          </Combobox.Root>
+          <div className="mt-auto flex shrink-0 items-center gap-2 border-t border-border/70 p-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost-muted"
+              disabled={saving}
+              className="pointer-coarse:min-h-11"
+              onClick={() => {
+                setOpen(false);
+                onProviders();
+              }}
+            >
+              <Settings2 /> Manage providers
+            </Button>
+            {(checking || saving) && (
+              <span
+                role="status"
+                className="ml-auto flex items-center gap-1.5 pr-2 text-xs text-muted-foreground"
+              >
+                <Spinner size="xs" aria-hidden />{" "}
+                {saving ? "Switching…" : "Checking…"}
+              </span>
+            )}
           </div>
-        </TooltipProvider>
-      </PopoverPopup>
-    </Popover>
-  );
+        </div>
+      </TooltipProvider>
+    );
+  }
 }

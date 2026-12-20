@@ -125,6 +125,7 @@ test("split inputs and remainder fit a narrow phone and respect the cap", async 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Ask a follow-up").focus();
   await selectDecision(page, "Late payment");
   await page.getByText("Keep March 8 and split the invoice").click();
   const cap = page.getByLabel("Client cap");

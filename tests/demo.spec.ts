@@ -140,7 +140,7 @@ test("phone editing, comparison and scenario copy", async ({ page }) => {
   await page.getByRole("button", { name: /Decision actions for/ }).click();
   await page.getByRole("menuitem", { name: "Duplicate scenario" }).click();
   await click(page, "Create copy");
-  await click(page, "Edit assumptions");
+  await click(page, "Show inspector");
   await chooseOption(page, "Invoice day", "Mar 19");
   await click(page, "Review");
   await expect(page.locator(".compare")).toContainText("−$300");
@@ -233,6 +233,8 @@ test("decision menu at the annotated width and compact controls on a phone", asy
   page,
 }) => {
   await page.setViewportSize({ width: 539, height: 736 });
+  const editor = page.getByLabel("Ask a follow-up");
+  await editor.focus();
   const trigger = page.getByRole("button", { name: "Switch decision" });
   await expect(trigger).toContainText("Camera purchase");
   await trigger.focus();
@@ -247,8 +249,10 @@ test("decision menu at the annotated width and compact controls on a phone", asy
   await chooseMenu(page, "Switch decision", "Late payment");
   await expect(page.locator(".verdict")).toContainText("−$300");
   await page.setViewportSize({ width: 390, height: 844 });
+  await editor.focus();
   await chooseMenu(page, "Switch decision", "Spending limit");
   await expect(page.locator(".tool")).toContainText("¥15,000");
+  await editor.focus();
   await click(page, "Switch decision");
   await page.getByRole("menuitem", { name: "New decision" }).click();
   await expect(
@@ -339,20 +343,28 @@ test("compact settings search and sheet dropdowns stay above their parent", asyn
   await click(page, "Find a setting");
   await page.getByLabel("Search settings").fill("scheme");
   await page.keyboard.press("Enter");
-  await chooseOption(page, "Color scheme", "Light");
+  await page.getByText("Light", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await click(page, "Back to settings");
+  await expect(page.getByLabel("Search settings")).toHaveValue("scheme");
+  await click(page, "Close settings search");
   await click(page, "General");
   await capture(page, "settings-mobile");
   await click(page, "Close settings");
-  await click(page, "Compare");
+  await page.getByRole("button", { name: /Decision actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Compare with original" }).click();
   await chooseOption(page, "Reporting currency", "JPY");
   await expect(page.locator(".compare")).toContainText("¥450,000");
   await click(page, "Close inspector");
   await page.locator("[data-mobile-tab='decisions']").click();
   await click(page, "Settings");
+  await click(page, "Keyboard");
+  await expect(page.getByRole("radio", { name: "Send message" })).toBeChecked();
+  await page.getByText("Insert new line", { exact: true }).click();
   await expect(
-    page.getByRole("switch", { name: "Send with Enter" }),
-  ).toBeVisible();
-  await page.getByRole("switch", { name: "Send with Enter" }).click();
+    page.getByRole("radio", { name: "Insert new line" }),
+  ).toBeChecked();
   await click(page, "Close settings");
   const prompt = page.getByLabel("Ask a follow-up");
   await prompt.fill("Client pays 2 weeks late");

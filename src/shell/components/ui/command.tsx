@@ -155,7 +155,7 @@ function CommandDialogPopup({
     <CommandDialogPortal>
       <CloseOpenPopups triggerRef={triggerRef} />
       <CommandDialogBackdrop onPointerDown={onBackdropPointerDown} />
-      <CommandDialogViewport>
+      <CommandDialogViewport className="max-md:px-0 max-md:py-0! max-md:pl-safe max-md:pr-safe">
         <CommandDialogPrimitive.Popup
           // The first tabbable can be an input addon, such as a submenu's Back button.
           // Skip disabled inputs and Autocomplete's hidden sync input so Base UI focuses the popup.

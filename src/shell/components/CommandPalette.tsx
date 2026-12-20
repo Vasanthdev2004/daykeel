@@ -57,10 +57,12 @@ export function CommandPalette({
   commands,
   decisionSpace,
   onClose,
+  onSelect,
 }: {
   commands: WorkspaceCommand[];
   decisionSpace?: string;
   onClose: () => void;
+  onSelect?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
@@ -77,6 +79,7 @@ export function CommandPalette({
       }}
     >
       <CommandDialogPopup
+        className="max-md:h-full max-md:max-h-none max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:bg-background! max-md:pt-safe max-md:pb-safe"
         aria-label={decisionSpace ? "Search decisions" : "All commands"}
       >
         <Command
@@ -111,18 +114,18 @@ export function CommandPalette({
               />
               <AutocompleteClear
                 aria-label="Clear search"
-                className="end-2 size-10 sm:size-8"
+                className="end-2 size-11 md:size-8"
               />
             </div>
             <Button
               variant="ghost-muted"
               size="sm"
-              className="max-sm:h-11 sm:px-1"
+              className="max-md:h-11 md:px-1"
               aria-label="Cancel search"
               onClick={onClose}
             >
-              <span className="sm:hidden">Cancel</span>
-              <Kbd className="max-sm:hidden">Esc</Kbd>
+              <span className="md:hidden">Cancel</span>
+              <Kbd className="max-md:hidden">Esc</Kbd>
             </Button>
           </div>
           {decisionSpace && results && (
@@ -177,6 +180,7 @@ export function CommandPalette({
                   }
                   onClick={() => {
                     onClose();
+                    onSelect?.();
                     run();
                   }}
                 >
@@ -194,7 +198,7 @@ export function CommandPalette({
                     {question && (
                       <span
                         dir="auto"
-                        className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground wrap-anywhere sm:line-clamp-1 sm:text-[13px]"
+                        className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground wrap-anywhere md:line-clamp-1 md:text-[13px]"
                       >
                         {preview(question, term)}
                       </span>
@@ -202,8 +206,8 @@ export function CommandPalette({
                   </span>
                   {decisionSpace ? (
                     <>
-                      <CornerDownLeft className="size-4 shrink-0 text-icon-muted opacity-0 group-data-highlighted/result:opacity-100 max-sm:hidden" />
-                      <ChevronRight className="size-4 shrink-0 text-icon-muted sm:hidden" />
+                      <CornerDownLeft className="size-4 shrink-0 text-icon-muted opacity-0 group-data-highlighted/result:opacity-100 max-md:hidden" />
+                      <ChevronRight className="size-4 shrink-0 text-icon-muted md:hidden" />
                     </>
                   ) : (
                     group && (
@@ -212,13 +216,17 @@ export function CommandPalette({
                       </span>
                     )
                   )}
-                  {shortcut && <CommandShortcut>{shortcut}</CommandShortcut>}
+                  {shortcut && (
+                    <CommandShortcut className="max-md:hidden">
+                      {shortcut}
+                    </CommandShortcut>
+                  )}
                 </CommandItem>
               );
             }}
           </CommandList>
           {results?.length !== 0 && (
-            <CommandFooter className="text-xs max-sm:hidden">
+            <CommandFooter className="text-xs max-md:hidden">
               <span className="inline-flex items-center gap-2">
                 <CommandShortcut>↑+↓</CommandShortcut> Navigate
               </span>

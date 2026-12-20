@@ -1,7 +1,10 @@
 /* Adapted from apps/web/src/components/settings/{ThemeWireframe,ThemeSettings}.tsx
+   and apps/mobile/src/features/settings/appearance/sections/ThemeAppearanceSection.tsx
    @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { cn } from "../../lib/utils";
+import { Label } from "../ui/label";
+import { Radio, RadioGroup } from "../ui/radio-group";
 
 type Mode = "light" | "dark" | "system";
 const previews = {
@@ -173,13 +176,83 @@ function ThemeWireframe({
   );
 }
 
+function ModePreview({ mode }: { mode: Mode }) {
+  const panes =
+    mode === "system" ? [previews.light, previews.dark] : [previews[mode]];
+  return (
+    <span
+      aria-hidden
+      className="relative h-24 w-14 max-w-full rounded-2xl border border-border bg-sidebar p-[3px]"
+    >
+      <span className="flex h-full overflow-hidden rounded-[11px]">
+        {panes.map((colors) => (
+          <span
+            key={colors.canvas}
+            className="flex min-w-0 flex-1 flex-col"
+            style={{
+              backgroundColor: colors.canvas,
+              color: colors.messageAction,
+            }}
+          >
+            <span
+              className="flex h-[18px] items-center gap-1 px-1"
+              style={{ backgroundColor: colors.surface }}
+            >
+              <span className="size-1.5 rounded-full bg-current" />
+              <span className="h-1 flex-1 rounded-full bg-current opacity-50" />
+            </span>
+            <span className="flex flex-1 flex-col gap-1 px-1 pt-2 pb-4">
+              <span className="h-1.5 w-[72%] rounded-full bg-current opacity-20" />
+              <span className="h-1.5 w-[46%] rounded-full bg-current opacity-20" />
+              <span
+                className="mt-auto h-3 w-[78%] self-end rounded-full"
+                style={{ backgroundColor: colors.messageSurface }}
+              />
+              <span className="h-1 w-[38%] self-end rounded-full bg-current opacity-50" />
+            </span>
+          </span>
+        ))}
+      </span>
+      <span className="absolute bottom-1.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-muted-foreground" />
+    </span>
+  );
+}
+
 export function ThemeModeTiles({
+  compact = false,
   value,
   onChange,
 }: {
+  compact?: boolean;
   value: Mode;
   onChange: (mode: Mode) => void;
 }) {
+  if (compact) {
+    return (
+      <RadioGroup
+        aria-label="Appearance mode"
+        className="grid w-full grid-cols-3 gap-2 pt-3 pb-2"
+        value={value}
+        onValueChange={(mode) => onChange(mode as Mode)}
+      >
+        {(["system", "light", "dark"] as const).map((mode) => (
+          <Label
+            key={mode}
+            className={cn(
+              "relative min-w-0 cursor-pointer flex-col rounded-3xl border p-2 text-sm font-normal has-focus-visible:outline-2 has-focus-visible:outline-ring",
+              mode === value
+                ? "border-primary bg-accent/30 font-semibold ring-1 ring-inset ring-primary"
+                : "border-border bg-card text-muted-foreground",
+            )}
+          >
+            <Radio className="sr-only" value={mode} />
+            <ModePreview mode={mode} />
+            {mode === "system" ? "System" : mode === "light" ? "Light" : "Dark"}
+          </Label>
+        ))}
+      </RadioGroup>
+    );
+  }
   return (
     <div
       aria-label="Appearance mode"

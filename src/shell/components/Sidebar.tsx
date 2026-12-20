@@ -1,9 +1,10 @@
 /* Adapted from T3 Tools Inc. Sidebar.tsx, sidebar/SidebarChrome.tsx and
-   sidebar/SidebarThreadRow.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
+   sidebar/SidebarThreadRow.tsx and apps/mobile/src/features/{threads/ThreadNavigationSidebar,layout/workspace/WorkspaceListHeader}.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 import { useState } from "react";
 import { smallSail } from "../daykeel.mjs";
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
@@ -24,7 +25,6 @@ import {
   Sun,
 } from "lucide-react";
 import {
-  SidebarTrigger,
   SidebarContent,
   SidebarGroup,
   SidebarMenu,
@@ -34,6 +34,8 @@ import {
   useSidebarMobile,
 } from "./ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { CommandPalette, type WorkspaceCommand } from "./CommandPalette";
+import { Button } from "./ui/button";
 import { ChoiceMenu } from "./ui/choices";
 import { ActionButton } from "./ui/action-button";
 import {
@@ -46,9 +48,6 @@ import type { Space } from "@/lib/ledger";
 function SidebarChromeHeader() {
   return (
     <div className="relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3 md:pl-(--workspace-titlebar-content-left)">
-      <div className="relative z-10 ml-(--workspace-controls-left) flex shrink-0 items-center md:hidden">
-        <SidebarTrigger aria-label="Close navigation" />
-      </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 items-center gap-2 text-foreground">
         <svg
           aria-hidden="true"
@@ -64,6 +63,59 @@ function SidebarChromeHeader() {
         </span>
       </div>
     </div>
+  );
+}
+
+export function WorkspaceMenu({
+  space,
+  onChange,
+  placement,
+}: {
+  space: Space;
+  onChange: (space: Space) => void;
+  placement: "header" | "decisions" | "sidebar";
+}) {
+  return (
+    <ChoiceMenu<Space>
+      value={space}
+      items={[
+        { label: "Studio", value: "Studio" },
+        { label: "Household", value: "Household" },
+        { label: "Personal", value: "Personal" },
+      ]}
+      onChange={(next) => {
+        if (next !== space) onChange(next);
+      }}
+      trigger={
+        placement !== "sidebar" ? (
+          <Button
+            variant={placement === "decisions" ? "ghost" : "ghost-muted"}
+            size="sm"
+            aria-label={space + " Workspace"}
+            className={
+              placement === "decisions"
+                ? "h-11 min-w-0 gap-1 px-1 text-lg font-semibold sm:h-11 sm:text-lg"
+                : "h-11 min-w-0 gap-1 px-1 sm:h-11"
+            }
+          >
+            <span className="truncate">{space}</span>
+            <ChevronDown className="size-4" />
+          </Button>
+        ) : (
+          <SidebarMenuButton
+            variant="outline"
+            className="my-1 shrink-0 font-medium text-sidebar-foreground"
+          >
+            {space === "Personal" ? <Wallet /> : <FolderOpen />}
+            {space}
+            <span className="ms-auto text-xs font-normal text-muted-foreground">
+              Workspace
+            </span>
+            <ChevronsUpDown className="size-3.5" />
+          </SidebarMenuButton>
+        )
+      }
+    />
   );
 }
 
@@ -84,7 +136,7 @@ export function ThreadSidebar({
   onDecisionAction,
   onChange,
   onNew,
-  onSearch,
+  decisionCommands,
   onReset,
   onSettings,
 }: {
@@ -104,11 +156,12 @@ export function ThreadSidebar({
   onDecisionAction?: (action: DecisionAction, decision: Decision) => void;
   onChange: (space: Space) => void;
   onNew: () => void;
-  onSearch: () => void;
+  decisionCommands: WorkspaceCommand[];
   onReset: () => void;
   onSettings: () => void;
 }) {
-  const { setOpenMobile } = useSidebarMobile();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const [searching, setSearching] = useState(false);
   const [collapsed, collapse] = useState(false);
   const pinned = w.tools.filter((t) => t.pinned);
   const decisions = w.tools.filter((t) => !t.pinned);
@@ -138,145 +191,177 @@ export function ThreadSidebar({
       />
     );
   }
+  const workspaceMenu = (
+    <WorkspaceMenu
+      placement={isMobile ? "decisions" : "sidebar"}
+      space={w.ledger.space}
+      onChange={(space) => {
+        collapse(false);
+        onChange(space);
+        close();
+      }}
+    />
+  );
+  const utilities = (
+    <>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          onClick={() => {
+            close();
+            if (w.ledger.space === "Personal") onManage("list");
+            else onChange("Personal");
+          }}
+        >
+          <Wallet />
+          {w.ledger.space === "Personal"
+            ? "Transactions"
+            : "Switch to Personal"}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      {w.ledger.space === "Personal" && (
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            onClick={() => {
+              close();
+              onAccounts();
+            }}
+            aria-label="Accounts and transfers"
+          >
+            <Landmark />
+            <span className="truncate">Accounts and transfers</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )}
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          onClick={() => {
+            close();
+            onManage("import");
+          }}
+        >
+          <FileUp /> Import CSV
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </>
+  );
   return (
     <>
-      <SidebarChromeHeader />
+      {isMobile ? (
+        <div className="flex min-h-14 shrink-0 items-center gap-1 px-2">
+          <ActionButton
+            aria-label="Close navigation"
+            className="size-11 rounded-full"
+            onClick={close}
+          >
+            <ArrowLeft className="size-5" />
+          </ActionButton>
+          {workspaceMenu}
+          <ActionButton
+            aria-label="Search decisions"
+            aria-haspopup="dialog"
+            className="ms-auto size-11 rounded-full"
+            onClick={() => setSearching(true)}
+          >
+            <Search className="size-5" />
+          </ActionButton>
+          <ActionButton
+            aria-label="New decision"
+            className="size-11 rounded-full"
+            onClick={() => {
+              close();
+              onNew();
+            }}
+          >
+            <SquarePen className="size-5" />
+          </ActionButton>
+        </div>
+      ) : (
+        <SidebarChromeHeader />
+      )}
+      {searching && (
+        <CommandPalette
+          commands={decisionCommands}
+          decisionSpace={w.ledger.space}
+          onClose={() => setSearching(false)}
+          onSelect={close}
+        />
+      )}
       <SidebarContent
         className="min-h-full"
         fixedHeader={
-          <SidebarGroup className="z-[1]">
-            <SidebarMenu>
-              {onToday && (
-                <SidebarMenuItem className="max-md:hidden">
+          !isMobile && (
+            <SidebarGroup className="z-[1]">
+              <SidebarMenu>
+                {onToday && (
+                  <SidebarMenuItem className="max-md:hidden">
+                    <SidebarMenuButton
+                      isActive={today}
+                      onClick={() => {
+                        close();
+                        onToday();
+                      }}
+                    >
+                      <Sun /> Today
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+                {onCalendar && (
+                  <SidebarMenuItem className="max-md:hidden">
+                    <SidebarMenuButton
+                      isActive={calendar}
+                      onClick={() => {
+                        close();
+                        onCalendar();
+                      }}
+                    >
+                      <CalendarDays /> Calendar
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+                {onChat && (
+                  <SidebarMenuItem className="max-md:hidden">
+                    <SidebarMenuButton
+                      isActive={copilot}
+                      onClick={() => {
+                        close();
+                        onChat();
+                      }}
+                    >
+                      <MessagesSquare /> Ask Daykeel
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+                <SidebarMenuItem className="md:mt-1.5 md:border-t md:border-sidebar-border md:pt-2">
                   <SidebarMenuButton
-                    isActive={today}
                     onClick={() => {
                       close();
-                      onToday();
+                      onNew();
                     }}
                   >
-                    <Sun /> Today
+                    <SquarePen />
+                    New decision
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              )}
-              {onCalendar && (
-                <SidebarMenuItem className="max-md:hidden">
-                  <SidebarMenuButton
-                    isActive={calendar}
-                    onClick={() => {
-                      close();
-                      onCalendar();
-                    }}
-                  >
-                    <CalendarDays /> Calendar
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
-              {onChat && (
-                <SidebarMenuItem className="max-md:hidden">
-                  <SidebarMenuButton
-                    isActive={copilot}
-                    onClick={() => {
-                      close();
-                      onChat();
-                    }}
-                  >
-                    <MessagesSquare /> Ask Daykeel
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
-              <SidebarMenuItem className="md:mt-1.5 md:border-t md:border-sidebar-border md:pt-2">
-                <SidebarMenuButton
-                  onClick={() => {
-                    close();
-                    onNew();
-                  }}
-                >
-                  <SquarePen />
-                  New decision
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    close();
-                    onSearch();
-                  }}
-                >
-                  <Search />
-                  Search decisions
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => {
-                    close();
-                    if (w.ledger.space === "Personal") onManage("list");
-                    else onChange("Personal");
-                  }}
-                >
-                  <Wallet />
-                  {w.ledger.space === "Personal"
-                    ? "Transactions"
-                    : "Switch to Personal"}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {w.ledger.space === "Personal" && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
+                    aria-haspopup="dialog"
                     onClick={() => {
                       close();
-                      onAccounts();
+                      setSearching(true);
                     }}
-                    aria-label="Accounts and transfers"
                   >
-                    <Landmark />
-                    <span className="truncate">Accounts and transfers</span>
+                    <Search />
+                    Search decisions
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              )}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => {
-                    close();
-                    onManage("import");
-                  }}
-                >
-                  <FileUp /> Import CSV
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
+                {utilities}
+              </SidebarMenu>
+            </SidebarGroup>
+          )
         }
       >
         <SidebarGroup className="flex-1">
-          <ChoiceMenu<Space>
-            value={w.ledger.space}
-            items={[
-              { label: "Studio", value: "Studio" },
-              { label: "Household", value: "Household" },
-              { label: "Personal", value: "Personal" },
-            ]}
-            onChange={(space) => {
-              collapse(false);
-              onChange(space);
-              close();
-            }}
-            trigger={
-              <SidebarMenuButton
-                variant="outline"
-                className="my-1 shrink-0 font-medium text-sidebar-foreground"
-              >
-                {w.ledger.space === "Personal" ? <Wallet /> : <FolderOpen />}
-                {w.ledger.space}
-                <span className="ms-auto text-xs font-normal text-muted-foreground">
-                  Workspace
-                </span>
-                <ChevronsUpDown className="size-3.5" />
-              </SidebarMenuButton>
-            }
-          />
+          {!isMobile && workspaceMenu}
           {pinned.length > 0 && (
             <>
               <div className="flex items-center gap-2 px-2.5 pt-3 pb-2 text-xs font-medium text-muted-foreground">
@@ -304,7 +389,7 @@ export function ThreadSidebar({
               <ActionButton
                 size="icon-xs"
                 variant="ghost-muted"
-                className="ms-auto max-md:size-11"
+                className="ms-auto max-md:hidden"
                 aria-label="Add a decision"
                 onClick={() => {
                   close();
@@ -319,6 +404,13 @@ export function ThreadSidebar({
             <SidebarMenu className="gap-0.5">{decisions.map(row)}</SidebarMenu>
           )}
         </SidebarGroup>
+        {isMobile && (
+          <SidebarGroup>
+            <SidebarMenu className="border-t border-sidebar-border pt-2">
+              {utilities}
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter className="gap-1! border-t border-sidebar-border">
         <SidebarMenuButton

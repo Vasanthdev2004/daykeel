@@ -100,6 +100,7 @@ for (const [width, height] of [
       await expect(surface.locator(".timeline dl")).toBeInViewport({
         ratio: 1,
       });
+      if (width < 768) await page.getByLabel("Ask a follow-up").focus();
       await button(/^Switch decision · /).press("Enter");
       await page
         .getByRole("menuitemradio", { name: "Late payment" })

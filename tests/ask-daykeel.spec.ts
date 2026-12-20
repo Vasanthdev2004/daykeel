@@ -481,8 +481,9 @@ test("next steps and linked rows stay accessible on a phone", async ({
   await ask(p, question);
   await expect(p.getByRole("group", { name: "Next steps" })).toBeVisible();
   // The title keeps the assistant's name on a phone.
-  const title = p.locator("[data-finance-chat] span.truncate").first();
-  expect(await title.innerText()).toBe("Ask Daykeel");
+  const title = p.locator("[data-work-header]").getByRole("heading");
+  await expect(title).toHaveText("Ask Daykeel");
+  await expect(p.locator("[data-finance-chat]")).toContainText("Studio sample");
   expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(
     390,
   );

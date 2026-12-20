@@ -165,10 +165,15 @@ export function Today({
       <header className="space-y-5">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
-            <span className="text-2xl font-semibold tracking-tight text-foreground @xl:text-[28px]">
+            <span className="text-2xl font-semibold tracking-tight text-foreground max-md:sr-only @xl:text-[28px]">
               Today
             </span>{" "}
-            <time dateTime={iso}>{heading}</time>
+            <time
+              dateTime={iso}
+              className="max-md:text-base max-md:font-medium max-md:text-foreground"
+            >
+              {heading}
+            </time>
           </h1>
           <Button
             size="sm"

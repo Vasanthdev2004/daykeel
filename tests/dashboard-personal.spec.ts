@@ -232,7 +232,7 @@ test("a missing rate blocks generated metrics, account chart and Apply until the
   await expect(apply).toBeDisabled();
   await expect(form.getByRole("status")).toContainText("Private invoice");
   expect(rates).toEqual([]);
-  await button(page, "Edit assumptions").click();
+  await button(page, "Show inspector").click();
   await button(page, "Fetch rates").click();
   await expect(series.locator('[data-chart="comparison"]')).toBeAttached();
   await button(page, "Close inspector").click();

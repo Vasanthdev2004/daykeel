@@ -45,6 +45,7 @@ for (const theme of ["dark", "light"]) {
       const button = (name: string) =>
         page.getByRole("button", { name, exact: true });
       async function open(name: string) {
+        if (width === 390) await page.getByLabel("Ask a follow-up").focus();
         await page
           .getByRole("button", { name: /^Switch decision · / })
           .press("Enter");
@@ -111,7 +112,7 @@ for (const theme of ["dark", "light"]) {
       ).toBeVisible();
       await audit(page, info, "subscriptions");
       if (width === 390) {
-        await button("Edit assumptions").click();
+        await button("Show inspector").click();
         await expect(
           page.getByText("Exchange rates", { exact: true }),
         ).toBeVisible();

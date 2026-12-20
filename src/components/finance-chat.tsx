@@ -445,11 +445,8 @@ export function FinanceChat({
         <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
           <MessagesSquare className="size-4 shrink-0 max-[355px]:hidden" />
           <span className="truncate">
-            <span className="max-sm:hidden">
-              {l.space === "Personal" ? accountName : l.space + " sample"}{" "}
-              ·{" "}
-            </span>
-            Ask Daykeel
+            {l.space === "Personal" ? accountName : l.space + " sample"}
+            <span className="max-md:hidden"> · Ask Daykeel</span>
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1 max-sm:[&_button]:min-h-10 max-sm:[&_button]:min-w-10">

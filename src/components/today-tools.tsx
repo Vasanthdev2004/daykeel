@@ -88,22 +88,23 @@ function ToolHeading({
 }) {
   const { t, l, accountName } = useWork();
   return (
-    <header className="space-y-2">
+    <header className="max-md:-mt-2 max-md:flex max-md:items-center max-md:gap-2 md:space-y-2">
       <div className="flex items-center justify-between gap-3">
         <Button
           size="sm"
           variant="ghost-muted"
-          className="-ms-2 text-sm max-md:min-h-11"
+          className="-ms-2 text-sm max-md:size-11 max-md:rounded-full max-md:px-0"
+          aria-label={backLabel}
           onClick={back}
         >
-          <ArrowLeft />
-          {backLabel}
+          <ArrowLeft className="max-md:size-5" />
+          <span className="max-md:hidden">{backLabel}</span>
         </Button>
         <span className="truncate text-xs text-muted-foreground max-md:hidden">
           {l.space === "Personal" ? accountName : l.space} · {t.name}
         </span>
       </div>
-      <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h2 className="text-xl font-semibold tracking-tight md:text-3xl">
         {title}
       </h2>
     </header>

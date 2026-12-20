@@ -115,6 +115,7 @@ test("Generated chart overlays and the daily table remain local at 390px", async
   page.on("request", (r) => {
     if (r.url().includes("/api/generate")) calls.push(r.url());
   });
+  await page.getByLabel("Ask a follow-up").focus();
   await page.getByRole("button", { name: /^Switch decision · .+/ }).click();
   await page.getByRole("menuitemradio", { name: "Late payment" }).click();
   const chart = page.locator(".timeline");

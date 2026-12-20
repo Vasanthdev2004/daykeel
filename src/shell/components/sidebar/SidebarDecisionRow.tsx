@@ -18,7 +18,11 @@ import {
   MenuShortcut,
   MenuTrigger,
 } from "../ui/menu";
-import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import {
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebarMobile,
+} from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 export type DecisionAction = "rename" | "duplicate" | "discard";
@@ -39,6 +43,7 @@ export function SidebarDecisionRow({
   onAction?: (action: DecisionAction) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { isMobile } = useSidebarMobile();
   const result = forecast(ledger, decision.plan);
   const alert = result.blocked ?? result.breach;
   const changed = decision.seen !== ledger.revision;
@@ -86,7 +91,7 @@ export function SidebarDecisionRow({
             : "hover:bg-sidebar-row-hover",
       )}
     >
-      <Tooltip disabled={menuOpen}>
+      <Tooltip disabled={menuOpen || isMobile}>
         <TooltipTrigger
           render={
             <SidebarMenuButton
@@ -97,9 +102,11 @@ export function SidebarDecisionRow({
                 "h-9 gap-2.5 rounded-md hover:bg-transparent pointer-coarse:h-11",
                 // Some Android WebViews report a fine pointer. The phone sheet
                 // always reserves space for the visible actions button.
-                label
-                  ? "pr-24 max-md:pr-14 max-md:pb-5 pointer-coarse:pr-14 pointer-coarse:pb-5"
-                  : "pr-16 max-md:pr-14 pointer-coarse:pr-14",
+                isMobile
+                  ? "max-md:h-16 max-md:rounded-xl max-md:pr-14 max-md:pb-6 max-md:text-base pointer-coarse:h-16"
+                  : label
+                    ? "pr-24 max-md:pr-14 max-md:pb-5 pointer-coarse:pr-14 pointer-coarse:pb-5"
+                    : "pr-16 max-md:pr-14 pointer-coarse:pr-14",
                 active
                   ? "text-sidebar-foreground"
                   : "font-normal text-sidebar-foreground/75",
@@ -146,12 +153,12 @@ export function SidebarDecisionRow({
             {decision.name}
           </span>
           <span className="sr-only">{spoken}</span>
-          {label && (
+          {(isMobile || label) && (
             <span
               aria-hidden
-              className="absolute inset-x-[1.625rem] bottom-0.5 hidden truncate pr-6 text-xs text-muted-foreground max-md:block pointer-coarse:block"
+              className="absolute inset-x-[1.625rem] bottom-0.5 hidden truncate pr-6 text-xs text-muted-foreground max-md:bottom-2 max-md:block max-md:text-[13px] pointer-coarse:block"
             >
-              {label}
+              {label || decision.question}
             </span>
           )}
         </TooltipTrigger>
@@ -224,7 +231,9 @@ export function SidebarDecisionRow({
                 <>
                   <MenuItem onClick={() => onAction("rename")}>
                     <Pencil /> Rename{" "}
-                    <MenuShortcut aria-hidden>F2</MenuShortcut>
+                    <MenuShortcut aria-hidden className="max-md:hidden">
+                      F2
+                    </MenuShortcut>
                   </MenuItem>
                   <MenuItem onClick={() => onAction("duplicate")}>
                     <Copy /> Duplicate scenario

@@ -40,7 +40,7 @@ import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
 import { MorphingActions } from "./MorphingActions";
 import { PromptInputTextarea, PromptSuggestions } from "./PromptInput";
 import { Kbd } from "../ui/kbd";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { providers, type ProviderState } from "@/lib/providers";
 import { useActiveModelLabel } from "@/shell/hooks/useCliCatalogs";
 import { voiceProvider } from "@/lib/voice";
@@ -127,7 +127,8 @@ export function ChatComposer({
   // The post-interrupt guard prevents a second click from immediately resubmitting.
   const { book, chooseAccount, openAccounts, preferences } = useWork();
   const lastStop = useRef(0);
-  const narrow = useMediaQuery("max-sm");
+  const narrow = useMediaQuery("max-md");
+  const [editing, setEditing] = useState(false);
   const personal = w.ledger.space === "Personal";
   const modelLabel = useActiveModelLabel(providerState);
   // Spaces alone keep it compact, so the one a held Space types before
@@ -160,6 +161,26 @@ export function ChatComposer({
   const listening =
     voice.state.phase !== "idle" && voice.state.phase !== "error";
   const voiceError = voice.state.phase === "error" ? voice.state.error : null;
+  // Like T3's mobile ThreadComposer, the editor can stay one line while focus
+  // reveals the surrounding controls. Keep disclosures visible during dictation
+  // and whenever automatic sharing of financial totals is enabled.
+  const collapsed = compact && !editing;
+  const showContext =
+    !collapsed || listening || saving || (chat && sharingTotals);
+  function settleFocus({
+    currentTarget,
+  }: React.SyntheticEvent<HTMLDivElement>) {
+    if (!editing) return;
+    // A picker moves focus into a portal, and sending or dismissing a notice
+    // removes its button without a blur event. Check after the interaction.
+    requestAnimationFrame(() => {
+      if (
+        !currentTarget.matches(":focus-within") &&
+        !currentTarget.querySelector('[aria-expanded="true"]')
+      )
+        setEditing(false);
+    });
+  }
   // A misheard amount must be read before it goes anywhere, so a transcript
   // only fills the editor unless sending after speaking is turned on.
   function insert(text: string) {
@@ -246,8 +267,15 @@ export function ChatComposer({
     </ChoiceMenu>
   );
   return (
-    <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1 max-sm:pb-1">
-      <ComposerSurface.Shell contextRow>
+    <div className="relative shrink-0 px-(--workspace-gutter) pb-3 pt-1 max-md:pb-1">
+      <ComposerSurface.Shell
+        contextRow
+        onFocus={({ target }) => {
+          if (target.matches("textarea")) setEditing(true);
+        }}
+        onBlur={settleFocus}
+        onClickCapture={settleFocus}
+      >
         {voiceShown && (
           <ComposerSpeechNotice
             state={voice.state}
@@ -274,7 +302,7 @@ export function ChatComposer({
             onCancel={voice.cancel}
           />
         )}
-        {!message && !waiting && (
+        {!collapsed && !message && !waiting && (
           <PromptSuggestions
             suggestions={suggestions}
             value={value}
@@ -515,7 +543,13 @@ export function ChatComposer({
             </div>
           </form>
         </ComposerSurface.Host>
-        <ComposerSurface.ContextStrip className="justify-between gap-1 pt-1 text-xs max-sm:px-0">
+        <ComposerSurface.ContextStrip
+          className={
+            showContext
+              ? "justify-between gap-1 pt-1 text-xs max-sm:px-0"
+              : "hidden"
+          }
+        >
           <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
             {narrow && assumptions}
             {narrow && counter}

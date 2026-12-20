@@ -122,6 +122,10 @@ test.describe("compact decision controls", () => {
       ),
     ).toBe(true);
     await expect(button(page, "Compare")).toBeHidden();
+    await expect(
+      button(page, "Decision actions for Camera purchase"),
+    ).toBeHidden();
+    await page.locator("[data-mobile-tab='plan']").tap();
     await button(page, "Decision actions for Camera purchase").tap();
     await expect(
       page.getByRole("menuitem", { name: "Compare with original" }),
@@ -137,6 +141,11 @@ test.describe("compact decision controls", () => {
     await expect(page.getByLabel("Decision breadcrumb")).toContainText(
       "Second camera",
     );
-    await expect(button(page, "Compare")).toBeVisible();
+    await expect(
+      page.locator("[data-work-actions] button:visible"),
+    ).toHaveCount(2);
+    await button(page, "Decision actions for Second camera").tap();
+    await page.getByRole("menuitem", { name: "Compare with original" }).tap();
+    await expect(page.locator(".compare")).toBeVisible();
   });
 });

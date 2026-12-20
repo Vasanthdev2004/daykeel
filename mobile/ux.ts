@@ -1,5 +1,6 @@
 import { App } from "@capacitor/app";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { androidViewBack } from "../src/lib/mobile-back";
 
 // Install once per native WebView, before React mounts the workspace.
 export function installMobileUX() {
@@ -83,7 +84,9 @@ export function installMobileUX() {
           cancelable: true,
         }),
       );
-    } else {
+    } else if (
+      window.dispatchEvent(new Event(androidViewBack, { cancelable: true }))
+    ) {
       void App.minimizeApp();
     }
   });

@@ -76,6 +76,7 @@ test("model picker searches connected models without sending or changing the dra
   await input.fill("Leave this prompt alone");
   expect(calls).toEqual([]);
   await picker(page).click();
+  await expect(popup(page)).toHaveAttribute("data-slot", "popover-popup");
   await expect(search(page)).toBeFocused();
   await expect(search(page)).toHaveValue("");
   await expect(
@@ -145,6 +146,59 @@ test("model picker searches connected models without sending or changing the dra
 
 test.describe("touch input", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("the phone sheet clears search, restores focus and keeps the draft after a model switch", async ({
+    page,
+  }, info) => {
+    const calls = await mockProviders(page);
+    const editor = page.getByLabel("Ask a follow-up");
+    await editor.fill("Leave this draft here");
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty(
+        "--safe-area-inset-bottom",
+        "32px",
+      );
+    });
+    await picker(page).tap();
+    const sheet = popup(page);
+    await expect(sheet).toHaveAttribute("data-slot", "snap-drawer");
+    await expect(
+      sheet.getByRole("heading", { name: "Choose model" }),
+    ).toBeVisible();
+    await expect(sheet).toBeInViewport({ ratio: 1 });
+    const bounds = (await sheet.boundingBox())!;
+    expect(bounds.width).toBe(390);
+    expect(bounds.y + bounds.height).toBeCloseTo(844, 0);
+    const manage = (await sheet
+      .getByRole("button", { name: "Manage providers" })
+      .boundingBox())!;
+    expect(manage.y + manage.height).toBeLessThanOrEqual(844 - 32);
+    await expect(search(page)).not.toBeFocused();
+    await expect(tab(page, "Claude Code")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("models-sheet.png") });
+    await search(page).fill("Claude");
+    await sheet.getByRole("button", { name: "Clear model search" }).tap();
+    await expect(search(page)).toHaveValue("");
+    await expect(search(page)).toBeFocused();
+    await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(picker(page)).toBeFocused();
+    await page.setViewportSize({ width: 320, height: 590 });
+    await picker(page).tap();
+    await search(page).fill("Claude");
+    await expect(sheet).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("search-sheet.png") });
+    await sheet.getByRole("option", { name: /Opus 5\.5/ }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(picker(page)).toBeFocused();
+    await expect(picker(page)).toContainText("Opus 5.5");
+    await expect(editor).toHaveValue("Leave this draft here");
+    expect(calls.at(-1)).toEqual({
+      action: "select",
+      provider: "claude",
+      model: "opus",
+    });
+  });
+
   test("model picker stays usable after failed checks and selections on a phone", async ({
     page,
   }) => {
@@ -160,7 +214,14 @@ test.describe("touch input", () => {
     await expect(popup(page).getByRole("alert")).toHaveText(
       "Connection expired.",
     );
-    await expect(picker(page)).toContainText("GPT-6.3-Astra");
+    // Behind a modal sheet the composer is inert. Both the checked row
+    // and the underlying trigger must still name the original model.
+    await expect(
+      popup(page).getByRole("option", { selected: true }),
+    ).toContainText("GPT-6.3-Astra");
+    await expect(
+      page.locator("[data-chat-provider-model-picker]"),
+    ).toContainText("GPT-6.3-Astra");
     expect(calls.at(-1)).toEqual({
       action: "select",
       provider: "codex",
@@ -880,6 +941,21 @@ test("model picker keeps a fixed provider order, folds older models and returns 
 
 test.describe("narrow names", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  test("a keyboard opens the sheet with search focused and Escape clears it before closing", async ({
+    page,
+  }) => {
+    await mockProviders(page);
+    await picker(page).press("Enter");
+    await expect(search(page)).toBeFocused();
+    await search(page).fill("sonnet");
+    await search(page).press("Escape");
+    await expect(search(page)).toHaveValue("");
+    await expect(popup(page)).toBeVisible();
+    await search(page).press("Escape");
+    await expect(popup(page)).toBeHidden();
+    await expect(picker(page)).toBeFocused();
+  });
+
   test("a long name wins over its ID on a phone", async ({ page }) => {
     await page.route("**/api/providers", (route) =>
       route.fulfill({

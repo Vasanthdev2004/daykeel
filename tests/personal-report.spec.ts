@@ -76,7 +76,7 @@ test("mobile reporting preferences follow the account currency and never reuse a
   await commands.fill("Open Personal ledger");
   await commands.press("Enter");
   await expect(page.getByText("Start your personal ledger")).toBeVisible();
-  await button(page, "Edit assumptions").click();
+  await button(page, "Show inspector").click();
   await select(page, "Account currency · USD", "JPY");
   await button(page, "Review").click();
   await expect(button(page, "Reporting currency")).toHaveText("JPY");

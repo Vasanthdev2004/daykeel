@@ -42,6 +42,8 @@ const ledger = (page: Page) =>
     () => JSON.parse(localStorage.getItem("what-if.demo.v1")!).Personal.ledger,
   );
 async function switchTool(page: Page, name: string) {
+  if (page.viewportSize()!.width < 768)
+    await page.getByLabel("Ask a follow-up").focus();
   await page.getByRole("button", { name: /^Switch decision · / }).click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
 }

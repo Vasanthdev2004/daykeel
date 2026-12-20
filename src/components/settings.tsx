@@ -1,4 +1,6 @@
-/* Adapted from apps/web/src/components/settings/{ThemeSettings,KeybindingsSettings}.tsx @ 0cf50e1. MIT, see LICENSE.shell. */
+/* Adapted from apps/web/src/components/settings/{ThemeSettings,KeybindingsSettings}.tsx
+   and apps/mobile/src/features/settings/SettingsKeyboardRouteScreen.tsx
+   @ 0cf50e1. MIT, see LICENSE.shell. */
 "use client";
 
 import { useState } from "react";
@@ -16,9 +18,13 @@ import {
   type SettingsCategory,
 } from "@/shell/components/settings/SettingsPanel";
 import { ThemeModeTiles } from "@/shell/components/settings/ThemeWireframe";
+import { SettingsSection } from "@/shell/components/settings/settingsLayout";
+import { useMediaQuery } from "@/shell/hooks/useMediaQuery";
 import { Button } from "@/shell/components/ui/button";
 import { Badge } from "@/shell/components/ui/badge";
 import { Kbd, KbdGroup } from "@/shell/components/ui/kbd";
+import { Label } from "@/shell/components/ui/label";
+import { Radio, RadioGroup } from "@/shell/components/ui/radio-group";
 import { Switch } from "@/shell/components/ui/switch";
 import { ChoiceSelect } from "@/shell/components/ui/choices";
 import type { ProviderState } from "@/lib/providers";
@@ -74,6 +80,10 @@ export function Settings({
   onClose: () => void;
 }) {
   const { preferences: p, changePreferences: change, openLibrary } = useWork();
+  // Keep the same page when a phone rotates past the desktop breakpoint.
+  const compact = useMediaQuery(
+    "(width < 48rem), (pointer: coarse) and (max-height: 32rem)",
+  );
   const [startToday, setStartToday] = useState(opensOnToday);
   const voiceAvailable =
     useVoiceSupport() &&
@@ -138,22 +148,28 @@ export function Settings({
                 />
               ),
             },
-            {
-              title: "Send with Enter",
-              inline: true,
-              onReset: reset("enterToSend"),
-              resetLabel: "Reset send with enter",
-              description:
-                "Shift + Enter adds a line. When off, send with Ctrl or ⌘ + Enter.",
-              control: (
-                <Switch
-                  className="relative after:absolute after:-inset-2.5"
-                  aria-label="Send with Enter"
-                  checked={p.enterToSend}
-                  onCheckedChange={(enterToSend) => change({ enterToSend })}
-                />
-              ),
-            },
+            ...(compact
+              ? []
+              : [
+                  {
+                    title: "Send with Enter",
+                    inline: true,
+                    onReset: reset("enterToSend"),
+                    resetLabel: "Reset send with enter",
+                    description:
+                      "Shift + Enter adds a line. When off, send with Ctrl or ⌘ + Enter.",
+                    control: (
+                      <Switch
+                        className="relative after:absolute after:-inset-2.5"
+                        aria-label="Send with Enter"
+                        checked={p.enterToSend}
+                        onCheckedChange={(enterToSend) =>
+                          change({ enterToSend })
+                        }
+                      />
+                    ),
+                  },
+                ]),
           ],
         },
         ...(voiceAvailable
@@ -248,12 +264,7 @@ export function Settings({
             state.platform === "linked" ? (
               <DevicePanel active={state.active} />
             ) : (
-              <div className="space-y-5">
-                {state.platform === "mobile" && (
-                  <DevicePanel active={state.active} />
-                )}
-                <ProviderSettingsPanel state={state} onChange={onProviders} />
-              </div>
+              <ProviderSettingsPanel state={state} onChange={onProviders} />
             ),
         },
       ],
@@ -272,12 +283,13 @@ export function Settings({
               resetLabel: "Reset color scheme",
               children: (
                 <ThemeModeTiles
+                  compact={compact}
                   value={p.theme}
                   onChange={(theme) => change({ theme })}
                 />
               ),
               description: "System follows your device settings.",
-              control: (
+              control: !compact && (
                 <ChoiceSelect<Preferences["theme"]>
                   label="Color scheme"
                   items={[
@@ -292,102 +304,153 @@ export function Settings({
             },
           ],
         },
-        {
-          title: "Layout",
-          rows: [
-            {
-              title: "Decision width",
-              onReset: reset("width"),
-              resetLabel: "Reset decision width",
-              description:
-                "Adjust the space available for cards and the composer on larger screens.",
-              control: (
-                <ChoiceSelect<Preferences["width"]>
-                  label="Decision width"
-                  items={[
-                    { label: "Comfortable", value: "comfortable" },
-                    { label: "Wide", value: "wide" },
-                    { label: "Full width", value: "full" },
-                  ]}
-                  value={p.width}
-                  onChange={(width) => change({ width })}
-                />
-              ),
-            },
-          ],
-        },
+        ...(compact
+          ? []
+          : [
+              {
+                title: "Layout",
+                rows: [
+                  {
+                    title: "Decision width",
+                    onReset: reset("width"),
+                    resetLabel: "Reset decision width",
+                    description:
+                      "Adjust the space available for cards and the composer on larger screens.",
+                    control: (
+                      <ChoiceSelect<Preferences["width"]>
+                        label="Decision width"
+                        items={[
+                          { label: "Comfortable", value: "comfortable" },
+                          { label: "Wide", value: "wide" },
+                          { label: "Full width", value: "full" },
+                        ]}
+                        value={p.width}
+                        onChange={(width) => change({ width })}
+                      />
+                    ),
+                  },
+                ],
+              },
+            ]),
       ],
     },
     {
-      title: "Keyboard shortcuts",
+      title: compact ? "Keyboard" : "Keyboard shortcuts",
       icon: Keyboard,
       group: "Preferences",
-      sections: [
-        {
-          title: "Navigation",
-          rows: [
+      sections: compact
+        ? [
             {
-              title: "All commands",
-              inline: true,
-              control: <Shortcut keys={["Ctrl / ⌘", "K"]} />,
-            },
-            {
-              title: "Open settings",
-              inline: true,
-              control: <Shortcut keys={["Ctrl / ⌘", ","]} />,
-            },
-            {
-              title: "Toggle sidebar",
-              inline: true,
-              control: <Shortcut keys={["Ctrl / ⌘", "B"]} />,
-            },
-            {
-              title: "Find a setting",
-              inline: true,
-              control: <Shortcut keys={["/"]} />,
-            },
-            {
-              title: "Close a menu or panel",
-              inline: true,
-              control: <Shortcut keys={["Esc"]} />,
-            },
-          ],
-        },
-        {
-          title: "Decisions",
-          rows: [
-            {
-              title: "Move the focused invoice",
-              inline: true,
-              control: <Shortcut keys={["← / →"]} />,
-            },
-            {
-              title: "Rename the focused decision",
-              inline: true,
-              control: <Shortcut keys={["F2"]} />,
-            },
-            {
-              title: "Stop generation",
-              inline: true,
-              control: <Shortcut keys={["Esc"]} />,
-            },
-            {
-              title: "Send a question",
-              inline: true,
-              control: (
-                <Shortcut
-                  keys={p.enterToSend ? ["Enter"] : ["Ctrl / ⌘", "Enter"]}
-                />
+              title: "Enter key",
+              keywords:
+                "shortcuts send with enter send message insert new line shift ctrl return",
+              rows: [],
+              content: (
+                <SettingsSection title="Enter key" compact>
+                  <RadioGroup
+                    aria-label="Enter key"
+                    className="gap-0 divide-y divide-border/50"
+                    value={p.enterToSend ? "send" : "newline"}
+                    onValueChange={(value) =>
+                      change({ enterToSend: value === "send" })
+                    }
+                  >
+                    {[
+                      {
+                        value: "send",
+                        label: "Send message",
+                        hint: "Shift + Enter starts a new line.",
+                      },
+                      {
+                        value: "newline",
+                        label: "Insert new line",
+                        hint: "Tap Send or press Ctrl + Enter to send.",
+                      },
+                    ].map(({ value, label, hint }) => (
+                      <Label
+                        key={value}
+                        className="min-h-18 cursor-pointer justify-between gap-3 px-4 py-3 font-normal"
+                      >
+                        <span>
+                          <span className="block text-base">{label}</span>
+                          <span className="mt-0.5 block text-[13px] leading-normal text-muted-foreground">
+                            {hint}
+                          </span>
+                        </span>
+                        <Radio value={value} aria-label={label} />
+                      </Label>
+                    ))}
+                  </RadioGroup>
+                </SettingsSection>
               ),
             },
+          ]
+        : [
             {
-              title: "Add a new line",
-              inline: true,
-              control: <Shortcut keys={["Shift", "Enter"]} />,
+              title: "Navigation",
+              rows: [
+                {
+                  title: "All commands",
+                  inline: true,
+                  control: <Shortcut keys={["Ctrl / ⌘", "K"]} />,
+                },
+                {
+                  title: "Open settings",
+                  inline: true,
+                  control: <Shortcut keys={["Ctrl / ⌘", ","]} />,
+                },
+                {
+                  title: "Toggle sidebar",
+                  inline: true,
+                  control: <Shortcut keys={["Ctrl / ⌘", "B"]} />,
+                },
+                {
+                  title: "Find a setting",
+                  inline: true,
+                  control: <Shortcut keys={["/"]} />,
+                },
+                {
+                  title: "Close a menu or panel",
+                  inline: true,
+                  control: <Shortcut keys={["Esc"]} />,
+                },
+              ],
+            },
+            {
+              title: "Decisions",
+              rows: [
+                {
+                  title: "Move the focused invoice",
+                  inline: true,
+                  control: <Shortcut keys={["← / →"]} />,
+                },
+                {
+                  title: "Rename the focused decision",
+                  inline: true,
+                  control: <Shortcut keys={["F2"]} />,
+                },
+                {
+                  title: "Stop generation",
+                  inline: true,
+                  control: <Shortcut keys={["Esc"]} />,
+                },
+                {
+                  title: "Send a question",
+                  inline: true,
+                  control: (
+                    <Shortcut
+                      keys={p.enterToSend ? ["Enter"] : ["Ctrl / ⌘", "Enter"]}
+                    />
+                  ),
+                },
+                {
+                  title: "Add a new line",
+                  inline: true,
+                  control: <Shortcut keys={["Shift", "Enter"]} />,
+                },
+              ],
             },
           ],
-        },
-      ],
     },
     {
       title: "Data and privacy",
@@ -474,6 +537,7 @@ export function Settings({
   return (
     <SettingsPanel
       categories={categories}
+      compact={compact}
       initialCategory={initialCategory}
       onClose={onClose}
       canReset={JSON.stringify(p) !== JSON.stringify(defaults)}

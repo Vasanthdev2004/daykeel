@@ -68,13 +68,23 @@ test("a phone moves between views with the tab bar", async ({ page: p }) => {
   await expect(tab(p, "today")).toHaveAttribute("aria-current", "page");
   // Today and Calendar give the composer's room to the content.
   await expect(p.getByLabel("Message Daykeel")).toBeHidden();
-  // The header keeps the decision and drops what the tabs carry.
+  // A workspace view should not offer actions for the last open plan.
+  const header = p.locator("[data-work-header]");
+  await expect(header.getByRole("heading")).toHaveText("Today");
+  await expect(
+    header.getByRole("button", { name: /Decision actions for/ }),
+  ).toHaveCount(0);
+  await expect(
+    header.getByRole("button", { name: "Show inspector" }),
+  ).toHaveCount(0);
   await expect(p.getByRole("button", { name: "Show sidebar" })).toBeHidden();
   await expect(
     p.locator("header").getByRole("button", { name: "Ask Daykeel" }),
   ).toBeHidden();
 
   await tab(p, "calendar").click();
+  await expect(header.getByRole("heading")).toHaveText("Calendar");
+  await expect(header).not.toContainText("Camera purchase");
   await expect(p.locator("[data-calendar]")).toBeVisible();
   await expect(tab(p, "calendar")).toHaveAttribute("aria-current", "page");
   // The month's items follow the grid, each opening its day.
@@ -86,10 +96,20 @@ test("a phone moves between views with the tab bar", async ({ page: p }) => {
 
   await tabs(p).getByRole("button", { name: "Ask Daykeel" }).click();
   await expect(p.locator("[data-finance-chat]")).toBeVisible();
+  await expect(header.getByRole("heading")).toHaveText("Ask Daykeel");
+  await expect(header).not.toContainText("Camera purchase");
   await expect(tab(p, "ask")).toHaveAttribute("aria-current", "page");
   await expect(p.getByLabel("Message Daykeel")).toBeVisible();
 
   await tab(p, "plan").click();
+  await expect(
+    header.getByRole("button", {
+      name: "Decision actions for Camera purchase",
+    }),
+  ).toBeVisible();
+  await expect(
+    header.locator("[data-work-actions] button:visible"),
+  ).toHaveCount(2);
   await expect(p.locator("[data-finance-chat]")).toHaveCount(0);
   await expect(p.locator("article.finance")).toBeVisible();
   await expect(tab(p, "plan")).toHaveAttribute("aria-current", "page");
@@ -97,6 +117,17 @@ test("a phone moves between views with the tab bar", async ({ page: p }) => {
 
   // Decisions opens the decision list without the views the tabs hold.
   await tab(p, "decisions").click();
+  const list = p.getByRole("dialog", { name: "Decisions", exact: true });
+  await expect(list).toHaveCSS("width", "390px");
+  await expect(
+    list.getByRole("button", { name: "Search decisions" }),
+  ).toBeInViewport();
+  await expect(
+    list.getByRole("button", { name: "New decision" }),
+  ).toBeInViewport();
+  expect(
+    (await list.locator("[data-sidebar-row]").first().boundingBox())!.y,
+  ).toBeLessThan(160);
   const sheet = p.locator("[data-sidebar='menu-button']");
   await expect(sheet.filter({ hasText: "Late payment" })).toBeVisible();
   await expect(sheet.filter({ hasText: "Calendar" })).toBeHidden();

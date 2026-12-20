@@ -7,6 +7,8 @@ function button(page: Page, name: string) {
 }
 async function openLate(page: Page) {
   await page.goto("/");
+  if (page.viewportSize()!.width < 768)
+    await page.getByLabel("Ask a follow-up").focus();
   await page
     .getByRole("button", { name: /^Switch decision · / })
     .press("Enter");

@@ -182,6 +182,7 @@ test("Personal on mobile confirms a recurring suggestion once and retains it", a
   await page.screenshot({ path: "test-results/personal-import-mobile.png" });
   await button(page, "Import 3 transactions").click();
   await expect(page.locator(".final")).toContainText("$776");
+  await page.getByLabel("Ask a follow-up").focus();
   await page.getByRole("button", { name: /^Switch decision · .+/ }).click();
   await page.getByRole("menuitemradio", { name: "Subscriptions" }).click();
   await page.screenshot({ path: "test-results/personal-mobile.png" });
