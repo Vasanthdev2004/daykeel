@@ -190,8 +190,10 @@ export default function Page() {
                 <Split text="freelancers" />
               </h1>
               <p className="v-hero__lead" data-load="">
-                You finish March with $3,000. Why are you $300 short when rent is due March 12?
-                Try a photographer&rsquo;s plan in your browser. No sign-in or API key needed.
+                A ¥163,500 camera leaves $800 after rent. One yen more leaves $799.99.{" "}
+                <a className="v-film-link" href={release.origin + "/films/daykeel-one-yen.mp4"}>
+                  Watch the 64-second demo
+                </a>
               </p>
               <div className="v-hero__cta" data-load="">
                 <a className="v-btn" href="/try/">
@@ -421,7 +423,11 @@ export default function Page() {
               <div className="v-head">
                 <Heading id="openui-h" text="How Daykeel draws a layout with OpenUI" className="v-h2" />
                 <p className="v-lead" data-reveal="">
-                  Every decision view renders with the official OpenUI packages, pinned at version 1.3.1.
+                  The client offers €937 up front. See how a follow-up question turns the invoice editor
+                  into a camera calculator.{" "}
+                  <a className="v-film-link" href={release.origin + "/films/daykeel-live-openui.mp4"}>
+                    Watch both model requests uncut (46s)
+                  </a>
                 </p>
               </div>
               <div className="v-pipe">

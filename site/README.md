@@ -68,11 +68,17 @@ The iOS ZIP is for Simulator on a Mac. Keep device archives and signing keys pri
    `build/releases/v0.1.1/` (using the version in the manifest) and writes the verified downloads and
    `SHA256SUMS.txt` to the export. To use another local release folder, append
    `-- /absolute/path/to/assets`. Stop if any file fails verification.
-3. In a clean staging directory linked to the Vercel project `zero-oss-program/daykeel`,
+3. Run `npm --prefix site run package:films`. The command verifies the two narrated MP4s
+   against their SHA-256 digests and copies them from `build/Daykeel-Submission/` into
+   `site/out/films/`. On a new machine, download the [one-yen demo](https://daykeel.vercel.app/films/daykeel-one-yen.mp4)
+   as `Daykeel-One-Yen.mp4` and the [uncut model run](https://daykeel.vercel.app/films/daykeel-live-openui.mp4)
+   as `Daykeel-Live-OpenUI.mp4` into that folder first. Retain previous versioned app downloads
+   in the export so existing links keep working.
+4. In a clean staging directory linked to the Vercel project `zero-oss-program/daykeel`,
    copy the contents of `site/out/` to `.vercel/output/static/` and
    [vercel-output.json](vercel-output.json) to `.vercel/output/config.json`.
    Keep the local app server, repository and environment files outside that output.
-4. Check the linked project with `vercel project inspect --scope zero-oss-program`.
+5. Check the linked project with `vercel project inspect --scope zero-oss-program`.
    From that directory run `vercel deploy --prebuilt --prod --scope zero-oss-program`.
    Check the home page, `/try/`, the downloads and their checksums without signing in.
 

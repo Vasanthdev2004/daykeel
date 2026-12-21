@@ -19,9 +19,11 @@
   <a href="GUIDE.md">Full guide</a>
 </p>
 
-**You’ll finish March with $3,000. How can you be $300 short on rent?**
+**A ¥163,500 camera leaves $800 after rent. One yen more leaves $799.99.**
 
-A photographer needs a camera for a shoot on March 8. Rent is due on the 12th. The client just moved a €3,000 payment to the 19th. The closing balance looks fine. The order of those three events changes everything.
+[Watch the 64-second demo](https://daykeel.vercel.app/films/daykeel-one-yen.mp4) · [Watch two live OpenUI requests with a €937 counteroffer, uncut](https://daykeel.vercel.app/films/daykeel-live-openui.mp4)
+
+A photographer needs a camera for a shoot on March 8. Rent is due on the 12th. The client just moved a €3,000 payment to the 19th. The photographer will finish March with $3,000 but fall $300 short on rent day.
 
 Daykeel answers the next question with a control you can use. Ask for a split payment and you get an invoice editor. When the client offers only €900 up front, change the question to *“What camera can I afford?”* OpenUI replaces the editor with a price calculator. Drag the offer to see the limit change.
 

@@ -573,6 +573,13 @@ html[data-theme="dark"] {
 .v-hero__grid { background-image: linear-gradient(to right, var(--d-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--d-grid) 1px, transparent 1px); }
 .v-chip { border-color: var(--d-soft-line); background: var(--d-soft); }
 .v-hero__lead { color: color-mix(in oklab, var(--d-ink) 76%, transparent); }
+.v-hero__lead .v-film-link, .v-lead .v-film-link {
+  color: var(--d-ink, var(--v-ink));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.v-film-link:hover, .v-film-link:focus-visible { text-decoration-thickness: 2px; }
 .v-runs { color: color-mix(in oklab, var(--d-ink) 68%, transparent); }
 .v-runs .dk-pmark--ink { filter: brightness(0); opacity: 0.8; }
 html[data-theme="dark"] .v-runs .dk-pmark--ink { filter: brightness(0) invert(1); opacity: 0.86; }

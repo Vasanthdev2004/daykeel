@@ -5,7 +5,7 @@ import { origin } from "@/release.json";
 
 const title = "Daykeel: cash-flow planner for freelancers";
 const description =
-  "See how a late invoice affects rent day. Try Daykeel in your browser or download the cash-flow planner for Windows, macOS or Android.";
+  "A ¥163,500 camera leaves $800 after rent. One yen more leaves $799.99. Try the late invoice in Daykeel with no sign-in or API key.";
 
 export const metadata: Metadata = {
   title,
